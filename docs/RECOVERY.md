@@ -358,7 +358,10 @@ CO_WSLCB_LICENSING_TRACKER_DATABASE_URL="$(sed -n 's|^CO_WSLCB_LICENSING_TRACKER
 sudo -u postgres dropdb wslcb_drill; rm -r /root/drill-data
 ```
 
-plus go/no-go 1 and 2 above against `wslcb_drill`. Record the date, object,
+plus go/no-go 1 and 2 above against `wslcb_drill`. The restored
+`remediation-backups/` lacks any file the last run found under a day old
+(#273) — up to two days after a pass; that run's `archive.unsettled` counts
+them, so a gap there is expected, not lost. Record the date, object,
 timings and anything that surprised you in `RECOVERY-REHEARSALS.md`. Every test
 run also rehearses a real `pg_dump` → fake bucket → `pg_restore` round trip
 (`tests/test_backup_restore_rehearsal.py`; needs `…_TEST_DATABASE_URL`).
