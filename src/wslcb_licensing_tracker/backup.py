@@ -54,6 +54,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from types import MappingProxyType
 from urllib.parse import unquote
 
 from google.api_core.client_info import ClientInfo
@@ -102,7 +103,7 @@ SETTLE_SECONDS = 600
 #: redirects a long job's output into files it may not touch until it exits,
 #: so ten quiet minutes prove nothing. A day covers any plausible job; the
 #: nightly dump already holds the state such a pass backs up.
-SETTLE_SECONDS_BY_ROOT = {"remediation-backups": 86_400}
+SETTLE_SECONDS_BY_ROOT = MappingProxyType({"remediation-backups": 86_400})
 #: How many per-file archive failures the error message names.
 _FAILURES_NAMED = 5
 #: An alert's ``metadata.fault`` (#194): the failed phases, joined by ``+`` in

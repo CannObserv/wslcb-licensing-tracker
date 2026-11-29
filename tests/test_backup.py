@@ -321,6 +321,14 @@ class TestArchive:
         assert f"{HOST}/wslcb/licensinginfo/2026/2026_10_09/b.html.gz" in archive.objects
         assert summary["archive"]["unsettled"] == 1
 
+    def test_settle_overrides_name_real_roots(self):
+        """A renamed root must not quietly fall back to ten minutes (#273)."""
+        from wslcb_licensing_tracker import backup
+
+        assert set(backup.SETTLE_SECONDS_BY_ROOT) <= set(backup.ARCHIVE_ROOTS)
+        with pytest.raises(TypeError):
+            backup.SETTLE_SECONDS_BY_ROOT["remediation-backups"] = 0
+
     def test_remediation_files_ship_once_a_day_old(self, client, buckets, tmp_path, data_dir):
         _file(data_dir, "remediation-backups/273/reprocess.txt", b"done", age=timedelta(hours=25))
         _run(client, tmp_path, data_dir)
