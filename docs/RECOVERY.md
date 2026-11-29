@@ -15,7 +15,7 @@ code; where this repo departs, the reason is stated. Dated drill results go in
 | **Key** | `daily/<host>/<stamp>.dump`; also `monthly/<host>/<stamp>.dump` on the month's first run | `<host>/<path under data/>` |
 | **Retention** | lifecycle: `daily/` 30 days, `monthly/` 365 days | **none — never deleted** |
 | **Verified** | `pg_restore --list` finds `alembic_version`, `license_records`, `sources`, `record_sources`; `pg_restore -f /dev/null` reads it through; sha256 in metadata | md5 vs. the bucket's `md5Hash`; a local file that differs from its object is a **failure**, never an overwrite |
-| **RPO** | 24 h (scraped records since the dump replay from the archive — see *Restore*) | 24 h, plus a 10-minute settle window for files still being written |
+| **RPO** | 24 h (scraped records since the dump replay from the archive — see *Restore*) | 24 h, plus a settle window for files still being written: 10 minutes; `remediation-backups/` a day (#273) |
 
 `<host>` is `hostname` (`wslcb-licensing-tracker`) unless `CO_WSLCB_LICENSING_TRACKER_BACKUP_PREFIX`
 says otherwise. Both phases run every night, `08:17 America/Los_Angeles` ±10 min
@@ -37,9 +37,14 @@ cut removing only that copy passed both verification reads (measured
 
 **When the archive reports `differs`.** A file under `data/` no longer matches
 the object it was first shipped as. These files are frozen, so one side is
-damaged: compare the local file with `restore-archive --path <it>`. If the local
-copy is the bad one, put the archived bytes back. The alert repeats nightly
-until the two agree; nothing is ever shipped over the object.
+damaged: the failure names both sizes, and `restore-archive --path <it>` fetches
+the archived bytes to compare. If the local copy is the bad one, put the
+archived bytes back. If the *archive* copy is the bad one — shipped mid-write,
+typically `archive 0 B` (#273) — an administrator deletes that object, pinned
+to its generation (`gcloud storage ls -l -a <object>`, then
+`gcloud storage rm --if-generation-match=<gen> <object>`); the next run ships
+the local file. The alert repeats nightly until the two agree; nothing is ever
+shipped over the object.
 
 **Why create-only.** The service account holds `objectCreator` + `objectViewer`
 on both buckets and nothing else: no overwrite, no delete. A compromised host

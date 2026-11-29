@@ -34,8 +34,9 @@ source keeps for 30 days. Each in-scope file (:data:`ARCHIVE_ROOTS`) becomes
 already holds the same md5, and a **failure** when it holds different bytes —
 these files are frozen, so a local change is reported, never shipped over. A
 file younger than :data:`SETTLE_SECONDS` waits for the next run, so a scrape
-mid-write never ships half a page. ``compress-*`` renames upload as new names;
-the old objects stay.
+mid-write never ships half a page; ``remediation-backups/`` waits a day
+(:data:`SETTLE_SECONDS_BY_ROOT`, #273). ``compress-*`` renames upload as new
+names; the old objects stay.
 
 Restore is ``restore.py``; docs/RECOVERY.md is the runbook around both.
 """
@@ -97,6 +98,11 @@ ARCHIVE_ROOTS = (
 )
 #: A file modified this recently may still be being written.
 SETTLE_SECONDS = 600
+#: Roots whose writers can sit silent far longer (#273): a remediation pass
+#: redirects a long job's output into files it may not touch until it exits,
+#: so ten quiet minutes prove nothing. A day covers any plausible job; the
+#: nightly dump already holds the state such a pass backs up.
+SETTLE_SECONDS_BY_ROOT = {"remediation-backups": 86_400}
 #: How many per-file archive failures the error message names.
 _FAILURES_NAMED = 5
 #: An alert's ``metadata.fault`` (#194): the failed phases, joined by ``+`` in
@@ -543,6 +549,14 @@ def archive_candidates(data_dir: Path) -> list[tuple[str, Path]]:
     return sorted(found)
 
 
+def settle_seconds(relpath: str) -> int:
+    """How long a file at ``relpath`` (under ``data/``) must sit unmodified."""
+    for root, seconds in SETTLE_SECONDS_BY_ROOT.items():
+        if relpath.startswith(f"{root}/"):
+            return seconds
+    return SETTLE_SECONDS
+
+
 def _ship_archive_file(  # noqa: PLR0913
     client: storage.Client, bucket: str, key: str, path: Path, host: str, result: ArchiveResult
 ) -> None:
@@ -579,21 +593,28 @@ def mirror_archive(  # noqa: PLR0913
     under = f"{prefix.strip('/')}/"
     preflight(client, bucket, under)
     remote = {
-        blob.name: blob.md5_hash
+        blob.name: (blob.md5_hash, blob.size)
         for blob in client.list_blobs(bucket, prefix=under, timeout=LIST_TIMEOUT_SECONDS)
     }
-    settled_before = now().timestamp() - SETTLE_SECONDS
+    started = now().timestamp()
     result = ArchiveResult()
     for relpath, path in archive_candidates(data_dir):
         key = f"{under}{relpath}"
         try:
-            if path.stat().st_mtime > settled_before:
+            stat = path.stat()
+            if stat.st_mtime > started - settle_seconds(relpath):
                 result.unsettled += 1
             elif key in remote:
-                if remote[key] == b64_md5_file(path):
+                md5, size = remote[key]
+                if md5 == b64_md5_file(path):
                     result.unchanged += 1
                 else:
-                    result.failures.append(f"{relpath} differs from gs://{bucket}/{key}")
+                    # Both sizes: an empty archive copy of a full file reads
+                    # at a glance as one shipped mid-write (#273).
+                    result.failures.append(
+                        f"{relpath} differs from gs://{bucket}/{key}"
+                        f" (local {stat.st_size} B, archive {size} B)"
+                    )
             else:
                 _ship_archive_file(client, bucket, key, path, host, result)
         except Exception as exc:  # noqa: BLE001 — one file must not stop the rest

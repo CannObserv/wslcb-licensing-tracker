@@ -306,6 +306,36 @@ class TestArchive:
         _, archive = buckets
         assert not any(k.endswith("new.html") for k in archive.objects)
 
+    def test_remediation_files_settle_for_a_day(self, client, buckets, tmp_path, data_dir):
+        """#273: a silent job's redirect targets sat 10+ min empty, then shipped empty.
+
+        A remediation pass's output can go untouched for its whole run; a
+        scrape writes a page in seconds. Fifteen minutes is settled for one only.
+        """
+        quiet = timedelta(minutes=15)
+        _file(data_dir, "remediation-backups/273/reprocess.txt", b"", age=quiet)
+        _file(data_dir, "wslcb/licensinginfo/2026/2026_10_09/b.html.gz", b"page", age=quiet)
+        summary = _run(client, tmp_path, data_dir)
+        _, archive = buckets
+        assert f"{HOST}/remediation-backups/273/reprocess.txt" not in archive.objects
+        assert f"{HOST}/wslcb/licensinginfo/2026/2026_10_09/b.html.gz" in archive.objects
+        assert summary["archive"]["unsettled"] == 1
+
+    def test_remediation_files_ship_once_a_day_old(self, client, buckets, tmp_path, data_dir):
+        _file(data_dir, "remediation-backups/273/reprocess.txt", b"done", age=timedelta(hours=25))
+        _run(client, tmp_path, data_dir)
+        _, archive = buckets
+        assert archive.objects[f"{HOST}/remediation-backups/273/reprocess.txt"] == b"done"
+
+    def test_differs_names_both_sizes(self, client, buckets, tmp_path, data_dir):
+        """An empty archive copy of a full local file reads as a mid-write ship (#273)."""
+        from wslcb_licensing_tracker.backup import BackupError
+
+        _, archive = buckets
+        archive.objects[f"{HOST}/remediation-backups/151.json"] = b""
+        with pytest.raises(BackupError, match=r"151\.json differs .*\(local 6 B, archive 0 B\)"):
+            _run(client, tmp_path, data_dir)
+
     def test_symlinks_are_not_followed(self, client, buckets, tmp_path, data_dir):
         target = tmp_path / "outside.txt"
         target.write_text("secret")
