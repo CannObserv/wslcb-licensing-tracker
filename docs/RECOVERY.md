@@ -15,7 +15,7 @@ code; where this repo departs, the reason is stated. Dated drill results go in
 | **Key** | `daily/<host>/<stamp>.dump`; also `monthly/<host>/<stamp>.dump` on the month's first run | `<host>/<path under data/>` |
 | **Retention** | lifecycle: `daily/` 30 days, `monthly/` 365 days | **none — never deleted** |
 | **Verified** | `pg_restore --list` finds `alembic_version`, `license_records`, `sources`, `record_sources`; `pg_restore -f /dev/null` reads it through; sha256 in metadata | md5 vs. the bucket's `md5Hash`; a local file that differs from its object is a **failure**, never an overwrite |
-| **RPO** | 24 h (scraped records since the dump replay from the archive — see *Restore*) | 24 h, plus a 10-minute settle window for files still being written |
+| **RPO** | 24 h (scraped records since the dump replay from the archive — see *Restore*) | 24 h, plus a settle window for files still being written: 10 minutes; `remediation-backups/` a day (#273) |
 
 `<host>` is `hostname` (`wslcb-licensing-tracker`) unless `CO_WSLCB_LICENSING_TRACKER_BACKUP_PREFIX`
 says otherwise. Both phases run every night, `08:17 America/Los_Angeles` ±10 min
@@ -37,9 +37,14 @@ cut removing only that copy passed both verification reads (measured
 
 **When the archive reports `differs`.** A file under `data/` no longer matches
 the object it was first shipped as. These files are frozen, so one side is
-damaged: compare the local file with `restore-archive --path <it>`. If the local
-copy is the bad one, put the archived bytes back. The alert repeats nightly
-until the two agree; nothing is ever shipped over the object.
+damaged: the failure names both sizes, and `restore-archive --path <it>` fetches
+the archived bytes to compare. If the local copy is the bad one, put the
+archived bytes back. If the *archive* copy is the bad one — shipped mid-write,
+typically `archive 0 B` (#273) — an administrator deletes that object, pinned
+to its generation (`gcloud storage ls -l -a <object>`, then
+`gcloud storage rm --if-generation-match=<gen> <object>`); the next run ships
+the local file. The alert repeats nightly until the two agree; nothing is ever
+shipped over the object.
 
 **Why create-only.** The service account holds `objectCreator` + `objectViewer`
 on both buckets and nothing else: no overwrite, no delete. A compromised host
@@ -353,7 +358,10 @@ CO_WSLCB_LICENSING_TRACKER_DATABASE_URL="$(sed -n 's|^CO_WSLCB_LICENSING_TRACKER
 sudo -u postgres dropdb wslcb_drill; rm -r /root/drill-data
 ```
 
-plus go/no-go 1 and 2 above against `wslcb_drill`. Record the date, object,
+plus go/no-go 1 and 2 above against `wslcb_drill`. The restored
+`remediation-backups/` lacks any file the last run found under a day old
+(#273) — up to two days after a pass; that run's `archive.unsettled` counts
+them, so a gap there is expected, not lost. Record the date, object,
 timings and anything that surprised you in `RECOVERY-REHEARSALS.md`. Every test
 run also rehearses a real `pg_dump` → fake bucket → `pg_restore` round trip
 (`tests/test_backup_restore_rehearsal.py`; needs `…_TEST_DATABASE_URL`).
