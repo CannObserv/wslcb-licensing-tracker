@@ -16,7 +16,8 @@ and the Postgres databases; see [`SKILLS.md`](SKILLS.md#patching-hosts). Its
 point for `wslcb` (#237), in place of a second `pg_dump`. Its two third-party
 origins are followed, each in its own held step and scoped by pins: Tailscale
 (`origin pkgs.tailscale.com follow`, `infra/preferences.d-tailscale`,
-[`RECOVERY.md`](RECOVERY.md#tailnet), #220) and NodeSource
+[`RECOVERY.md`](RECOVERY.md#tailnet), #220; its DNS trap:
+[Tailscale DNS](#tailscale-dns) below) and NodeSource
 (`origin deb.nodesource.com follow`, [Node.js](#nodejs) below, #239).
 apt's needrestart hook (`/etc/apt/apt.conf.d/99needrestart`)
 runs `/usr/lib/needrestart/apt-pinvoke -m u … || true`, which calls needrestart;
@@ -46,6 +47,38 @@ sudo needrestart -m u -b -r l   # must print "Disabling Ubuntu mode, explicit re
   re-exec ([PID 1's log target](LOGGING.md#pid-1s-log-target)); `systemd`'s re-exec
   keeps it (measured on CannObserv/provisioner#67). Both are expected.
   `console` is a finding.
+
+### Tailscale DNS
+
+MagicDNS runs in direct mode: tailscaled writes `/etc/resolv.conf` itself and
+forwards public names to the upstream in `/etc/resolv.pre-tailscale-backup.conf`
+(`1.1.1.1`). `systemd-resolved` is masked, but its package still ships
+`/usr/sbin/resolvconf -> resolvectl`. A tailscaled start that finds its own
+`resolv.conf` in place (a hard reset, crash or OOM kill skips the unit's
+`--cleanup`) reads the header as resolvconf's, takes the shim for openresolv,
+and keeps no upstream (CannObserv/power-map#944, CannObserv/provisioner#250).
+
+- **Signature:** public names SERVFAIL (GitHub, `storage.googleapis.com`, apt,
+  Jev) while tailnet names resolve, so co-status check-ins still land. The
+  tailscaled journal shows `dns: [rc=resolvconf resolvconf=openresolv
+  ret=openresolv]`, `health(warnable=dns-read-os-config-failed)` and
+  `no upstream resolvers set, returning SERVFAIL`. Healthy is
+  `rc=unknown ret=direct` or `rc=resolvconf resolvconf=no ret=direct`.
+- **Guard:** the shim is diverted (#275), so tailscaled finds no `resolvconf`;
+  a diversion survives `systemd` upgrades. Re-read both lines below after every
+  reboot or `tailscale` step.
+
+```bash
+journalctl -u tailscaled -b | grep 'dns: \['   # ret=direct, never openresolv
+dpkg-divert --list | grep resolvconf           # "... to /usr/sbin/resolvconf.disabled-by-cannobserv"
+# apply (tailnet names blip ~2 s; outside the knob's quiet ranges):
+sudo dpkg-divert --local --rename --divert /usr/sbin/resolvconf.disabled-by-cannobserv --add /usr/sbin/resolvconf
+sudo systemctl restart tailscaled
+# revert: the same dpkg-divert with --remove in place of --divert ... --add, then restart
+```
+
+Leave `systemd-resolved` masked (never purge or enable it), the backup file and
+MagicDNS mode alone; the cohort sensor and image bake are provisioner#250's.
 
 ### Node.js
 
