@@ -814,7 +814,7 @@ env_value() {
 # exit 0, where later git refuses.
 resolve_primary() {
   local dir=$1 dirs wt block entry gd ver
-  local -a g=(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR git -C "$dir")
+  local -a g=(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE git -C "$dir")
   RP_TREE="" RP_BARE=0 RP_ERR="" RP_REASON=""
   dirs=$("${g[@]}" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null) || dirs=""
   if [ -n "$dirs" ] && [ "${dirs%%$'\n'*}" = "${dirs#*$'\n'}" ] &&
