@@ -50,9 +50,9 @@ docs/SKILLS.md :: `curating-context` owns `AGENTS.md`'s 6,000-token budget (#165
 
 # #272 (2026-11-27): docs/LOGGING.md's intro still names AGENTS.md § Logging for the module
 # rules, which stayed there; the split added the journal below it, not above.
-# @run base=aa0c553e1c43
+# #276 (2026-12-03): unstamped. Under `@run base=aa0c553e1c43` the weekly sweep, whose base
+# is the ledger's newest commit, never consulted it and reported 1 seam every run.
 docs/LOGGING.md :: The rules every module follows are in
-# @run end
 
 # #272 split of docs/DEPLOYMENT.md (§ OS security updates + § Node.js -> docs/PATCHING.md,
 # § Journal + § PID 1's log target -> docs/LOGGING.md). Back-references below name what
