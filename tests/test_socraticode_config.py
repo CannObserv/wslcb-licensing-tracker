@@ -129,6 +129,23 @@ def test_socraticode_json_names_the_repo():
     assert set(config["projectId"]) <= PROJECT_ID_CHARS
 
 
+#: address-validator's API is what this repo calls (#277). On an external store
+#: the path only selects the collection, so on this host it is a one-file stub.
+LINKED_PROJECTS = ["../address-validator"]
+
+
+def test_socraticode_json_links_address_validator():
+    """`../address-validator`, relative: an absolute path ties the file to one host.
+
+    Never the repo itself: a self-link searches this collection twice.
+    """
+    links = json.loads(CONFIG.read_text(encoding="utf-8")).get("linkedProjects")
+    assert links == LINKED_PROJECTS
+    for link in links:
+        assert not Path(link).is_absolute(), link
+        assert (REPO_ROOT / link).resolve() != REPO_ROOT, link
+
+
 def test_settings_declare_the_shared_store():
     env = _settings_env()
     drift = {k: env.get(k) for k, v in CLIENT_ENV.items() if env.get(k) != v}
