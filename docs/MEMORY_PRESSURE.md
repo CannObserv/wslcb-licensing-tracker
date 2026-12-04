@@ -204,7 +204,7 @@ stays silent, even for a literal that differs from the driver's.
 SocratiCode is a client of co-index's shared Qdrant and Ollama
 ([`SOCRATICODE.md` § Shared store](SOCRATICODE.md#shared-store)). The local
 containers, their volumes and images, and Docker itself were removed on
-2026-12-04 (#234), freeing FREED_GB on `/`. Until then this section held
+2026-12-04 (#234), freeing 6.03 GB on `/` (74% → 54%). Until then this section held
 #222's loopback recreate: SocratiCode creates a missing container on every
 interface (`-p 16333:6333`, no host IP), with Qdrant's anonymous telemetry on,
 and Docker publishes ahead of the host firewall to every tailnet peer.
