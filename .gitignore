@@ -18,3 +18,6 @@ node_modules/
 # is prod's WorkingDirectory=). Untracked per the skill, and ignored so the
 # shipping-work attestation's clean rule doesn't refuse every push (#260).
 .skills/worktree_venv
+# Holds this host's QDRANT_API_KEY, the cohort's one global key for
+# co-index's shared store: a leak means rotating it on every host (#234).
+.claude/settings.local.json
