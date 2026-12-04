@@ -74,7 +74,8 @@ COMM_SHOULD_PREFER = (
     "npm exec socrat",
     "npx",
     # SocratiCode's Docker containers — killable (adj 0), the heaviest
-    # transient load measured (#178), and restarted by Docker/ollama.
+    # transient load measured (#178). Retired with the local store (#234); kept
+    # so the way back in docs/MEMORY_PRESSURE.md needs no earlyoom change.
     "llama-server",
     "ollama",
     "qdrant",
@@ -87,6 +88,9 @@ COMM_SHOULD_AVOID = (
     "systemd-journal",
     "postgres",
     "(sd-pam)",
+    # Tops the ranking once SocratiCode's containers are gone (#234): adj 200,
+    # ~5 MB, and the system bus that logind and systemd depend on.
+    "dbus-daemon",
 )
 
 # Processes an agent session launches. They inherit oom_score_adj -1000 from

@@ -13,10 +13,13 @@ killing it, so the reservation has to go on the service, not the session.
 
 earlyoom does not change that (#178): v1.7 skips -1000 processes just as the
 kernel does, so it can never take the session's `node`/`npm` either.
-Its `--prefer` therefore names SocratiCode's containers (`llama-server`,
-`ollama`, `qdrant`: adj 0, the largest transient RSS, restarted on demand), and
-its `--avoid` adds `postgres`. Without that, a Postgres backend ranked next
-after the containers, and SIGKILL on any backend resets every connection.
+Its `--prefer` therefore named SocratiCode's containers (`llama-server`,
+`ollama`, `qdrant`: adj 0, the largest transient RSS), and its `--avoid` adds
+`postgres`. Without that, a Postgres backend ranked next after the containers,
+and SIGKILL on any backend resets every connection. The containers retired
+with the local store (#234): their names stay in `--prefer` for the way back,
+and `--avoid` adds `dbus-daemon`, which then topped the ranking (adj 200) and
+would free ~5 MB while taking the system bus with it.
 
 Three independent pieces, none of which substitutes for another:
 
@@ -102,7 +105,7 @@ four lines must be present:
 
 ```
 Preferring to kill process names that match regex '^(node|npm|npx|llama-server|ollama|qdrant)'
-Will avoid killing process names that match regex '^(uvicorn|sshd|systemd|exe-init|postgres|.sd-pam)'
+Will avoid killing process names that match regex '^(uvicorn|sshd|systemd|exe-init|postgres|.sd-pam|dbus-daemon)'
 sending SIGTERM when mem <=  6.00% and swap <= 10.00%,
         SIGKILL when mem <=  3.00% and swap <=  5.00%
 ```
@@ -236,8 +239,9 @@ keeps its bindings, and creates one only when none exists. Then:
 1. Delete the six store variables from `.claude/settings.json`'s `env` block
    (keep `SOCRATICODE_SPEC`) and the key from `.claude/settings.local.json`.
    Keep `.socraticode.json`: a `projectId` names local collections too.
-2. Revert #234's second merge: it restores this section's verifier checks,
-   their test and earlyoom's `--prefer` for the containers.
+2. Restore the loopback checks from before #234: `git show 9a1d899:<path>`
+   for section 6 of `scripts/verify-memory-pressure.sh` and this section's
+   recreate. earlyoom's `--prefer` still names the containers.
 3. Reload the editor window, check `codebase_health` reports the local
    endpoints, then `codebase_index`.
 4. `ss -ltn` must list 16333, 16334 and 11435 on `127.0.0.1` only, and
