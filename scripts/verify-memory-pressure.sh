@@ -9,9 +9,9 @@
 # host matches them. Both are needed: the whole point of #175 is that a
 # reservation can read as configured while delivering nothing.
 #
-# Section 6 is not memory: it holds SocratiCode's containers to loopback-only
-# publishes with Qdrant telemetry off (#222). Its expectations are invariants,
-# and the recreate commands they guard live in docs/MEMORY_PRESSURE.md.
+# Section 6 is not memory: it checks that no SocratiCode store runs here, since
+# the index moved to co-index (#234). The way back, a loopback store with Qdrant
+# telemetry off (#222), lives in docs/MEMORY_PRESSURE.md.
 #
 # Usage: scripts/verify-memory-pressure.sh [--quiet]
 # Exit:  0 all good · 1 a check failed · 2 could not run a check
@@ -262,50 +262,41 @@ while read -r pid ppid _ _ launched _; do
 done < <(ps -eo pid=,ppid=,args= | awk '$3 == "npm" && $4 == "exec" && $5 ~ /^socraticode(@|$)/')
 [ "$observed" -eq 1 ] || note "no Claude session server is running — the launch was not observed"
 
-# --- 6. SocratiCode's containers: loopback only, telemetry off (#222) --------
-# Docker publishes ahead of the host firewall and this host is on the tailnet,
-# so a wildcard publish hands every peer Qdrant's unauthenticated API and
-# ollama. SocratiCode starts an existing container by name and creates one —
-# every interface, telemetry on — only when none exists, so the hand-made
-# loopback containers hold until one is removed. The bindings are read even
-# from a stopped container (a session starts it as created); ss confirms what
-# a running one actually listens on.
-if ! docker info >/dev/null 2>&1; then
-  blocked "docker unreachable — SocratiCode's container bindings are unchecked"
+# --- 6. SocratiCode has no local store (#234) --------------------------------
+# The index lives on co-index. A session that predates the settings env block,
+# or runs in an untrusted folder, runs managed and starts a local stack: in
+# Docker, on every interface with Qdrant telemetry on, ahead of the firewall
+# (#222). Docker is purged, so that fails loudly; this catches the rest: the
+# declared mode, any SocratiCode container, and any listener on its ports.
+mode=$(node -e 'try { process.stdout.write(String(require(process.argv[1]).env?.QDRANT_MODE ?? "")) } catch { process.exit(3) }' "$ROOT/.claude/settings.json" 2>/dev/null)
+case $? in
+  0) if [ "$mode" = external ]; then
+       pass "SocratiCode declares the external store (QDRANT_MODE=external)"
+     else
+       fail "SocratiCode declares QDRANT_MODE='$mode', not external — a session would start a local store; see docs/SOCRATICODE.md"
+     fi ;;
+  *) blocked "could not read .claude/settings.json (malformed JSON, or no node) — the declared store is unchecked" ;;
+esac
+if ! command -v docker >/dev/null 2>&1; then
+  pass "no Docker on this host — no SocratiCode container can start"
+elif ! docker info >/dev/null 2>&1; then
+  blocked "docker is installed but unreachable — SocratiCode containers are unchecked (Docker was purged in #234; why is it back?)"
 else
-  for c in socraticode-qdrant socraticode-ollama; do
-    if ! state=$(docker inspect --type container -f '{{.State.Running}} {{range $p, $b := .HostConfig.PortBindings}}{{range $b}}{{.HostIp}}|{{.HostPort}} {{end}}{{end}}' "$c" 2>/dev/null); then
-      fail "$c is missing — the next SocratiCode launch creates it on every interface; recreate it first (docs/MEMORY_PRESSURE.md)"
-      continue
-    fi
-    read -r running binds <<<"$state"
-    ok=1 ports=()
-    for b in $binds; do
-      ip=${b%|*} port=${b#*|}
-      ports+=("$port")
-      case $ip in
-        127.0.0.1|::1) ;;
-        *) fail "$c publishes $port on ${ip:-every interface} — every tailnet peer reaches it; recreate it (docs/MEMORY_PRESSURE.md)"; ok=0 ;;
-      esac
-    done
-    [ "${#ports[@]}" -gt 0 ] || { fail "$c publishes no port — SocratiCode cannot reach it"; ok=0; }
-    if [ "$running" = true ]; then
-      for port in "${ports[@]}"; do
-        wide=$(ss -Hltn "sport = :$port" | awk '{print $4}' | grep -vE '^(127\.0\.0\.1|\[::1\]):' | tr '\n' ' ')
-        [ -z "$wide" ] || { fail "$c: port $port listens on ${wide% } — not loopback"; ok=0; }
-      done
-    fi
-    extra=""
-    if [ "$c" = socraticode-qdrant ]; then
-      if docker inspect --type container -f '{{range .Config.Env}}{{println .}}{{end}}' "$c" | grep -qx 'QDRANT__TELEMETRY_DISABLED=true'; then
-        extra=", telemetry off"
-      else
-        fail "$c runs with Qdrant's telemetry on — recreate it with QDRANT__TELEMETRY_DISABLED=true (docs/MEMORY_PRESSURE.md)"; ok=0
-      fi
-    fi
-    [ "$running" = true ] || extra="$extra (stopped: bindings read from its config)"
-    [ "$ok" -eq 1 ] && pass "$c publishes ${ports[*]} on loopback only$extra"
-  done
+  left=$(docker ps -a --filter name=socraticode --format '{{.Names}}' | tr '\n' ' ')
+  if [ -n "$left" ]; then
+    fail "SocratiCode containers exist: ${left% } — a stale session ran managed; remove them (docs/MEMORY_PRESSURE.md)"
+  else
+    pass "Docker is present, with no SocratiCode container"
+  fi
+fi
+listening=""
+for port in 16333 16334 11435; do
+  [ -z "$(ss -Hltn "sport = :$port")" ] || listening="$listening $port"
+done
+if [ -n "$listening" ]; then
+  fail "something listens on SocratiCode's local port(s)$listening — a local store is back (docs/MEMORY_PRESSURE.md)"
+else
+  pass "nothing listens on 16333, 16334 or 11435"
 fi
 
 [ "$QUIET" -eq 1 ] || { echo; case $RC in

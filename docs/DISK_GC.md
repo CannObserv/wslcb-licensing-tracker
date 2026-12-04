@@ -15,7 +15,7 @@ This host's `/etc/cannobserv/disk-gc/disk-gc.conf` (root, 0644), from the templa
 | Key | Value | Why |
 |---|---|---|
 | `homes` | `/home/exedev` | the only user with tooling trees |
-| `tiers` | the template's, plus `worktrees` | `docker` stays off: Docker runs only SocratiCode's containers, and the GC never removes a container or volume |
+| `tiers` | the template's, plus `worktrees` | `docker` stays off: Docker is not installed (purged with SocratiCode's local store, #234) |
 | `npx_spec_files` | `/home/exedev/wslcb-licensing-tracker/.claude/settings.json` | keeps the pinned SocratiCode tree; the GC reads VS Code's machine setting (`claudeCode.environmentVariables`, the one that delivers the pin, #180) itself |
 | `worktree_repos` | `/home/exedev/wslcb-licensing-tracker` | covers `.worktrees/` and `.claude/worktrees/` |
 | `alert_at_percent` / `clear_at_percent` | 80 / 75 | baseline after a GC run plus a staged editor build and a worktree; patching-hosts refuses a step that would cross 80 |

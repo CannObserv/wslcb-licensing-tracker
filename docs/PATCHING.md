@@ -22,7 +22,7 @@ origins are followed, each in its own held step and scoped by pins: Tailscale
 apt's needrestart hook (`/etc/apt/apt.conf.d/99needrestart`)
 runs `/usr/lib/needrestart/apt-pinvoke -m u … || true`, which calls needrestart;
 Ubuntu turns that into *automatic* restarts unless `$nrconf{restart}` is set.
-Postgres, `wslcb-web` and dockerd all map libc6/libssl3t64, and a Postgres
+Postgres and `wslcb-web` both map libc6/libssl3t64, and a Postgres
 restart 503s `/api/v1/health`, which `wslcb-healthcheck` answers with its own
 `systemctl restart wslcb-web`. `infra/needrestart.conf.d/wslcb.conf` sets
 `'l'`, so an apply only lists what needs restarting; restarts happen in a

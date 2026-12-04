@@ -32,11 +32,12 @@ value, and on a VS Code Remote host `claudeCode.environmentVariables` in the
 machine settings is what delivers it (gregoryfoster/skills#332).
 `scripts/verify-memory-pressure.sh` checks the launch itself.
 
-SocratiCode also creates its Docker containers when none exists, publishing on
-every interface with Qdrant telemetry on — past the host firewall, to every
-tailnet peer (#222). The hand-made loopback recreate lives in
-`docs/MEMORY_PRESSURE.md`, the one place an operator copies it from when a
-container is lost; a slip there re-exposes the store, so it is asserted too.
+SocratiCode's store moved to co-index and the local containers are gone (#234).
+A managed session still creates them when none exists, publishing on every
+interface with Qdrant telemetry on — past the host firewall, to every tailnet
+peer (#222). So the way back in `docs/MEMORY_PRESSURE.md`, the one place an
+operator copies a loopback store from, is asserted, and the verifier's
+no-local-store check must watch the ports that store would publish.
 
 Nothing here talks to systemd or the kernel; these parse the committed files —
 except one test, which reads VS Code's machine settings and skips where there
@@ -253,7 +254,7 @@ def test_vscode_starts_claude_with_the_declared_session_spec():
 
 # SocratiCode 1.14.0 dist/constants.js + services/docker.js: the names it looks
 # up, the volumes it mounts, and the ports it reaches them on (QDRANT_PORT,
-# QDRANT_GRPC_PORT, OLLAMA_PORT defaults) — here bound to loopback.
+# QDRANT_GRPC_PORT, OLLAMA_PORT defaults) — bound to loopback in the way back.
 SOCRATICODE_CONTAINERS = {
     "socraticode-qdrant": {
         "volume": "socraticode_qdrant_data:/qdrant/storage",
@@ -302,3 +303,18 @@ def test_socraticode_recreate_binds_loopback_and_keeps_the_volume(name):
     )
     assert _opts(argv, "--restart") == ["unless-stopped"]
     assert want["env"] <= set(_opts(argv, "-e")), f"{name} lacks {want['env']}"
+
+
+VERIFIER = REPO_ROOT / "scripts" / "verify-memory-pressure.sh"
+
+
+def test_verifier_watches_every_port_the_way_back_publishes():
+    """#234: the no-local-store check must cover each host port a local store binds."""
+    published = {
+        p.split(":")[1] for want in SOCRATICODE_CONTAINERS.values() for p in want["publish"]
+    }
+    match = re.search(
+        r"^for port in ([\d ]+); do$", VERIFIER.read_text(encoding="utf-8"), re.MULTILINE
+    )
+    assert match, "scripts/verify-memory-pressure.sh no longer loops over SocratiCode's ports"
+    assert set(match.group(1).split()) == published
