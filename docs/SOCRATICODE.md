@@ -140,6 +140,14 @@ apply it. Left in, vendored trees outrank first-party code in `codebase_search`.
 
 SocratiCode is **pinned** here (`~/.socraticode/pin`, outside the repo): this host has no swap and co-hosts `wslcb-web.service`, and a per-launch `npx socraticode@latest` install was the measured memory peak, not the indexing (#175). Never "fix" the driver back to `npx`; confirm with `mcp-driver.mjs resolve`. The plugin session is pinned too: `.claude/settings.json` *declares* `SOCRATICODE_SPEC`, but only VS Code's machine-scoped `claudeCode.environmentVariables` *delivers* it to the launch — verify with `ps`, never `claude mcp list` (#180). See [`docs/MEMORY_PRESSURE.md`](MEMORY_PRESSURE.md).
 
+### Shared store
+
+Since #234 this repo is a client of co-index's shared Qdrant and Ollama (CannObserv/index), not a local store. `.socraticode.json` names the project `wslcb-licensing-tracker`; the `env` block in `.claude/settings.json` names the endpoints; `.claude/settings.local.json` holds the cohort's one `QDRANT_API_KEY`, git-ignored and never tracked (`tests/test_socraticode_config.py`). Install or rotate the key with [CannObserv/index's procedure](https://github.com/CannObserv/index/blob/main/docs/installing-the-key.md), never by hand.
+
+- **Index only from the deploy checkout's session.** The store has no shared lock, and a worktree resolves to the same collections, so a worktree session never runs `codebase_index` or `codebase_update`.
+- **The block reaches only a session started in a trusted folder after it landed.** A session that predates it runs managed and writes to a local Docker store. So before any index, `codebase_health` must say `Qdrant mode: external`; otherwise reload the editor window. Never clean up after such a session with the remove tools: they delete the shared collections of the same name.
+- **If co-index is down, use `grep`.** Nothing in production depends on it.
+
 ### Context artifacts
 
 The project's non-code knowledge reachable through `codebase_context_search` is
