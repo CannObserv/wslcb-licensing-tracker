@@ -146,6 +146,7 @@ Since #234 this repo is a client of co-index's shared Qdrant and Ollama (CannObs
 
 - **Index only from the deploy checkout's session.** The store has no shared lock, and a worktree resolves to the same collections, so a worktree session never runs `codebase_index` or `codebase_update`.
 - **The block reaches only a session started in a trusted folder after it landed.** A session that predates it runs managed and writes to a local Docker store. So before any index, `codebase_health` must say `Qdrant mode: external`; otherwise reload the editor window. Never clean up after such a session with the remove tools: they delete the shared collections of the same name.
+- **`../address-validator` is linked (#277), as a one-file stub outside the repo.** On an external store the path only selects the collection, so the host needs `printf '{"projectId": "%s"}\n' address-validator > ../address-validator/.socraticode.json` (after `mkdir -p`), never a clone. A rebuilt or moved VM must recreate it, or `includeLinked: true` silently drops address-validator. Never open a session there or pass it to `codebase_index`/`codebase_update`: it names address-validator's collection.
 - **If co-index is down, use `grep`.** Nothing in production depends on it. If it is gone for good: [the way back to a local store](MEMORY_PRESSURE.md#the-way-back-a-local-store-if-co-index-is-gone-for-good).
 
 ### Context artifacts
