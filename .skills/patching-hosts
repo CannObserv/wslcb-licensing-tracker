@@ -85,7 +85,3 @@ exception not-restarter:wslcb-task@classify-entities.service 2027-04-29 entity c
 exception not-restarter:wslcb-task@compress-stragglers.service 2027-04-29 straggler compression gzips leftover archives in data/ and runs no subprocess; it starts and restarts no service
 exception not-restarter:wslcb-backup.service 2027-04-29 the backup runs pg_dump and uploads to GCS; it starts and restarts no service
 
-# SocratiCode's local Qdrant (#222) holds a derived code index: rebuilt from
-# the repo by codebase_index, so no recovery point. #234 retires it for
-# co-index's shared store; drop this line when it lands.
-exception datastore:socraticode-qdrant 2027-01-29 SocratiCode code index, derived from the repo and rebuilt by reindexing; retired by #234

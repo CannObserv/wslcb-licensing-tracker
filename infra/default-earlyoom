@@ -13,20 +13,26 @@
 # says. What earlyoom actually chooses among is everything at adj > -1000.
 # Measured 2026-09-23, with --prefer inert, the ranking was: (sd-pam) 733,
 # llama-server 704, qdrant 685, then Postgres backends/checkpointer ~670.
+# With those containers retired (#234, 2026-12-04): dbus-daemon 800 (adj
+# 200), tailscaled 670, then ~666 small daemons; Postgres sits at ~380.
 #
 # -r 3600     report memory state hourly (journal), not every 60s
 # -m 6,3      warn at 6% free RAM, kill at 3%. No -s: this host has no swap.
 # --avoid     never pick the web app, sshd, PID-1-ish supervisors, Postgres,
-#             or (sd-pam). Postgres: SIGKILL on any backend makes the
+#             (sd-pam) or dbus-daemon. Postgres: SIGKILL on any backend makes the
 #             postmaster reset every connection, which takes the web app down
 #             by proxy. (sd-pam): tops the ranking at ~3.6 MB, so killing it
 #             frees nothing and costs a kill cycle. '.sd-pam' stands in for
-#             '\(sd-pam\)' — see NB3.
+#             '\(sd-pam\)' — see NB3. dbus-daemon (#234): tops the ranking
+#             once the containers are gone, frees ~5 MB, and takes the
+#             system bus that logind and systemd use with it.
 # --prefer    SocratiCode's containers (llama-server/ollama, qdrant): adj 0,
 #             so actually killable, the largest transient RSS measured
-#             (424 M + 213 M), and restarted on demand by ollama and by
-#             Docker (restart=unless-stopped). node|npm|npx stay listed for
-#             any caller not at -1000; for agent sessions they are inert.
+#             (424 M + 213 M). Retired with the local store (#234), so they
+#             match nothing now; kept so the way back to a local store
+#             (docs/MEMORY_PRESSURE.md) needs no change here. node|npm|npx
+#             stay listed for any caller not at -1000, such as the capped
+#             `choom -n 500` installs; for agent sessions they are inert.
 #
 # NB earlyoom 1.7 adds 300 to a --prefer match's score, so a preferred
 # process outranks wslcb-web.service only while the service sits BELOW 300;
@@ -56,4 +62,4 @@
 #   sudo systemctl restart earlyoom
 #   journalctl -u earlyoom -n 12 --no-pager   # must print BOTH regex lines
 #                                             # and 6.00% / 3.00%
-EARLYOOM_ARGS="-r 3600 -m 6,3 --avoid '^(uvicorn|sshd|systemd|exe-init|postgres|.sd-pam)' --prefer '^(node|npm|npx|llama-server|ollama|qdrant)'"
+EARLYOOM_ARGS="-r 3600 -m 6,3 --avoid '^(uvicorn|sshd|systemd|exe-init|postgres|.sd-pam|dbus-daemon)' --prefer '^(node|npm|npx|llama-server|ollama|qdrant)'"

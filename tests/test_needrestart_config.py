@@ -3,13 +3,13 @@
 ``/etc/apt/apt.conf.d/99needrestart`` runs ``apt-pinvoke -m u`` (which calls
 needrestart) after every dpkg run, and Ubuntu's patch to needrestart 3.6 turns
 that into *automatic* restarts while ``$nrconf{restart}`` is unset, which is the
-stock state. Postgres maps libc6, libssl3t64, libxml2 and libsystemd0, and so do
-``wslcb-web`` and the Docker daemon under SocratiCode's containers. A security apply would then
-restart all of them mid-apply, outside the owner's window, and a Postgres
+stock state. Postgres maps libc6, libssl3t64, libxml2 and libsystemd0, and so does
+``wslcb-web``. A security apply would then restart both mid-apply, outside the
+owner's window, and a Postgres
 restart makes ``/api/v1/health`` 503, which ``wslcb-healthcheck`` answers by
 restarting ``wslcb-web`` itself. ``infra/needrestart.conf.d/wslcb.conf`` sets
 ``'l'``, so the hook only lists. Maintainer scripts are beyond its reach:
-postgresql-16 and containerd restart themselves.
+postgresql-16 restarts itself.
 
 Shape from CannObserv/address-validator#237. Two checks read host state, so they
 run only on the host, and skip there until the file is installed.

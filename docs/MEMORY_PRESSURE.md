@@ -13,10 +13,13 @@ killing it, so the reservation has to go on the service, not the session.
 
 earlyoom does not change that (#178): v1.7 skips -1000 processes just as the
 kernel does, so it can never take the session's `node`/`npm` either.
-Its `--prefer` therefore names SocratiCode's containers (`llama-server`,
-`ollama`, `qdrant`: adj 0, the largest transient RSS, restarted on demand), and
-its `--avoid` adds `postgres`. Without that, a Postgres backend ranked next
-after the containers, and SIGKILL on any backend resets every connection.
+Its `--prefer` therefore named SocratiCode's containers (`llama-server`,
+`ollama`, `qdrant`: adj 0, the largest transient RSS), and its `--avoid` adds
+`postgres`. Without that, a Postgres backend ranked next after the containers,
+and SIGKILL on any backend resets every connection. The containers retired
+with the local store (#234): their names stay in `--prefer` for the way back,
+and `--avoid` adds `dbus-daemon`, which then topped the ranking (adj 200) and
+would free ~5 MB while taking the system bus with it.
 
 Three independent pieces, none of which substitutes for another:
 
@@ -30,8 +33,8 @@ Three independent pieces, none of which substitutes for another:
 One command checks the whole stack against what `infra/` declares — effective
 cgroup protection, `oom_score_adj`, `vm.min_free_kbytes`, earlyoom's *parsed*
 args and its live top-3 victims (it fails if the top one is `--avoid`ed),
-that both SocratiCode launches name one pinned version, and that SocratiCode's
-containers publish on loopback only with Qdrant telemetry off (#222):
+that both SocratiCode launches name one pinned version, and that no
+SocratiCode store runs on this host (#234):
 
 ```bash
 scripts/verify-memory-pressure.sh          # exit 0 ok · 1 drift · 2 couldn't check
@@ -102,7 +105,7 @@ four lines must be present:
 
 ```
 Preferring to kill process names that match regex '^(node|npm|npx|llama-server|ollama|qdrant)'
-Will avoid killing process names that match regex '^(uvicorn|sshd|systemd|exe-init|postgres|.sd-pam)'
+Will avoid killing process names that match regex '^(uvicorn|sshd|systemd|exe-init|postgres|.sd-pam|dbus-daemon)'
 sending SIGTERM when mem <=  6.00% and swap <= 10.00%,
         SIGKILL when mem <=  3.00% and swap <=  5.00%
 ```
@@ -196,62 +199,51 @@ the running session's server against both. It fails on any disagreement.
 against a *floating* session spec, so once `SOCRATICODE_SPEC` is a literal it
 stays silent, even for a literal that differs from the driver's.
 
-## SocratiCode's containers: loopback only, telemetry off
+## SocratiCode has no local store (#234)
 
-Docker publishes a container's ports ahead of the host firewall, and this host
-is on the tailnet, so a port published on every interface reaches every peer.
-Qdrant's API has no authentication. SocratiCode starts an existing
-`socraticode-qdrant` or `socraticode-ollama` by name and keeps whatever
-bindings it was created with. Only when no container of that name exists does
-it create one, and then it publishes on every interface (`-p 16333:6333`, with
-no host IP and no setting to add one), with Qdrant's anonymous telemetry on.
-Both containers were therefore recreated by hand on 2026-10-26 (#222): published on
-`127.0.0.1` only, Qdrant with `QDRANT__TELEMETRY_DISABLED=true`. That survives
-SocratiCode restarts and upgrades, `docker restart` and reboots
-(`unless-stopped`). It is lost only if a container is removed.
+SocratiCode is a client of co-index's shared Qdrant and Ollama
+([`SOCRATICODE.md` § Shared store](SOCRATICODE.md#shared-store)). The local
+containers, their volumes and images, and Docker itself were removed on
+2026-12-04 (#234), freeing 6.03 GB on `/` (74% → 54%). Until then this section held
+#222's loopback recreate: SocratiCode creates a missing container on every
+interface (`-p 16333:6333`, no host IP), with Qdrant's anonymous telemetry on,
+and Docker publishes ahead of the host firewall to every tailnet peer.
 
-To replace a wide container, or to recreate a lost one before the next session
-does, run the commands below. The index lives in the named volumes, so it
-survives. Rename rather than remove: SocratiCode's existence check is a
-substring match on `docker ps -a --filter name=…`, so while `…-old` exists no
-session can create a wide container in the gap, and `…-old` is the rollback.
-For a lost container, skip the `stop`/`rename` line. Use the image tag the
-pinned SocratiCode names in `dist/constants.js` (`QDRANT_IMAGE`,
-`OLLAMA_IMAGE`). An upgrade that changes it pulls the new image but keeps
-starting the old container.
+So the risk now is a session that predates the `env` block, or runs in an
+untrusted folder: it runs managed and tries to start that stack. With no
+Docker it fails loudly instead of publishing. `scripts/verify-memory-pressure.sh`
+(section 6) fails if any SocratiCode container exists, if anything listens on
+16333, 16334 or 11435, or if `.claude/settings.json` stops declaring
+`QDRANT_MODE=external`.
+
+### The way back: a local store, if co-index is gone for good
+
+For an outage, use `grep`; nothing in production depends on the index. Only if
+co-index is retired, rebuild a local store, on loopback with telemetry off
+(gregoryfoster/skills#494), **before** any session runs managed, or the first
+one creates it wide:
 
 ```bash
-docker stop socraticode-qdrant && docker rename socraticode-qdrant socraticode-qdrant-old
+sudo apt install docker.io
 docker run -d --name socraticode-qdrant -p 127.0.0.1:16333:6333 -p 127.0.0.1:16334:6334 \
   -v socraticode_qdrant_data:/qdrant/storage --restart unless-stopped \
   -e QDRANT__TELEMETRY_DISABLED=true qdrant/qdrant:v1.17.0
-docker stop socraticode-ollama && docker rename socraticode-ollama socraticode-ollama-old
 docker run -d --name socraticode-ollama -p 127.0.0.1:11435:11434 \
   -v socraticode_ollama_data:/root/.ollama --restart unless-stopped ollama/ollama:latest
 ```
 
-Capture the point counts before and compare them after. They must match:
+Use the image tags the pinned SocratiCode names in `dist/constants.js`
+(`QDRANT_IMAGE`, `OLLAMA_IMAGE`); a session that finds a container by name
+keeps its bindings, and creates one only when none exists. Then:
 
-```bash
-for c in $(curl -s localhost:16333/collections | jq -r '.result.collections[].name' | sort); do
-  echo "$c $(curl -s -X POST localhost:16333/collections/$c/points/count \
-    -H 'content-type: application/json' -d '{"exact":true}' | jq .result.count)"
-done
-```
-
-`ollama/ollama:latest` resolves to whatever image is tagged locally. If that
-tag is gone, `docker run` pulls today's `latest`, a different embedder than the
-one that wrote the stored vectors (0.32.5 as of #222). Before the recreate,
-note `curl -s localhost:11435/api/version` (or
-`docker image inspect -f '{{.Id}}' ollama/ollama:latest`). If it differs after,
-re-index with `codebase_index` rather than trust the old vectors.
-
-Then `ss -ltn` must list 16333, 16334 and 11435 on `127.0.0.1` only, and
-`docker logs socraticode-qdrant 2>&1 | grep -i telemetry` must end with
-`Telemetry reporting disabled`. Run a `codebase_search`, then
-`docker rm socraticode-qdrant-old socraticode-ollama-old`. To roll back, run
-`docker rm -f <name> && docker rename <name>-old <name> && docker start <name>`.
-
-`scripts/verify-memory-pressure.sh` (section 6) fails if a container is
-missing, if any published host IP or live listener is not loopback, or if
-Qdrant's telemetry is not off. Run it after anything that removes containers.
+1. Delete the six store variables from `.claude/settings.json`'s `env` block
+   (keep `SOCRATICODE_SPEC`) and the key from `.claude/settings.local.json`.
+   Keep `.socraticode.json`: a `projectId` names local collections too.
+2. Restore the loopback checks from before #234: `git show 9a1d899:<path>`
+   for section 6 of `scripts/verify-memory-pressure.sh` and this section's
+   recreate. earlyoom's `--prefer` still names the containers.
+3. Reload the editor window, check `codebase_health` reports the local
+   endpoints, then `codebase_index`.
+4. `ss -ltn` must list 16333, 16334 and 11435 on `127.0.0.1` only, and
+   `docker logs socraticode-qdrant 2>&1 | grep -i telemetry` must end with
+   `Telemetry reporting disabled`.
