@@ -1,6 +1,12 @@
 {
   "env": {
-    "SOCRATICODE_SPEC": "socraticode@1.14.0"
+    "SOCRATICODE_SPEC": "socraticode@1.14.0",
+    "QDRANT_MODE": "external",
+    "QDRANT_URL": "https://index.taild0fb76.ts.net:6333",
+    "OLLAMA_MODE": "external",
+    "OLLAMA_URL": "http://index:11434",
+    "EMBEDDING_MODEL": "nomic-embed-text",
+    "EMBEDDING_DIMENSIONS": "768"
   },
   "skillOverrides": {
     "auditing-ci-cost": "user-invocable-only",

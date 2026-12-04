@@ -8,8 +8,11 @@ with no overlap window, and this repo is public. So the file must stay ignored
 Shape from CannObserv/notifier's ``tests/deploy/test_socraticode_config.py``.
 """
 
+import json
 import subprocess
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -69,3 +72,77 @@ def test_the_probes_discriminate():
     assert _git("check-ignore", "-q", TRACKED_CONTROL).returncode != 0, (
         f"{TRACKED_CONTROL} is not ignored, so the ignore probe is not answering"
     )
+
+
+# --- The client config: projectId and the env block, one commit (#234) -------
+#
+# Without a projectId the collections are named sha256(<abs path>)[:12], so a
+# server carrying the env block and no projectId indexes under that hash into
+# the *shared* store. Hence the two land together, and are pinned together.
+
+CONFIG = REPO_ROOT / ".socraticode.json"
+CLAUDE_SETTINGS = REPO_ROOT / ".claude" / "settings.json"
+
+#: Upstream's own validator (config.js assertValidProjectId) throws on anything else.
+PROJECT_ID_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
+
+#: co-index's endpoints and the cohort's embedder. QDRANT_URL carries the full
+#: MagicDNS name because the certificate names it and the key needs TLS.
+CLIENT_ENV = {
+    "QDRANT_MODE": "external",
+    "QDRANT_URL": "https://index.taild0fb76.ts.net:6333",
+    "OLLAMA_MODE": "external",
+    "OLLAMA_URL": "http://index:11434",
+    "EMBEDDING_MODEL": "nomic-embed-text",
+    "EMBEDDING_DIMENSIONS": "768",
+}
+
+#: Set anywhere a server reads, these split or widen the shared namespace while
+#: every health check stays green: the prefix also renames the store-wide
+#: socraticode_metadata collection; branch-awareness suffixes a path-hash id.
+#: QDRANT_HOST builds a URL on QDRANT_PORT (default 16333, not 6333), which
+#: reads as a network fault.
+NEVER_SET = ("QDRANT_COLLECTION_PREFIX", "SOCRATICODE_BRANCH_AWARE", "QDRANT_HOST")
+
+#: Everywhere one of those could reach the MCP server's environment on this host.
+#: Two hold secrets, so a guard reduces to a bool before asserting (notifier#73).
+NAMESPACE_GUARD_FILES = [
+    Path("/etc/wslcb-licensing-tracker/.env"),
+    REPO_ROOT / ".env",
+    CLAUDE_SETTINGS,
+    REPO_ROOT / SETTINGS_LOCAL,
+]
+
+
+def _settings_env() -> dict:
+    return json.loads(CLAUDE_SETTINGS.read_text(encoding="utf-8")).get("env", {})
+
+
+def test_socraticode_json_names_the_repo():
+    """`wslcb-licensing-tracker`: the collections read as codebase_wslcb-licensing-tracker.
+
+    Upstream swallows a parse error and falls back to the path hash, silently,
+    so a malformed file fails here instead.
+    """
+    config = json.loads(CONFIG.read_text(encoding="utf-8"))
+    assert config.get("projectId") == "wslcb-licensing-tracker"
+    assert set(config["projectId"]) <= PROJECT_ID_CHARS
+
+
+def test_settings_declare_the_shared_store():
+    env = _settings_env()
+    drift = {k: env.get(k) for k, v in CLIENT_ENV.items() if env.get(k) != v}
+    assert not drift, f".claude/settings.json env drifts from co-index's client config: {drift}"
+
+
+@pytest.mark.parametrize("path", NAMESPACE_GUARD_FILES, ids=lambda p: str(p))
+@pytest.mark.parametrize("variable", NEVER_SET)
+def test_namespace_guards_are_not_set_anywhere(variable, path):
+    if not path.exists():
+        pytest.skip(f"{path} not present on this machine")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except PermissionError:
+        pytest.skip(f"{path} is not readable here")
+    declares = variable in text
+    assert not declares, f"{path.name} sets {variable}"
