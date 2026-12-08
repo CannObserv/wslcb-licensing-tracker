@@ -1,4 +1,4 @@
-"""Guard: locked and installed deps stay at or above their advisory fixes (#221, #224, #229, #250).
+"""Guard: locked and installed deps stay at or above advisory fixes (#221, #224, #229, #250, #280).
 
 ``uv audit --frozen --no-dev`` at bff24d3 reported 44 advisories across seven
 packages. These tests fail if ``uv.lock`` or an installed tree goes back below
@@ -12,6 +12,10 @@ they matter most. mako is reached only through alembic at migration time.
 tooling (#224). The prod ``.venv`` installs the dev group, so the installed-tree
 check covers the host too. virtualenv and filelock run when pre-commit builds a
 hook env; pytest and pygments run in the gate.
+
+#280 raised filelock to 4.3.0. It clears 30 lock-handling advisories: 29 are
+fixed only in 4.3.0 and one in 4.2.12. pre-commit reaches filelock through
+virtualenv and python-discovery, and nothing in ``src/`` imports it.
 
 ``npm audit`` flagged ws and form-data under jsdom, the only devDependency (#229).
 They run only in ``node --test tests/js/``, so only ``package-lock.json`` is checked.
@@ -53,7 +57,7 @@ FIXED = {
 # Same, for the dev group (#224, #229). filelock's fixes exist only in 4.x.
 DEV_FIXED = {
     "virtualenv": "21.14.13",
-    "filelock": "4.2.1",
+    "filelock": "4.3.0",  # #280
     "pytest": "9.0.3",
     "pygments": "2.20.0",
 }
