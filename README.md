@@ -312,7 +312,7 @@ wslcb-licensing-tracker/
 │   ├── test_pre_ship_wrapper.py # scripts/pre-ship.sh: linked worktree loads the primary's .env, exports names only, warns when none, skips non-identifier keys, exit 2 without the delegate, never loads /etc's (#235, #240)
 │   ├── test_attest_local_gate_knob.py # .skills/attest-local-gate is a tracked `on` the vendored reader accepts; .skills/worktree_venv stays untracked and ignored, or every attesting push.sh refuses (#260)
 │   ├── test_certifi_bundle.py   # certifi ≥ 2026.10.19 in lock + venv, no emSign ECC Root CA - G3 (#220)
-│   ├── test_dependency_floors.py # starlette, python-multipart, anyio, idna, lxml, soupsieve, mako (#221), pyasn1 (#250), opentelemetry-api (#256) + dev: virtualenv, filelock, pytest, pygments (#224, #229) ≥ advisory fix in lock + venv; npm: ws, form-data (#229) in package-lock.json
+│   ├── test_dependency_floors.py # starlette, python-multipart, anyio, idna, lxml, soupsieve, mako (#221), pyasn1 (#250), opentelemetry-api (#256) + dev: virtualenv, filelock (#280), pytest, pygments (#224, #229) ≥ advisory fix in lock + venv; npm: ws, form-data (#229) in package-lock.json
 │   ├── test_pytest_basetemp.py  # pytest keeps one basetemp, only for a failed run (#200)
 │   ├── test_warning_ratchet.py  # pyproject filterwarnings fail a run on a new RuntimeWarning / PytestWarning / own DeprecationWarning; one narrow starlette ignore, live only while httpx2 is absent (#216)
 │   ├── js/
