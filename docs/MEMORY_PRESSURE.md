@@ -199,7 +199,7 @@ the running session's server against both. It fails on any disagreement.
 against a *floating* session spec, so once `SOCRATICODE_SPEC` is a literal it
 stays silent, even for a literal that differs from the driver's.
 
-## SocratiCode has no local store (#234)
+## SocratiCode has no local store
 
 SocratiCode is a client of co-index's shared Qdrant and Ollama
 ([`SOCRATICODE.md` § Shared store](SOCRATICODE.md#shared-store)). The local
