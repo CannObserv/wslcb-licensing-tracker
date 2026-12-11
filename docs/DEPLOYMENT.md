@@ -213,8 +213,11 @@ Set automatically by `wslcb-web.service` at startup — `ExecStartPre` writes th
 
 ### Server lifecycle
 
+`main` takes changes by pull request only (#282). Merging on GitHub changes nothing here: production changes at the post-merge `git pull --ff-only` in this checkout, the units' `WorkingDirectory=`. The rows below follow that pull.
+
 | Situation | Action |
 |---|---|
+| Dependency (`uv.lock`) change | `uv sync --dev` in this checkout, then restart. The units run `.venv/bin/…`, never `uv run`, so until then they run the new code on the old dependencies |
 | Python or template change | `sudo systemctl restart wslcb-web.service` |
 | Service file change (existing) | `sudo cp infra/*.service infra/*.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl restart wslcb-web.service` |
 | Service file change (new timer added) | above + `sudo systemctl enable --now <timer-name>.timer` for each new timer |

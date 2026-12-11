@@ -107,7 +107,7 @@ Adopts Provisioner's canonical disk GC and headroom sensor (CannObserv/provision
 
 Manages external skill repos using the git submodule + symlink pattern. Adds skill repos as submodules under `skills-vendor/`, symlinks individual skills into `skills/` and `.claude/skills/` for discovery, handles updates and removal.
 
-Vendored skills refresh via the `SessionStart` hook `.claude/hooks/skills-submodule-update.sh` (a symlink into `skills-vendor/gregoryfoster-skills`, so upstream fixes to the hook itself propagate). It is `main`-only, gated to once per UTC day by `.git/skills-update.lock`, logs to `.git/skills-update.log`, and re-installs `.skills/doctor.sh` on every session. Don't add a second updater — an inline `UserPromptSubmit` one-liner used to do this and raced the same submodule while never refreshing the doctor (#164).
+Vendored skills refresh via the `SessionStart` hook `.claude/hooks/skills-submodule-update.sh` (a symlink into `skills-vendor/gregoryfoster-skills`, so upstream fixes to the hook itself propagate). It is `main`-only and, in `pr` mode, proposes the bump as one PR from `skills/submodule-refresh` (its `GH_TOKEN` from `.env`, gregoryfoster/skills#576) instead of pushing. It is gated to once per UTC day by `.git/skills-update.lock`, logs to `.git/skills-update.log`, and re-installs `.skills/doctor.sh` on every session. Don't add a second updater — an inline `UserPromptSubmit` one-liner used to do this and raced the same submodule while never refreshing the doctor (#164).
 
 **Trigger:** "add skill repo", "add external skills", "manage skills", "update vendor skills".
 
@@ -143,6 +143,8 @@ Structured code and documentation review using a severity-tiered findings format
 
 Finalizes work: commits, pushes, and reflects it on GitHub (closes issues, posts summary comments, presents a completion table). Replaced `shipping-work-python-fastapi` (#240, gregoryfoster/skills#537).
 
+**Merge mode** (#282). `.skills/merge_mode` is committed as `pr`, and a ruleset makes `main` PR-only (merge commits). "Ship it" runs twice (vendored `references/pr-mode.md`): a PR pass that opens the PR, then a post-merge pass in the deploy checkout ([`DEPLOYMENT.md`](DEPLOYMENT.md#server-lifecycle)). `context-cadence.yml` is rendered for `pr`: the weekly row lands on a standing PR from `context/weekly-measurement`, to merge by hand. `tests/test_merge_mode_knob.py` guards both.
+
 **The gate.** One gate for every stack: it detects the toolchains and frameworks itself (here `uv`, `npm` and `fastapi`) and runs each one's checks — ruff check and format, an import check and pytest, then the declared `npm run lint:js` / `format:js:check` / `test:js`. pytest-xdist is not a dependency, so the suite runs serially (`.skills/test-workers` unset). Why each check runs as it does: the vendored `references/gate-topology.md`.
 
 **The wrapper.** The skill is a whole-directory vendor symlink. The one project-local piece is the repo-root `scripts/pre-ship.sh`, which execs the vendored gate through `skills/shipping-work/`. Step 1 resolves each script on its own, so it wins for `pre-ship.sh` alone and the other five steps still find theirs in the skill (gregoryfoster/skills#301). It:
@@ -154,7 +156,7 @@ Finalizes work: commits, pushes, and reflects it on GitHub (closes issues, posts
 
 The stamp is recorded only for a tree with no untracked, unignored file. The main checkout's `.skills/worktree_venv` stays untracked (machine-local, as using-git-worktrees recommends) but is gitignored (#260), so a clean main checkout records passes too: a push after a passing gate on the same tree reuses that pass instead of re-running.
 
-**The attestation** (#260, gregoryfoster/skills#688). `.skills/attest-local-gate` is committed as `on`. `push.sh` then refuses to push unless the tree is clean *and* the gate passes on it, and after the push it posts the commit status `gate/local` = `success` on the pushed SHA and reads it back (vendored `references/attestation.md`).
+**The attestation** (#260, gregoryfoster/skills#688). `.skills/attest-local-gate` is committed as `on`. `push.sh` then refuses to push unless the tree is clean *and* the gate passes on it, and after the push it posts the commit status `gate/local` = `success` on the pushed SHA and reads it back (vendored `references/attestation.md`). In `pr` mode that is the PR head (`gh pr view <m> --json headRefOid`); GitHub's merge commit carries none, nor do the bots' PRs.
 
 - **Stricter clean rule.** Untracked (unignored) files, submodule edits, and skip-worktree or assume-unchanged paths all count, whatever git's config hides. Anything left over means exit 1, "Nothing was pushed": commit or delete it, then push again. Expect the full gate at the push when Step 1 ran on uncommitted work.
 - **Token.** `gh` posts the status, and this host has no stored `gh` login, so export `GH_TOKEN` (parsed from `.env`, never sourced) in the same command as `push.sh`. The fine-grained repo PAT carries **Commit statuses: Read and write**. Without a token the push still lands, but prints `ATTESTATION NOT POSTED`. Rerunning `push.sh` retries the write. **Never post the status by hand.**

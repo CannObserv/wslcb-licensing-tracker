@@ -130,7 +130,7 @@ Never use `gh` for git push/pull. Never use SSH key for API calls.
 [type]: <description>               # without GH issue
 ```
 
-Common types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`. Put `(closes #N)` in commit **body** (not subject) to auto-close on push.
+Common types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`. `main` is PR-only: `Closes #N` goes in the PR body, never a commit.
 
 ## Dev Setup
 
