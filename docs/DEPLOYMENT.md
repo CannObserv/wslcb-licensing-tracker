@@ -217,7 +217,7 @@ Set automatically by `wslcb-web.service` at startup — `ExecStartPre` writes th
 
 | Situation | Action |
 |---|---|
-| Dependency (`uv.lock`) change | `uv sync --dev` in this checkout, then restart. The units run `.venv/bin/…`, never `uv run`, so until then they run the new code on the old dependencies |
+| Dependency (`pyproject.toml` / `uv.lock`) change | Outside the `quiet` ranges in `.skills/patching-hosts`: `uv sync --dev` in this checkout, then `sudo systemctl restart wslcb-web.service`. The units run `.venv/bin/…`, never `uv run`, so until then they run the new code on the old dependencies |
 | Python or template change | `sudo systemctl restart wslcb-web.service` |
 | Service file change (existing) | `sudo cp infra/*.service infra/*.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl restart wslcb-web.service` |
 | Service file change (new timer added) | above + `sudo systemctl enable --now <timer-name>.timer` for each new timer |
