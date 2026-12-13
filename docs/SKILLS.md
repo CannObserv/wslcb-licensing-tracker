@@ -8,7 +8,7 @@ Invoke a skill by name when the trigger phrase matches — the skill provides st
 
 | Skill | When to use |
 |---|---|
-| `auditing-ci-cost` | "audit CI", "CI cost", "Actions spend" — no GitHub Actions here yet, so it is vendored ahead of need |
+| `auditing-ci-cost` | "audit CI", "CI cost", "Actions spend" — `ci.yml` since #287, on free public runners |
 | `brainstorming` | New feature without a prior design discussion |
 | `coordinating-epics` | "coordinate the epic", "burn down", "check-in", "I finished #N", "next issue" — serial, operator-paced epic burn-down; never writes code |
 | `curating-context` | Say "curate context", "context budget", or "trim AGENTS.md" — also the weekly maintenance run |
@@ -49,7 +49,7 @@ Hiding drops a skill's phrases in Quick reference and its **Trigger** line, so t
 
 Audits a repository's GitHub Actions spend by measuring its cost shape first: a per-job billed-minute census computed from job timestamps, platform-incident days separated from the structural baseline, then a prescription that branches on whether the spend is job **count** or job **duration** — the levers for one are actively wrong for the other. Emits severity-tiered findings with a measured-or-estimated confidence label per finding, a path-filter replay gated on zero false skips, and a required non-levers section, then hands an accepted filter to `enforcing-architecture`. Needs an authenticated `gh` and `jq`.
 
-This project has no push or PR CI: its only workflow is the weekly `context-cadence.yml` measurement (#171), and the scheduled work in `infra/` is host-side systemd timers (scrape, healthcheck, straggler compression), which Actions billing never sees. The skill is linked so it is available the day that changes; until then it has next to nothing to measure, so it is hidden from the listing (`/auditing-ci-cost`).
+This project's workflows are `ci.yml` (#287: `gate`, `attest` and `test` on PRs and pushes to `main`, a manual run and a daily schedule) and the weekly `context-cadence.yml` measurement (#171). The scheduled work in `infra/` is host-side systemd timers (scrape, healthcheck, straggler compression), which Actions billing never sees. The repo is public, so standard runners bill nothing; the skill stays hidden from the listing (`/auditing-ci-cost`).
 
 **Trigger:** "audit CI", "CI cost", "Actions spend", "optimize CI", "why is CI so expensive".
 
@@ -63,7 +63,7 @@ Explores user intent, requirements, and design before any implementation. Produc
 
 One coordinator thread holds one epic; the operator implements each child in its own thread and returns to report. Each check-in verifies the child from evidence (merged, CI by job on the final SHA, live on the host), edits the epic body only through the skill's guarded editor, carries contract changes and notes to later children, re-scans for issues filed since the last check-in, re-checks blockers and gates, and posts a brief on the next child. Also creates an epic (from a design doc, a backlog plus a rule, or an audit) and closes or parks it. The coordinator never writes code. Needs an authenticated `gh` (PAT from repo-root `.env`) and python3 ≥ 3.9. Serial counterpart to `orchestrating-issue-backlog`.
 
-This project has no hosted CI, so the CI leg of verification has no check-runs to read; "live on the host" means `wslcb-web.service` restarted and serving the change.
+The CI leg reads `gate`, `attest` and `test` (`ci.yml`, #287) by job: on an attested PR head `test` reads `skipped`, and the merge commit's push run is the full one. "Live on the host" means `wslcb-web.service` restarted and serving the change.
 
 **Trigger:** "coordinate the epic", "burn down", "check-in", "I finished #N", "next issue", "what's next on the epic".
 
@@ -143,7 +143,7 @@ Structured code and documentation review using a severity-tiered findings format
 
 Finalizes work: commits, pushes, and reflects it on GitHub (closes issues, posts summary comments, presents a completion table). Replaced `shipping-work-python-fastapi` (#240, gregoryfoster/skills#537).
 
-**Merge mode** (#282). `.skills/merge_mode` is committed as `pr`, and a ruleset makes `main` PR-only (merge commits). "Ship it" runs twice (vendored `references/pr-mode.md`): a PR pass that opens the PR, then a post-merge pass in the deploy checkout ([`DEPLOYMENT.md`](DEPLOYMENT.md#server-lifecycle)). `.skills/pr_merge` is `on-green` (gregoryfoster/skills#760): one "ship it" merges the PR once its head's `gate/local` reads `success` (there's no CI), then runs the post-merge pass, which changes production. So say it outside the `quiet` ranges. Bot PRs carry no status, so `pr-merge.sh` stops (exit 3) and they merge by hand. `context-cadence.yml` is rendered for `pr`: the weekly row lands on a standing PR from `context/weekly-measurement`, to merge by hand. `tests/test_merge_mode_knob.py` guards both.
+**Merge mode** (#282). `.skills/merge_mode` is committed as `pr`, and a ruleset makes `main` PR-only (merge commits). "Ship it" runs twice (vendored `references/pr-mode.md`): a PR pass that opens the PR, then a post-merge pass in the deploy checkout ([`DEPLOYMENT.md`](DEPLOYMENT.md#server-lifecycle)). `.skills/pr_merge` is `on-green` (gregoryfoster/skills#760): one "ship it" merges the PR once every check on its head is green (CI's `gate`, `attest` and `test`, a `skipped` `test` included, plus `gate/local`), then runs the post-merge pass, which changes production. So say it outside the `quiet` ranges. Dependabot and refresh PRs get CI's checks too. `context-cadence.yml` is rendered for `pr`: the weekly row lands on a standing PR from `context/weekly-measurement`, to merge by hand. That PR is opened with `GITHUB_TOKEN`, which starts no workflow, so CI reports on it only after the operator closes and reopens it. `tests/test_merge_mode_knob.py` guards both.
 
 **The gate.** One gate for every stack: it detects the toolchains and frameworks itself (here `uv`, `npm` and `fastapi`) and runs each one's checks — ruff check and format, an import check and pytest, then the declared `npm run lint:js` / `format:js:check` / `test:js`. pytest-xdist is not a dependency, so the suite runs serially (`.skills/test-workers` unset). Why each check runs as it does: the vendored `references/gate-topology.md`.
 
@@ -160,7 +160,7 @@ The stamp is recorded only for a tree with no untracked, unignored file. The mai
 
 - **Stricter clean rule.** Untracked (unignored) files, submodule edits, and skip-worktree or assume-unchanged paths all count, whatever git's config hides. Anything left over means exit 1, "Nothing was pushed": commit or delete it, then push again. Expect the full gate at the push when Step 1 ran on uncommitted work.
 - **Token.** `gh` posts the status, and this host has no stored `gh` login, so export `GH_TOKEN` (parsed from `.env`, never sourced) in the same command as `push.sh`. The fine-grained repo PAT carries **Commit statuses: Read and write**. Without a token the push still lands, but prints `ATTESTATION NOT POSTED`. Rerunning `push.sh` retries the write. **Never post the status by hand.**
-- **Trust, not proof.** Anyone with push access can post `gate/local`, so never make it a required status. This repo has no push or PR CI to read it (public: nothing billed; `.github/workflows/` is `context-cadence.yml` alone). It serves as a pre-push guard and as a per-SHA record that the gate passed. Adding CI that reads it is a separate decision.
+- **Trust, not proof.** Anyone with push access can post `gate/local`, so never make it a required status: the required checks are CI's jobs. CI's `attest` job reads it (#287), and `test` skips only for an attested branch push or a human, same-repo PR. Bots' and forks' PRs, the schedule, a manual run and every merge commit on `main` run it in full. On a runner, the host-only tests skip; `tests/ci/runner_skips.txt` pins that list, so a new skip fails the run.
 
 `tests/test_attest_local_gate_knob.py` keeps the knob a tracked regular file, and asks the vendored `attest_read_knob` itself to read the committed word. It also keeps `.skills/worktree_venv` untracked and ignored: an unignored copy makes every main-checkout `push.sh` refuse.
 

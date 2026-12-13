@@ -177,7 +177,7 @@ CO_WSLCB_LICENSING_TRACKER_TEST_DATABASE_URL=postgresql+asyncpg://user:pass@host
 
 Without it the PG test suite is **skipped** (not failed) — safe for local dev without a DB.
 
-**In CI**, set `…_REQUIRE_PG_TESTS=1` as well to make a missing `…_TEST_DATABASE_URL` a hard failure that aborts the session:
+**In CI** (`ci.yml`'s `test` job, #287, does this), set `…_REQUIRE_PG_TESTS=1` as well to make a missing `…_TEST_DATABASE_URL` a hard failure that aborts the session:
 
 ```bash
 CO_WSLCB_LICENSING_TRACKER_REQUIRE_PG_TESTS=1 CO_WSLCB_LICENSING_TRACKER_TEST_DATABASE_URL=postgresql+asyncpg://user:pass@host/testdb uv run pytest tests/ -v

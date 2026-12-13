@@ -1,0 +1,137 @@
+# CI on a clean runner (#287): `gate`, `attest` and `test`, the required
+# checks on main (ruleset 29370263). A gate, not a pipeline: the VM deploys by
+# the post-merge `git pull`.
+#
+# The local-gate attestation (shipping-work's references/attestation.md): a
+# commit shipped through push.sh carries the commit status gate/local =
+# success, posted only after scripts/pre-ship.sh passed on its exact tree.
+# That gate runs everything `test` runs (the full suite, PG included, and the
+# JS harness), so `test` skips for that commit on a branch push or a human,
+# same-repo PR, and runs for everything else: every merge commit on main,
+# Dependabot's PRs, the cadence PR, a manual run and the daily schedule.
+# `gate` always runs. Guarded by tests/ci/.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  # Runs `test` on main's tip at least daily: the backstop. Each merge's push
+  # run already runs it, since a merge commit carries no gate/local. GitHub
+  # tells only the last editor of this line when it fails.
+  schedule:
+    - cron: "43 6 * * *"
+
+# A schedule and a manual run each get their own group. GitHub keeps one
+# pending run per group and cancels the older, whatever cancel-in-progress
+# says, so a push queued behind one would cancel its clean-runner `test`.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'schedule' || github.event_name == 'workflow_dispatch' && 'dispatch' || github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Every uv call asserts uv.lock matches pyproject.toml: a stale lock fails
+  # here, never re-resolved by a later `uv run`.
+  UV_LOCKED: "1"
+
+jobs:
+  # The commit-time definition itself: ruff, ruff-format and the Tailwind
+  # rebuild. Under CI the Tailwind hook leaves its rebuild unstaged, so stale
+  # CSS fails here with the diff. No submodules: no hook reads them.
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --dev
+      - run: uv run pre-commit run --all-files --show-diff-on-failure
+
+  # Reads gate/local on the commit, on the two events whose answer can skip
+  # `test`; elsewhere an API error would only fail the run, and an unset
+  # output reads as not attested. On pull_request it reads the PR's head:
+  # github.sha is the merge commit, which nobody gated. The combined status
+  # keeps each context's latest state, a page holds 30 contexts unless more
+  # are asked for, and a refused read fails the step: loud, never a skip.
+  # A push to an open PR can start this before push.sh posts the status; it
+  # then reads `no` and `test` runs in full (accepted, #287). No comment goes
+  # inside `run:`, and no expression either: inputs come through env.
+  attest:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      statuses: read
+    outputs:
+      attested: ${{ steps.attest.outputs.attested }}
+    steps:
+      - id: attest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          n=$(gh api "repos/$REPO/commits/$HEAD/status?per_page=100" --jq '[.statuses[] | select(.context == "gate/local" and .state == "success")] | length')
+          v=$([ "$n" -gt 0 ] && echo yes || echo no)
+          echo "attested=$v" >>"$GITHUB_OUTPUT"
+          echo "gate/local on $HEAD: attested=$v" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Skipped only for an attested commit on a branch push or a pull request,
+  # and never for a bot's PR or a fork's. Job-level, so a skip reads
+  # `skipped` by job, never `success`. `!cancelled()` replaces the implicit
+  # success() that `needs` adds, which would skip `test` whenever `attest`
+  # failed or was skipped. One line: a folded block keeps the newlines of
+  # more-indented lines.
+  #
+  # Postgres 16 (prod 16.15); the migrations create pg_trgm as the service's
+  # superuser. `alembic check` is left out: it reports nine false drifts on
+  # this schema (an expression index, trigram/GIN and tsvector indexes, unique
+  # indexes read as constraints; #287). The skip pin fails the run if the
+  # runner's skips (host-only tests) change: tests/ci/runner_skips.txt.
+  test:
+    needs: attest
+    if: ${{ !cancelled() && (needs.attest.outputs.attested != 'yes' || (github.event_name != 'push' && github.event_name != 'pull_request') || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'pull_request' && (github.event.pull_request.user.type == 'Bot' || github.event.pull_request.head.repo.full_name != github.repository))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: wslcb_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d wslcb_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CO_WSLCB_LICENSING_TRACKER_TEST_DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/wslcb_test
+      CO_WSLCB_LICENSING_TRACKER_REQUIRE_PG_TESTS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+      - run: uv sync --dev
+      - run: npm ci
+      - name: Migrate an empty database
+        env:
+          CO_WSLCB_LICENSING_TRACKER_DATABASE_URL: ${{ env.CO_WSLCB_LICENSING_TRACKER_TEST_DATABASE_URL }}
+        run: uv run alembic upgrade head
+      - run: uv run pytest -rs --expect-skips tests/ci/runner_skips.txt
+      - run: npm run test:js
