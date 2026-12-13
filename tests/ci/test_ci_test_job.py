@@ -1,0 +1,135 @@
+"""What ci.yml runs, and on what (#287): pinned so a quiet edit can't thin it.
+
+- Triggers: PRs and pushes to main, a manual run, and a daily schedule.
+- The interpreter, Node and Postgres majors match the host's (Python 3.12.3,
+  Node 26.13.1, PostgreSQL 16.15), so the warning ratchet (#216) and the jsdom
+  harness (#232) see what the host sees.
+- `test` runs the whole suite against Postgres with REQUIRE_PG_TESTS=1 (a
+  missing URL fails the session) and the runner's skip pin, then the JS harness.
+- Every action is a commit SHA with its release tag in a comment.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+REPO = Path(__file__).resolve().parents[2]
+WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
+PREFIX = "CO_WSLCB_LICENSING_TRACKER_"
+RUNNER = "ubuntu-24.04"  # the host's release; ubuntu-latest moves (processor#81)
+PYTHON = "3.12"
+NODE = "26"
+# Google's mirror of the official image: anonymous Docker Hub pulls fail on
+# shared runners (CannObserv/processor#43).
+POSTGRES = "mirror.gcr.io/library/postgres:16"
+PYTEST = "uv run pytest -rs --expect-skips tests/ci/runner_skips.txt"
+PIN = re.compile(r"^[ \t]+(?:- )?uses: ([^@\s]+)@([0-9a-f]{40}) # v\d+\.\d+\.\d+$", re.MULTILINE)
+USES = re.compile(r"^[ \t]+(?:- )?uses:", re.MULTILINE)
+
+
+@pytest.fixture(scope="module")
+def ci() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def _steps(ci: dict, job: str) -> list[dict]:
+    return ci["jobs"][job]["steps"]
+
+
+def _runs(ci: dict, job: str) -> list[str]:
+    return [" ".join(str(s["run"]).split()) for s in _steps(ci, job) if "run" in s]
+
+
+def _uses(ci: dict, job: str, action: str) -> list[dict]:
+    return [s for s in _steps(ci, job) if str(s.get("uses", "")).startswith(action + "@")]
+
+
+def test_triggers(ci: dict) -> None:
+    on = ci[True]  # YAML 1.1 reads the bare key `on` as a boolean
+    assert on["push"] == {"branches": ["main"]}
+    assert on["pull_request"] == {"branches": ["main"]}
+    assert "workflow_dispatch" in on
+    (schedule,) = on["schedule"]
+    assert re.fullmatch(r"\d+ \d+ \* \* \*", schedule["cron"]), "daily"
+
+
+def test_the_required_contexts_are_the_job_ids(ci: dict) -> None:
+    """Ruleset 29370263 requires `gate`, `attest` and `test` by check-run name,
+    which is the job id while no `name:` overrides it."""
+    assert set(ci["jobs"]) == {"gate", "attest", "test"}
+    assert not [job for job in ci["jobs"].values() if "name" in job]
+
+
+def test_every_job_runs_on_the_hosts_release(ci: dict) -> None:
+    assert {job["runs-on"] for job in ci["jobs"].values()} == {RUNNER}
+
+
+@pytest.mark.parametrize("job", ["gate", "test"])
+def test_python_is_the_hosts_minor(ci: dict, job: str) -> None:
+    (setup,) = _uses(ci, job, "astral-sh/setup-uv")
+    assert setup["with"]["python-version"] == PYTHON
+
+
+def test_node_is_the_hosts_major(ci: dict) -> None:
+    (setup,) = _uses(ci, "test", "actions/setup-node")
+    assert str(setup["with"]["node-version"]) == NODE
+
+
+def test_postgres_service(ci: dict) -> None:
+    job = ci["jobs"]["test"]
+    pg = job["services"]["postgres"]
+    assert pg["image"] == POSTGRES
+    assert "5432:5432" in pg["ports"]
+    assert "pg_isready" in pg["options"]
+    db, user, password = (pg["env"][f"POSTGRES_{k}"] for k in ("DB", "USER", "PASSWORD"))
+    assert job["env"][f"{PREFIX}TEST_DATABASE_URL"] == (
+        f"postgresql+asyncpg://{user}:{password}@localhost:5432/{db}"
+    )
+    assert str(job["env"][f"{PREFIX}REQUIRE_PG_TESTS"]) == "1"
+
+
+def test_no_unprefixed_env_name(ci: dict) -> None:
+    """#204: the app reads prefixed names only, so a bare DATABASE_URL is a no-op."""
+    for name, job in ci["jobs"].items():
+        envs = [job.get("env") or {}, *[s.get("env") or {} for s in job.get("steps", [])]]
+        for key in (k for env in envs for k in env):
+            assert key.startswith(PREFIX) or key in {"GH_TOKEN", "REPO", "HEAD"}, (name, key)
+
+
+def test_the_migration_replays_from_empty_into_the_test_database(ci: dict) -> None:
+    """`alembic check` is deliberately absent: on this schema it reports nine
+    false drifts (an expression index, trigram/GIN and tsvector indexes, unique
+    indexes read as constraints; measured on #287)."""
+    (step,) = [s for s in _steps(ci, "test") if "alembic" in str(s.get("run", ""))]
+    assert step["run"].strip() == "uv run alembic upgrade head"
+    url = "${{ env." + PREFIX + "TEST_DATABASE_URL }}"
+    assert step["env"] == {f"{PREFIX}DATABASE_URL": url}
+    every_run = [r for job in ci["jobs"] for r in _runs(ci, job)]
+    assert not [r for r in every_run if "alembic check" in r]
+
+
+def test_the_whole_suite_runs_with_the_skip_pin(ci: dict) -> None:
+    """No marker or keyword filter, no -x, coverage on (addopts)."""
+    runs = _runs(ci, "test")
+    assert [r for r in runs if "pytest" in r] == [PYTEST]
+    assert runs.index("uv run alembic upgrade head") < runs.index(PYTEST)
+
+
+def test_the_js_harness_runs_in_test(ci: dict) -> None:
+    """In `test`, so an attested commit skips it with the gate run that ran it."""
+    runs = _runs(ci, "test")
+    assert runs.index("npm ci") < runs.index("npm run test:js")
+    assert not [r for r in _runs(ci, "gate") if "npm" in r]
+
+
+def test_test_checks_out_the_skill_submodules(ci: dict) -> None:
+    """The wrapper execs the vendored gate, and the knob tests read vendored skills."""
+    (checkout,) = _uses(ci, "test", "actions/checkout")
+    assert checkout["with"]["submodules"] == "recursive"
+
+
+def test_every_action_is_a_sha_with_its_tag() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert len(PIN.findall(text)) == len(USES.findall(text)), "a `uses:` not pinned to a SHA"

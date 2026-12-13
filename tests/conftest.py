@@ -25,6 +25,16 @@ from wslcb_licensing_tracker.config import (
     TEST_DATABASE_URL_ENV,
 )
 
+# CI's runner skip pin, `--expect-skips FILE` (#287): hooks pytest collects from
+# this namespace.
+from ._skip_pin import (  # noqa: F401
+    pytest_addoption,
+    pytest_collectreport,
+    pytest_configure,
+    pytest_runtest_logreport,
+    pytest_sessionfinish,
+)
+
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
 
