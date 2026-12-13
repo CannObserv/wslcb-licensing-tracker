@@ -95,10 +95,10 @@ Replay-extract boundary (#154): the extract *files* are derived (natural-key pat
 - **uvicorn:** every uvicorn invocation (systemd `ExecStart` + all dev-server commands) must pass `--log-config src/wslcb_licensing_tracker/log_config.json` (#162). Change the JSON schema in `build_json_formatter()` only; keep `ColorMessageFilter` on the uvicorn *loggers*, never the handler or `reserved_attrs` (#163). Why: [`docs/LOGGING.md`](docs/LOGGING.md).
 
 ### Testing
-Red/Green TDD: write a failing test first, then implement. `uv run pytest tests/ -v` must pass before committing.
+Red/Green TDD: failing test first. `uv run pytest tests/ -v` must pass before committing; CI (`ci.yml`, #287) re-runs it on a runner.
 
-- No network calls, no disk DB. PostgreSQL tests use `pg_conn` / `pg_engine` fixtures (need the test DB URL).
-- Match `test_<module>.py` to the module being changed. Sample fixtures in `conftest.py`.
+- No network, no disk DB. PG tests use the `pg_conn` / `pg_engine` fixtures (test DB URL).
+- Match `test_<module>.py` to the changed module; sample fixtures in `conftest.py`.
 - Route tests that build a bare `TestClient(app)` (no `with`) don't drive the lifespan that sets `app.state.engine`. Stamp it via the shared helper in `tests/_support.py`: `from ._support import _stamp_engine  # noqa: F401` (autouse; covers the whole module), or `with stamped_engine(mock_engine):` for a scoped stamp (#155).
 - Warnings fail the run (`filterwarnings`, #216): fix the source. Mock a sync API (`Result.scalar_one`) with `MagicMock`; an `AsyncMock` orphan fails whichever test hits GC.
 

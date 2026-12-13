@@ -43,17 +43,33 @@ def test_xfails():
 SKIPPED = ["test_suite.py::test_skips", "test_suite.py::test_param[2]"]
 
 
+# The child sees none of the parent's pytest, git or coverage state: pytest-cov
+# exports COV_CORE_* to subprocesses, and a child that starts coverage writes
+# statement-only data the parent's branch data can't combine with.
+_INHERITED = ("PYTEST_", "GIT_", "COV_CORE_", "COVERAGE_")
+CHILD = [sys.executable, "-m", "pytest", "-p", "tests._skip_pin", "-p", "no:cov"]
+
+
+def _child_env() -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith(_INHERITED)}
+    env["PYTHONPATH"] = str(REPO)
+    return env
+
+
 def _run(tmp_path: Path, pin: str | None) -> subprocess.CompletedProcess:
     (tmp_path / "test_suite.py").write_text(SUITE)
-    args = [sys.executable, "-m", "pytest", "-p", "tests._skip_pin", "-p", "no:cacheprovider"]
+    args = [*CHILD, "-p", "no:cacheprovider"]
     args += ["-q", "-o", "addopts=", "-o", "filterwarnings=", "--rootdir", str(tmp_path)]
     if pin is not None:
         (tmp_path / "pin.txt").write_text(pin)
         args += ["--expect-skips", str(tmp_path / "pin.txt")]
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "GIT_"))}
-    env["PYTHONPATH"] = str(REPO)
     return subprocess.run(  # noqa: S603 - this interpreter, a scratch suite
-        [*args, "test_suite.py"], cwd=tmp_path, env=env, capture_output=True, text=True, check=False
+        [*args, "test_suite.py"],
+        cwd=tmp_path,
+        env=_child_env(),
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 
@@ -83,12 +99,11 @@ def test_a_pinned_test_that_ran_fails_the_run_by_name(tmp_path: Path) -> None:
 
 def test_a_missing_pin_file_is_an_error(tmp_path: Path) -> None:
     (tmp_path / "test_suite.py").write_text(SUITE)
-    env = {**os.environ, "PYTHONPATH": str(REPO)}
-    args = [sys.executable, "-m", "pytest", "-p", "tests._skip_pin", "-o", "addopts=", "-q"]
+    args = [*CHILD, "-p", "no:cacheprovider", "-o", "addopts=", "-q"]
     proc = subprocess.run(  # noqa: S603 - this interpreter, a scratch suite
         [*args, "--expect-skips", str(tmp_path / "absent.txt"), "test_suite.py"],
         cwd=tmp_path,
-        env=env,
+        env=_child_env(),
         capture_output=True,
         text=True,
         check=False,

@@ -1,4 +1,39 @@
 # Tests CI's runner skips (#287): pytest's --expect-skips fails the run unless
 # the skipped node IDs are exactly these. Each covers host state a runner lacks,
-# so only the VM's gate runs it. Measured on a runner; regenerate from a run's
-# `-rs` lines, never by guess. Whole-line comments only.
+# so only the VM's gate runs it. Measured on a runner (run 49158705584, PR #288:
+# 2258 passed, 22 skipped here, 0 failed); regenerate from a run's skip-pin
+# lines, never by guess. Whole-line comments only. Node IDs that embed a path
+# carry the runner's checkout path.
+
+# Installed copies under /etc and /usr/local, compared with infra/: not installed on a runner.
+tests/test_infra_backup_units.py::TestInstalled::test_installed_copy_matches_repo[path0]
+tests/test_infra_backup_units.py::TestInstalled::test_installed_copy_matches_repo[path1]
+tests/test_infra_classify_unit.py::TestInstalled::test_installed_copy_matches_repo[installed0-repo0]
+tests/test_infra_classify_unit.py::TestInstalled::test_installed_copy_matches_repo[installed1-repo1]
+tests/test_infra_scrape_unit.py::TestInstalled::test_installed_copy_matches_repo
+tests/test_log_target_config.py::TestInstalled::test_installed_copy_matches_repo
+
+# The production venv the backup unit's sandbox must reach: none on a runner.
+tests/test_infra_backup_units.py::TestSandbox::test_venv_python_resolves_outside_home
+
+# The VS Code server that starts the SocratiCode session (#180): none on a runner.
+tests/test_infra_memory_pressure.py::test_vscode_starts_claude_with_the_declared_session_spec
+
+# Hostname-gated (`wslcb-licensing-tracker`): journald (#186) and needrestart (#184) live config.
+tests/test_journald_config.py::test_the_flush_is_not_masked_and_the_journal_is_on_disk
+tests/test_journald_config.py::test_the_installed_copy_matches_the_tracked_one
+tests/test_journald_config.py::test_the_live_chain_resolves_to_persistent_and_the_cap
+tests/test_needrestart_config.py::test_the_installed_copy_matches_the_tracked_one
+tests/test_needrestart_config.py::test_the_live_chain_resolves_to_list_only
+
+# SocratiCode namespace guards (#234) read /etc's app .env, the repo .env and
+# .claude/settings.local.json: none exists on a runner.
+tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_COLLECTION_PREFIX-/etc/wslcb-licensing-tracker/.env]
+tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_COLLECTION_PREFIX-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.claude/settings.local.json]
+tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_COLLECTION_PREFIX-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.env]
+tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_HOST-/etc/wslcb-licensing-tracker/.env]
+tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_HOST-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.claude/settings.local.json]
+tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_HOST-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.env]
+tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/etc/wslcb-licensing-tracker/.env]
+tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.claude/settings.local.json]
+tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.env]

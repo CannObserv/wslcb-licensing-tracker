@@ -222,6 +222,7 @@ wslcb-licensing-tracker/
 ├── tests/                  # Test suite
 │   ├── conftest.py              # Shared fixtures (sample record dicts)
 │   ├── _support.py              # Directly-imported helpers (engine stamping for bare TestClient)
+│   ├── _skip_pin.py             # `--expect-skips FILE`: CI fails a run whose skipped tests drift from the pin (#287)
 │   ├── cli_helpers.py           # Shared helpers for the CLI test modules
 │   ├── htmx_fixtures.py         # Renders the htmx harness's pages from the templates (#232)
 │   ├── test_htmx_fixtures.py    # Checked-in harness fixtures match a fresh render (#232)
@@ -316,6 +317,13 @@ wslcb-licensing-tracker/
 │   ├── test_dependency_floors.py # starlette, python-multipart, anyio, idna, lxml, soupsieve, mako (#221), pyasn1 (#250), opentelemetry-api (#256) + dev: virtualenv, filelock (#280), pytest, pygments (#224, #229) ≥ advisory fix in lock + venv; npm: ws, form-data (#229) in package-lock.json
 │   ├── test_pytest_basetemp.py  # pytest keeps one basetemp, only for a failed run (#200)
 │   ├── test_warning_ratchet.py  # pyproject filterwarnings fail a run on a new RuntimeWarning / PytestWarning / own DeprecationWarning; one narrow starlette ignore, live only while httpx2 is absent (#216)
+│   ├── ci/                      # Guards for .github/workflows/ci.yml (#287)
+│   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions (cohort asset)
+│   │   ├── test_ci_attestation.py   # `test` skips only for an attested branch push or human same-repo PR (evaluated `if:`s)
+│   │   ├── test_ci_test_job.py      # Triggers, host versions, Postgres service, full suite + skip pin, JS harness, SHA pins
+│   │   ├── test_tailwind_hook.py    # Under CI the Tailwind hook leaves its rebuild unstaged, so stale CSS fails
+│   │   ├── test_runner_skips.py     # The skip pin's behaviour and the pin file's form
+│   │   └── runner_skips.txt         # Tests the runner skips (host-only), measured on a runner
 │   ├── js/
 │   │   ├── test_detail.js       # Source viewer toggle JS tests (Node + jsdom)
 │   │   ├── htmx_harness.js      # Serves rendered fixtures + static/ to jsdom running the vendored htmx (#232)
@@ -654,6 +662,8 @@ npm test                             # JS tests (Node + jsdom), incl. the htmx h
 ```
 
 The htmx harness (`tests/js/test_htmx.js`, #232) runs the vendored htmx under jsdom (there's no browser on the host) against pages rendered from the real templates. Those pages are checked in under `tests/js/fixtures/`. After a template change, regenerate them with `uv run python -m tests.htmx_fixtures`; `tests/test_htmx_fixtures.py` fails until you do.
+
+**CI** (`.github/workflows/ci.yml`, #287) runs on PRs and pushes to `main`, a manual run and a daily schedule. `gate` runs `pre-commit run --all-files`. Under CI the Tailwind hook leaves its rebuild unstaged, so stale `static/css/tailwind.css` fails. `test` runs the whole suite against a Postgres 16 service, then `npm run test:js`. It skips for a commit whose `gate/local` attestation says the local gate already ran it. On a runner the host-only tests skip, and `pytest --expect-skips tests/ci/runner_skips.txt` fails the run if that set changes.
 
 The project follows **red/green TDD**: every new feature and bug fix starts with a failing test, then the minimum code to make it pass, then refactoring.
 
