@@ -1,0 +1,11 @@
+# Scope the cli.github.com apt origin to gh (#292; the patching-hosts skill's
+# policy.md "Two lanes"). The knob declares it `origin cli.github.com follow`.
+# The gh pin is required: under the catch-all alone, the archive's 2.45.0 at
+# 500 would win. Install: docs/PATCHING.md § GitHub CLI.
+Package: *
+Pin: origin cli.github.com
+Pin-Priority: 100
+
+Package: gh
+Pin: origin cli.github.com
+Pin-Priority: 600

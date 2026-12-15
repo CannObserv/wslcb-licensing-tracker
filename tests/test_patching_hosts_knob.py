@@ -12,6 +12,8 @@ not `active`. `--state=active` (the skill's own example) counts 0 mid-scrape
 and lets a step start on top of it.
 """
 
+import fnmatch
+import itertools
 import json
 import re
 import shutil
@@ -228,9 +230,24 @@ def test_nodesource_origin_is_followed_in_its_own_step(knob: dict) -> None:
     (a changed key re-installs SocratiCode, #175's memory peak) follows it.
     """
     origins = {o["origin"]: o["policy"] for o in knob["origin"]}
-    assert origins == {"pkgs.tailscale.com": "follow", "deb.nodesource.com": "follow"}
+    assert origins == {
+        "pkgs.tailscale.com": "follow",
+        "deb.nodesource.com": "follow",
+        "cli.github.com": "follow",
+    }
     holds = {h["step"]: h["globs"] for h in knob["hold"]}
     assert holds.get("nodejs") == ["nodejs"]
+
+
+def test_github_cli_origin_is_followed_in_the_bulk(knob: dict) -> None:
+    """gh comes from GitHub's own apt repo, not the archive's 2.45 (#292).
+
+    Named by site, as power-map names it (its ``o=`` is ``gh``). No held step:
+    gh is one static binary that no service maps, with no check after a step.
+    """
+    origins = {o["origin"]: o["policy"] for o in knob["origin"]}
+    assert origins["cli.github.com"] == "follow"
+    assert not [h for h in knob["hold"] if any(fnmatch.fnmatchcase("gh", g) for g in h["globs"])]
 
 
 TAILSCALE_PINS = REPO_ROOT / "infra" / "preferences.d-tailscale"
@@ -312,6 +329,67 @@ def test_nodesource_key_is_the_verified_one(tmp_path: Path) -> None:
     ).stdout
     primary = [line.split(":")[9] for line in out.splitlines() if line.startswith("fpr:")][0]
     assert primary == NODESOURCE_FPR
+
+
+GITHUB_CLI_PINS = REPO_ROOT / "infra" / "preferences.d-github-cli"
+GITHUB_CLI_SOURCE = REPO_ROOT / "infra" / "sources.list.d-github-cli.sources"
+GITHUB_CLI_KEY = REPO_ROOT / "infra" / "githubcli-archive-keyring.asc"
+# The published keyring's primaries, as cli/cli's install_linux.md and
+# using-github-cli's "The gh floor" list them (#292): InRelease is signed by
+# 7F38...; 2C61... expired 2026-09-05 and stays, or the file no longer matches
+# the published checksum.
+GITHUB_CLI_FPRS = {
+    "2C6106201985B60E6C7AC87323F3D4EA75716059",
+    "7F38BBB59D064DBCB3D84D725612B36462313325",
+}
+
+
+def test_github_cli_pins_scope_the_followed_origin() -> None:
+    """gh alone from cli.github.com, above the archive's 500 (#292).
+
+    The package pin is required, not tidy: under the catch-all alone, at 100,
+    the archive's 2.45.0 at 500 would win.
+    """
+    stanzas = _pin_stanzas(GITHUB_CLI_PINS.read_text())
+    assert all(s["Pin"] == "origin cli.github.com" for s in stanzas)
+    by_package = {s["Package"]: int(s["Pin-Priority"]) for s in stanzas}
+    assert by_package["*"] < 500
+    assert by_package["gh"] > 500
+    assert len(by_package) == 2
+
+
+def test_github_cli_source_is_the_stable_line() -> None:
+    """cli/cli's install_linux.md repo, as deb822 (#292)."""
+    (source,) = _pin_stanzas(GITHUB_CLI_SOURCE.read_text())
+    assert source["Types"] == "deb"
+    assert source["URIs"] == "https://cli.github.com/packages"
+    assert source["Suites"] == "stable"
+    assert source["Components"] == "main"
+    assert source["Architectures"] == "amd64"
+    assert source["Signed-By"] == "/etc/apt/keyrings/githubcli-archive-keyring.asc"
+
+
+def test_github_cli_key_is_the_published_set(tmp_path: Path) -> None:
+    """The committed keyring holds exactly the published primaries (#292).
+
+    The set, not one key: a re-download that drops the expired key or adds a
+    new one fails here, for a person to re-verify against install_linux.md.
+    """
+    gpg = shutil.which("gpg")
+    assert gpg
+    out = subprocess.run(  # noqa: S603 - fixed argv, repo-owned paths
+        [gpg, "--show-keys", "--with-colons", str(GITHUB_CLI_KEY)],
+        env={"GNUPGHOME": str(tmp_path), "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    primaries = {
+        nxt.split(":")[9]
+        for line, nxt in itertools.pairwise(out.splitlines())
+        if line.startswith("pub:") and nxt.startswith("fpr:")
+    }
+    assert primaries == GITHUB_CLI_FPRS
 
 
 # The quiet set derived from the timers (#223). A range starts before the
