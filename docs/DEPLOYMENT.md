@@ -91,7 +91,7 @@ No swap, a co-hosted prod service, and earlyoom: the budget, the configs in
 ## OS security updates
 
 The `patching-hosts` run (#192): its knob, needrestart's list mode,
-held steps, NodeSource's Node.js and the after-run checks are in
+held steps, NodeSource's Node.js, GitHub's `gh` and the after-run checks are in
 [`PATCHING.md`](PATCHING.md).
 
 ## Logging

@@ -1,0 +1,10 @@
+# The GitHub CLI (gh) from GitHub's own apt repo (#292): the archive's 2.45.0
+# is below the v2.78.0 floor the shipping skill's scripts need. Signed by
+# infra/githubcli-archive-keyring.asc; scoped by infra/preferences.d-github-cli.
+# Install: docs/PATCHING.md § GitHub CLI.
+Types: deb
+URIs: https://cli.github.com/packages
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/githubcli-archive-keyring.asc

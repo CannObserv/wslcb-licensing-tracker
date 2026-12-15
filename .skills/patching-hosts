@@ -60,6 +60,14 @@ hold tailscale tailscale
 origin deb.nodesource.com follow
 hold nodejs nodejs
 
+# The GitHub CLI from GitHub's own apt repo replaced the archive's 2.45.0, below
+# the v2.78.0 floor the shipping skill's scripts need (#292). Agent sessions
+# and the skills' scripts run it; no service maps it. Scoped by pins in
+# /etc/apt/preferences.d/github-cli (infra/preferences.d-github-cli). No held
+# step: one static binary, no restart, no check after it, so the bulk takes it.
+# Install: docs/PATCHING.md § GitHub CLI.
+origin cli.github.com follow
+
 # fwupd (the image ships it, masks its units and deletes its motd conffile, so
 # unattended-upgrade skipped it and exited 1) was purged with its 53 orphaned
 # dependencies on 2026-10-08 (#193). The masks stay. Savepoint, kept until the

@@ -309,7 +309,7 @@ wslcb-licensing-tracker/
 │   ├── test_journald_config.py # journald drop-in: persistent, 512M; on the host, the flush unmasked + journal on disk (#186)
 │   ├── test_log_target_config.py # PID 1 LogTarget drop-in: provisioner#62's bytes, sorts after exeuntu's (#254)
 │   ├── test_needrestart_config.py # needrestart drop-in lists restarts, never performs them (#184)
-│   ├── test_patching_hosts_knob.py # .skills/patching-hosts reads clean under the vendored reader; review dates never gate; backup line names what the unit dumps and the vendored backup_covers accepts it; Tailscale and NodeSource origins/pins, NodeSource's source line and key; a quiet range covers every timer firing, and each is a restarter or excepted as none (#192, #193, #220, #223, #237, #238, #239)
+│   ├── test_patching_hosts_knob.py # .skills/patching-hosts reads clean under the vendored reader; review dates never gate; backup line names what the unit dumps and the vendored backup_covers accepts it; Tailscale, NodeSource and GitHub CLI origins/pins, NodeSource's and GitHub CLI's source lines and keys; a quiet range covers every timer firing, and each is a restarter or excepted as none (#192, #193, #220, #223, #237, #238, #239, #292)
 │   ├── test_pre_ship_wrapper.py # scripts/pre-ship.sh: linked worktree loads the primary's .env, exports names only, warns when none, skips non-identifier keys, exit 2 without the delegate, never loads /etc's (#235, #240)
 │   ├── test_attest_local_gate_knob.py # .skills/attest-local-gate is a tracked `on` the vendored reader accepts; .skills/worktree_venv stays untracked and ignored, or every attesting push.sh refuses (#260)
 │   ├── test_merge_mode_knob.py  # .skills/merge_mode is a tracked `pr` the vendored merge-mode.sh accepts; context-cadence.yml is the pr render (#282)
@@ -341,7 +341,7 @@ wslcb-licensing-tracker/
     ├── MEMORY_PRESSURE.md   # No swap + co-hosted prod: earlyoom, memory configs, SocratiCode pins (#175)
     ├── MIGRATIONS.md        # Alembic chain, revision history, adding a migration
     ├── MONITORING.md        # co-status dead-man check-ins: backup + scrape monitors, scrape drop-in install (#196)
-    ├── PATCHING.md          # patching-hosts run: knob, needrestart list mode, NodeSource Node.js (#192, #239)
+    ├── PATCHING.md          # patching-hosts run: knob, needrestart list mode, NodeSource Node.js, GitHub CLI (#192, #239, #292)
     ├── RELAY.md             # Relayed scrape during the WSLCB block: VM + Mac install, monitoring (#201)
     ├── RECOVERY.md          # Nightly GCS backup, restore, drills (#185)
     ├── RECOVERY-REHEARSALS.md # Dated backup drills and what each proved (#185)

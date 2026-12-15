@@ -13,12 +13,14 @@ window, a UTC `quiet` range per timer firing (derived from `infra/*.timer` by
 `tests/test_patching_hosts_knob.py`, #223), the in-flight gate, the restarter
 and the Postgres databases; see [`SKILLS.md`](SKILLS.md#patching-hosts). Its
 `backup` line makes a fresh `wslcb-backup.service` run (#185) the recovery
-point for `wslcb` (#237), in place of a second `pg_dump`. Its two third-party
-origins are followed, each in its own held step and scoped by pins: Tailscale
-(`origin pkgs.tailscale.com follow`, `infra/preferences.d-tailscale`,
+point for `wslcb` (#237), in place of a second `pg_dump`. Its three third-party
+origins are followed, each scoped by pins. Two get their own held step:
+Tailscale (`origin pkgs.tailscale.com follow`, `infra/preferences.d-tailscale`,
 [`RECOVERY.md`](RECOVERY.md#tailnet), #220; its DNS trap:
 [Tailscale DNS](#tailscale-dns) below) and NodeSource
-(`origin deb.nodesource.com follow`, [Node.js](#nodejs) below, #239).
+(`origin deb.nodesource.com follow`, [Node.js](#nodejs) below, #239). The bulk
+takes the third, GitHub's (`origin cli.github.com follow`,
+[GitHub CLI](#github-cli) below, #292).
 apt's needrestart hook (`/etc/apt/apt.conf.d/99needrestart`)
 runs `/usr/lib/needrestart/apt-pinvoke -m u … || true`, which calls needrestart;
 Ubuntu turns that into *automatic* restarts unless `$nrconf{restart}` is set.
@@ -123,3 +125,38 @@ unrelated orphans.
   `sudo apt-get install --allow-downgrades nodejs=18.19.1+dfsg-6ubuntu5 npm`.
   apt never downgrades on its own. That's universe's end-of-life 18, the reason
   for #239.
+
+### GitHub CLI
+
+`gh` runs in agent sessions and the vendored skills' scripts, never a service:
+nothing in `infra/`, `scripts/`, `src/` or `.claude/hooks/` calls it. The
+archive's 2.45.0 is below the v2.78.0 floor (vendored `using-github-cli`, *The
+gh floor*): it can't read `closingIssuesReferences`, so `pr-merge.sh`'s
+closing-keyword guards exit 2 and `on-green` can't merge. It comes from GitHub's
+own apt repo, per cli/cli's `docs/install_linux.md`, as deb822 (#292).
+
+```bash
+sudo install -m 644 infra/githubcli-archive-keyring.asc /etc/apt/keyrings/githubcli-archive-keyring.asc
+sudo install -m 644 infra/sources.list.d-github-cli.sources /etc/apt/sources.list.d/github-cli.sources
+sudo install -m 644 infra/preferences.d-github-cli /etc/apt/preferences.d/github-cli
+sudo apt-get update
+apt-cache policy gh | sed -n 1,6p   # Candidate from cli.github.com; its version row says 600
+sudo apt-get install gh
+```
+
+- Install right after the pull that brings the knob line, in the same session:
+  an origin on the host with no knob line is a probe finding.
+- The keyring holds two keys, as published: `7F38BBB59D064DBCB3D84D725612B36462313325`
+  signs `InRelease`; `2C6106201985B60E6C7AC87323F3D4EA75716059` expired
+  2026-09-05 and is inert. Don't strip it: the file would no longer match the
+  published checksum. `tests/test_patching_hosts_knob.py` holds the
+  fingerprint set, the source line and the pins.
+- The `gh` pin at 600 is required: under the catch-all alone, at 100, the
+  archive's 2.45.0 at 500 wins.
+- **Proof:** `gh --version` reads 2.78.0 or later, `apt-cache policy gh` shows
+  it installed from `cli.github.com`, and
+  `bash skills/shipping-work/scripts/pr-merge.sh check-pr <an open PR>` exits 0.
+- Updates come only in a patching run's maintenance lane (`follow`); the apt
+  timers are masked.
+- Rollback: remove the three files, `apt-get update`, then
+  `sudo apt-get install --allow-downgrades gh=2.45.0-1ubuntu0.3`.
