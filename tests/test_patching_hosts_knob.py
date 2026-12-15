@@ -12,6 +12,7 @@ not `active`. `--state=active` (the skill's own example) counts 0 mid-scrape
 and lets a step start on top of it.
 """
 
+import fnmatch
 import itertools
 import json
 import re
@@ -246,7 +247,7 @@ def test_github_cli_origin_is_followed_in_the_bulk(knob: dict) -> None:
     """
     origins = {o["origin"]: o["policy"] for o in knob["origin"]}
     assert origins["cli.github.com"] == "follow"
-    assert not [h for h in knob["hold"] if "gh" in h["globs"]]
+    assert not [h for h in knob["hold"] if any(fnmatch.fnmatchcase("gh", g) for g in h["globs"])]
 
 
 TAILSCALE_PINS = REPO_ROOT / "infra" / "preferences.d-tailscale"
