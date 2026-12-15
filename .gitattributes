@@ -7,6 +7,6 @@
 # the branch's copy and let the next --exact run recompute it.
 .skills/context-token-ratio merge=ours
 
-# The per-file calibration merges per row (#237): on a collision each
-# path keeps the row whose bytes match the file in the tree.
+# The per-file calibration merges per row (gregoryfoster/skills#237): on a
+# collision each path keeps the row whose bytes match the file in the tree.
 .skills/context-token-counts merge=context-counts
