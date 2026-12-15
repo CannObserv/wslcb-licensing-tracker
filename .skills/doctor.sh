@@ -198,6 +198,14 @@ install the auto-refresh hook. Best-effort — never affects the exit code;
 failures are reported only under --verbose. The refresh applies from the
 following run. Skipped entirely under --check-only, which makes no writes.
 
+Before that, fast-forwards each skills-vendor/ submodule checked out behind
+the pointer the index records, which is where git pull leaves a merged
+pointer bump (#761): only when it is clean and the recorded commit is
+fetched and descends from the checked-out one. Anything else is said and
+left as it is, and the re-sync then declines to install from a tree behind
+its pointer, since that would roll .skills/doctor.sh back. A tree ahead of
+its pointer is left there. Under --check-only, says what it would move.
+
 When submodule init fails with a well-known SSH/HTTPS auth signature
 (Permission denied, Could not read from remote repository, Authentication
 failed for 'https://'), a targeted remediation block is printed instead
@@ -305,10 +313,19 @@ sync_self() {
     # Surfaced only under --verbose so the default path stays quiet.
     # `--quiet` means a successful run produces no output, so `out` is
     # non-empty only when something went wrong.
+    #
+    # Exit 3 is the installer declining a tree that lags its pointer (#761),
+    # which heal_lag could not fast-forward. Its words are captured here like
+    # a failure's, so they are printed unless heal_lag already said why
+    # (HEAL_LAG_SAID): a lag heal_lag passed over without a word, such as one
+    # git has not initialized, would otherwise go unreported (CR 4151).
     rc=0
     out="$(bash "$installer" --quiet 2>&1)" || rc=$?
     if [ "$rc" -eq 0 ]; then
       echo "doctor: refreshed .skills/doctor.sh from $src — the update applies from the next run" >&2
+    elif [ "$rc" -eq 3 ] && { [ "$VERBOSE" = "1" ] || [ "$HEAL_LAG_SAID" != "1" ]; }; then
+      echo "doctor: self-sync declined; the installed copy is unchanged:" >&2
+      printf '%s\n' "$out" >&2
     elif [ "$VERBOSE" = "1" ]; then
       echo "doctor: self-sync failed (rc=$rc); the installed copy is unchanged:" >&2
       printf '%s\n' "$out" >&2
@@ -317,6 +334,112 @@ sync_self() {
   done
   return 0
 }
+
+# Fast-forward each skills-vendor/ submodule that lags the pointer the index
+# records (#761). `git pull` does not move submodules, so a consumer that
+# pulls a merged pointer bump (a merge_mode pr refresh, or a bump committed
+# from another checkout) keeps the old commit checked out under the new
+# pointer. Its skills are the old ones, and sync_self would copy its old
+# doctor over the tracked .skills/doctor.sh the pull just brought in.
+# install-doctor.sh refuses that copy; this moves the tree, so the copy is
+# not needed.
+#
+# A fast-forward only: the checked-out commit must be an ancestor of the
+# recorded one, which must be in the clone already (--no-fetch, since this
+# runs in every preflight), and the submodule must have no local changes.
+# Anything else is said and left alone: a tree AHEAD of its pointer is an
+# unstaged bump (the direct-mode refresh mid-run, or the operator's own), and
+# moving it back would undo it. `--checkout`, because a configured
+# submodule.<name>.update of merge or rebase would otherwise apply. Under
+# --check-only, said, not done.
+#
+# An uninitialized submodule is the init path's, below, and is skipped by its
+# registration, not by its files: in the half-healed state #176 found, the
+# content and its gitfile are on disk with no submodule.<name>.url in
+# .git/config, and `git submodule update` without --init prints "not
+# initialized", moves nothing and exits 0 (measured, git 2.54). For the same
+# reason the move is claimed only once HEAD reads as the recorded commit.
+#
+# Above call site 1, so the sync that follows reads the moved tree, and on the
+# fast path too: a lag dangles nothing, so nothing else here would see it.
+#
+# HEAL_LAG_SAID is 1 once it has reported a lag it left, so sync_self does not
+# repeat the installer's decline of the same tree (CR 4151).
+HEAL_LAG_SAID=0
+heal_lag() {
+  [ -d skills-vendor ] || return 0
+  local mode rec stage p top cur dirty out name key value now upd
+  local -a sub
+  while read -r mode rec stage p; do
+    if [ "$mode" != "160000" ] || [ "$stage" != "0" ]; then
+      continue
+    fi
+    [ -d "$p" ] || continue
+    name=""
+    while read -r key value; do
+      if [ "$value" = "$p" ]; then
+        key="${key#submodule.}"
+        name="${key%.path}"
+        break
+      fi
+    done < <(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null || true)
+    [ -n "$name" ] || continue
+    git config --get "submodule.$name.url" >/dev/null 2>&1 || continue
+    # A hold is honoured, as the init path honours it (CR 4150): `--checkout`
+    # overrides `update = none` (measured, git 2.54), so an operator's held
+    # submodule would move on a review preflight. .git/config first, as git
+    # reads it, then .gitmodules.
+    upd="$(git config --get "submodule.$name.update" 2>/dev/null ||
+      git config -f .gitmodules --get "submodule.$name.update" 2>/dev/null || true)"
+    # The submodule is asked without an inherited GIT_DIR and its kin: a git
+    # hook exports them, and each beats -C (CR 1895).
+    sub=(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_INDEX_FILE git -C "$p")
+    top="$("${sub[@]}" rev-parse --show-toplevel 2>/dev/null)" || continue
+    [ "$top" = "$ROOT/$p" ] || continue
+    cur="$("${sub[@]}" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null)" || continue
+    [ "$cur" != "$rec" ] || continue
+    if "${sub[@]}" merge-base --is-ancestor "$rec" "$cur" 2>/dev/null; then
+      continue
+    fi
+    if ! "${sub[@]}" cat-file -e "$rec^{commit}" 2>/dev/null; then
+      HEAL_LAG_SAID=1
+      echo "doctor: $p is checked out at ${cur:0:7}, but the index records ${rec:0:7}, which this clone has not fetched — a pull does not move submodules. To sync it: git submodule update --checkout -- $p" >&2
+      continue
+    fi
+    if ! "${sub[@]}" merge-base --is-ancestor "$cur" "$rec" 2>/dev/null; then
+      HEAL_LAG_SAID=1
+      echo "doctor: $p is checked out at ${cur:0:7}, on a history apart from the ${rec:0:7} the index records — left as it is. Put any commits of your own there on a branch first, since the checkout leaves them: git submodule update --checkout -- $p" >&2
+      continue
+    fi
+    if [ "$upd" = "none" ]; then
+      HEAL_LAG_SAID=1
+      echo "doctor: $p is checked out at ${cur:0:7}, behind the ${rec:0:7} the index records, and held with 'update = none' — left as it is" >&2
+      continue
+    fi
+    if [ "$CHECK_ONLY" = "1" ]; then
+      HEAL_LAG_SAID=1
+      echo "doctor: $p is checked out at ${cur:0:7}, behind the ${rec:0:7} the index records — a run without --check-only fast-forwards it" >&2
+      continue
+    fi
+    dirty="$("${sub[@]}" status --porcelain --untracked-files=no 2>/dev/null)" || dirty="unknown"
+    if [ -n "$dirty" ]; then
+      HEAL_LAG_SAID=1
+      echo "doctor: $p is checked out at ${cur:0:7}, behind the ${rec:0:7} the index records, and has local changes — left as it is. To sync it: git submodule update --checkout -- $p" >&2
+      continue
+    fi
+    out="$(git submodule update --checkout --no-fetch -- "$p" 2>&1)" || true
+    now="$("${sub[@]}" rev-parse -q --verify 'HEAD^{commit}' 2>/dev/null)" || now=""
+    if [ "$now" = "$rec" ]; then
+      echo "doctor: moved $p from ${cur:0:7} to ${rec:0:7}, the pointer the index records — a pull does not move submodules (#761)" >&2
+    else
+      HEAL_LAG_SAID=1
+      echo "doctor: could not move $p from ${cur:0:7} to the ${rec:0:7} the index records:" >&2
+      printf '%s\n' "$out" >&2
+    fi
+  done < <(git ls-files -s -- skills-vendor/ 2>/dev/null || true)
+  return 0
+}
+heal_lag
 
 # Call site 1 of 2: the healthy path exits early a few lines below, which is
 # the overwhelming majority of invocations. A self-sync placed after the heal
