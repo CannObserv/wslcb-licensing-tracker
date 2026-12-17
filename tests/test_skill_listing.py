@@ -54,7 +54,7 @@ KEEP_ON = KEEP_ON_BUILTIN | {
     "curating-context",
     "patching-hosts",
     "reviewing-architecture",
-    "reviewing-code-python-fastapi",
+    "reviewing-code",
     "shipping-work",
     "using-git-worktrees",
 }
