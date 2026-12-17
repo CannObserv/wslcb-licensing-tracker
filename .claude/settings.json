@@ -14,6 +14,7 @@
     "maintaining-host-disk": "user-invocable-only",
     "orchestrating-issue-backlog": "user-invocable-only",
     "coordinating-epics": "name-only",
+    "deploying-releases": "name-only",
     "dispatching-parallel-agents": "name-only",
     "enforcing-architecture": "name-only",
     "managing-skills": "name-only",
