@@ -10,6 +10,8 @@ It also holds the persistent journal (#186) and PID 1's log target (#254).
 
 ## Journal
 
+**The unit names changed at #297's cutover.** Every `journalctl -u wslcb-licensing-tracker-*` line in these docs starts there; earlier history is under the old names (`journalctl -u wslcb-web`, `-u 'wslcb-task@scrape'`, `-u wslcb-backup`). The deploy itself logs as `-t wslcb-licensing-tracker-deploy`.
+
 Persistent since 2026-10-28 (#186), capped at 512M. The Feb-2026 exeuntu image masks
 `systemd-journal-flush.service`, so journald stayed in `/run` despite the
 image's `Storage=persistent`, and the #184 and #220 reboots each lost a boot.
