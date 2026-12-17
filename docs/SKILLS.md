@@ -12,6 +12,7 @@ Invoke a skill by name when the trigger phrase matches — the skill provides st
 | `brainstorming` | New feature without a prior design discussion |
 | `coordinating-epics` | "coordinate the epic", "burn down", "check-in", "I finished #N", "next issue" — serial, operator-paced epic burn-down; never writes code |
 | `curating-context` | Say "curate context", "context budget", or "trim AGENTS.md" — also the weekly maintenance run |
+| `deploying-releases` | "install the deploy core", "deploy hooks" (#297) |
 | `dispatching-parallel-agents` | 2+ independent tasks with no shared state |
 | `enforcing-architecture` | "add a fitness function", "enforce this contract", "lock this rule" (also invoked by `reviewing-architecture` on a `fitness` directive) |
 | `init-socraticode` | "init socraticode", "set up code search", "index this project" — installs/enables the SocratiCode plugin + Qdrant and runs a full index |
@@ -39,7 +40,7 @@ Every session pays for each listed skill's name + description; the body loads on
   - repo: `auditing-ci-cost`, `init-socraticode`, `maintaining-host-disk`, `orchestrating-issue-backlog`
   - built-in: `code-review`, `dataviz`, `fewer-permission-prompts`, `keybindings-help`, `ship-local` (`/ship`), `steward`
 - `name-only` — description dropped; Claude can still call it:
-  - repo: `coordinating-epics`, `dispatching-parallel-agents`, `enforcing-architecture` (delegated to by `reviewing-architecture`), `managing-skills`, `subagent-driven-development`, `using-mayfly-chat`, `writing-skills`
+  - repo: `coordinating-epics`, `deploying-releases`, `dispatching-parallel-agents`, `enforcing-architecture` (delegated to by `reviewing-architecture`), `managing-skills`, `subagent-driven-development`, `using-mayfly-chat`, `writing-skills`
   - built-in: `claude-api`, `run`, `simplify`, `workflow-authoring` (the Workflow tool loads it)
 - Everything else stays fully listed — on purpose for `loop`, `schedule`, `update-config` (triggered by the user's wording) and `curating-context` (weekly run).
 
@@ -74,6 +75,12 @@ Curates the agent-context surface — `AGENTS.md` plus the reference docs it lin
 `curating-context` owns `AGENTS.md`'s 6,000-token budget (#165). Its `PostToolUse` guard `.claude/hooks/context-budget-guard.sh` warns — never blocks — when an edit pushes `AGENTS.md` or a live `docs/*.md` further over budget; budgets live in `.skills/context-budget` and `.skills/context-doc-budget`, run history in `.skills/context-metrics.jsonl`.
 
 **Trigger:** "curate context", "context budget", "hone AGENTS.md", "trim AGENTS.md", "prune context"; also the weekly maintenance run.
+
+## deploying-releases
+
+The cohort's release-deploy core: units run a root-owned, read-only `releases/<sha12>`, not the checkout; `scripts/deploy_hooks.sh` is the repo's half. Retrofit: #297 (`docs/plans/2026-12-17-297-releases.md`). Hidden: `/deploying-releases`.
+
+**Trigger:** "deploy from releases", "install the deploy core", "deploy hooks".
 
 ## dispatching-parallel-agents
 
@@ -121,7 +128,7 @@ Prioritizes an open issue backlog using agreed rubrics, analyzes conflict zones 
 
 Patches the host's OS packages in a scheduled, owner-approved monthly run: a read-only probe of the pending set by class, a recovery point (a fresh run of the nightly GCS backup, #185/#220), a gated apply in held steps (Postgres and Docker each under their own approval, `wslcb-healthcheck.timer` stopped around the Postgres one), needrestart held to list mode, a detached reboot chain (it copies the journal only while it is volatile; persistent since #186), and post-boot verification. First run here: #192.
 
-What only this repo knows lives in `.skills/patching-hosts`: the `scheduled` posture, the window, a `quiet` range per timer firing (UTC, covering both Pacific offsets; the test derives them from `infra/*.timer`, #223), the in-flight count of `wslcb-task@*` units, the restarter, the health check, every cluster database, the nightly backup that stands in for the recovery point's dump of `wslcb` (the line names the database it takes, or the skill refuses it: skills#480, #237; the recovery point dumps `wslcb_test` itself), the Tailscale and NodeSource origins (`follow`, each in its own held step, scoped by `infra/preferences.d-tailscale` and `infra/preferences.d-nodesource`, #239), GitHub's `gh` origin (`follow`, in the bulk, scoped by `infra/preferences.d-github-cli`, #292), a `not-restarter:` exception per timer's service (the probe can't follow `python -m …cli`; none restarts anything, and the test fails a new timer without one, #238), and an exception for SocratiCode's rebuildable Qdrant until #234. The skill reads it and never writes it, and a malformed line makes the host report-only, so `tests/test_patching_hosts_knob.py` runs the vendored `read-knob.sh` against it, and the vendored `backup_covers` the probe and recovery point refuse with. Its `inflight` line counts `activating` units: `wslcb-task@` is a oneshot, and the skill's own example (`--state=active`) reads 0 mid-scrape.
+What only this repo knows lives in `.skills/patching-hosts`: the `scheduled` posture, the window, a `quiet` range per timer firing (UTC, covering both Pacific offsets; the test derives them from `infra/*.timer`, #223), the in-flight count of `wslcb-task@*` units, the restarter, the health check, every cluster database, the nightly backup that stands in for the recovery point's dump of `wslcb` (the line names the database it takes, or the skill refuses it: skills#480, #237; the recovery point dumps `wslcb_test` itself), the Tailscale and NodeSource origins (`follow`, each in its own held step, scoped by `infra/preferences.d-tailscale` and `infra/preferences.d-nodesource`, #239), GitHub's `gh` origin (`follow`, in the bulk, scoped by `infra/preferences.d-github-cli`, #292), a `not-restarter:` exception per timer's service (the probe can't follow `python -m …cli`; none restarts anything, and the test fails a new timer without one, #238). The skill reads it and never writes it, and a malformed line makes the host report-only, so `tests/test_patching_hosts_knob.py` runs the vendored `read-knob.sh` against it, and the vendored `backup_covers` the probe and recovery point refuse with. Its `inflight` line counts `activating` units: `wslcb-task@` is a oneshot, and the skill's own example (`--state=active`) reads 0 mid-scrape.
 
 Host runbook (needrestart list mode, NodeSource, GitHub CLI, after-run checks): [`PATCHING.md`](PATCHING.md).
 
@@ -141,7 +148,7 @@ Severity-tiered code and docs review. `gather-context.sh` detects the stack (her
 
 ## shipping-work
 
-Finalizes work: commits, pushes, and reflects it on GitHub (closes issues, posts summary comments, presents a completion table). Replaced `shipping-work-python-fastapi` (#240, gregoryfoster/skills#537).
+Finalizes work: commits, pushes, and reflects it on GitHub (closes issues, posts summary comments, presents a completion table).
 
 **Merge mode** (#282). `.skills/merge_mode` is committed as `pr`, and a ruleset makes `main` PR-only (merge commits). "Ship it" runs twice (vendored `references/pr-mode.md`): a PR pass that opens the PR, then a post-merge pass in the deploy checkout ([`DEPLOYMENT.md`](DEPLOYMENT.md#server-lifecycle)). `.skills/pr_merge` is `on-green` (gregoryfoster/skills#760): one "ship it" merges the PR once every check on its head is green (CI's `gate`, `attest` and `test`, a `skipped` `test` included, plus `gate/local`), then runs the post-merge pass, which changes production. So say it outside the `quiet` ranges. Dependabot and refresh PRs get CI's checks too. `context-cadence.yml` is rendered for `pr`: the weekly row lands on a standing PR from `context/weekly-measurement`, to merge by hand. That PR is opened with `GITHUB_TOKEN`, which starts no workflow, so CI reports on it only after the operator closes and reopens it. `tests/test_merge_mode_knob.py` guards both.
 
@@ -162,12 +169,12 @@ The stamp is recorded only for a tree with no untracked, unignored file. The mai
 - **Token.** `gh` posts the status, and this host has no stored `gh` login, so export `GH_TOKEN` (parsed from `.env`, never sourced) in the same command as `push.sh`. The fine-grained repo PAT carries **Commit statuses: Read and write**. Without a token the push still lands, but prints `ATTESTATION NOT POSTED`. Rerunning `push.sh` retries the write. **Never post the status by hand.**
 - **Trust, not proof.** Anyone with push access can post `gate/local`, so never make it a required status: the required checks are CI's jobs. CI's `attest` job reads it (#287), and `test` skips only for an attested branch push or a human, same-repo PR. Bots' and forks' PRs, the schedule, a manual run and every merge commit on `main` run it in full. On a runner, the host-only tests skip; `tests/ci/runner_skips.txt` pins that list, so a new skip fails the run.
 
-`tests/test_attest_local_gate_knob.py` keeps the knob a tracked regular file, and asks the vendored `attest_read_knob` itself to read the committed word. It also keeps `.skills/worktree_venv` untracked and ignored: an unignored copy makes every main-checkout `push.sh` refuse.
+`tests/test_attest_local_gate_knob.py` keeps the knob a tracked regular file, asks the vendored `attest_read_knob` itself to read the committed word, and keeps `.skills/worktree_venv` ignored (above).
 
 **The doc gate** (`shipping-work` Step 1.5, script `doc-check.sh`) is vendored, not forked. Tailor it with two repo-root files. Each replaces upstream's defaults rather than extending them. Keep them in step: tailoring only one makes every hit end with a `Note: this project tailors …` line (gregoryfoster/skills#284).
 
 - `.skills/doc-sensitive-paths` (#172), what the gate watches. Entries match whole path *segments* at any depth; 6 of the 12 upstream defaults matched nothing in this tree. A list where *no* entry matches anything makes the script exit 2 rather than print a clean green (gregoryfoster/skills#252).
-- `.skills/doc-sections` (#173), the advice printed on a hit: which doc sections to spot-check, one `<doc>: <sections>` line per doc. Upstream's two default lines describe a generic FastAPI layout and never name `docs/SCHEMA.md`, `docs/DEPLOYMENT.md`, `docs/SKILLS.md` or `docs/STYLE.md`.
+- `.skills/doc-sections` (#173), the advice printed on a hit: which doc sections to spot-check, one `<doc>: <sections>` line per doc. Upstream's two default lines name none of this repo's docs.
 
 `tests/test_doc_sensitive_paths.py` keeps both live. Every path entry must match a tracked file, so the list cannot go inert as the layout moves. Every advice line must name a tracked doc, since upstream runs no dead-entry check on advice. And it drives the vendored script end to end to confirm a hit prints `(advice: .skills/doc-sections)`.
 
