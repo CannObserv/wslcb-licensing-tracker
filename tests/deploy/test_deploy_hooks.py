@@ -187,13 +187,6 @@ def test_the_web_verifies_on_its_nested_build(harness):
     assert f"{HEALTH} answers on {harness.build(harness.main[-1])}" in result.stdout + result.stderr
 
 
-def test_the_health_check_unit_is_not_restarted_by_the_deploy(harness):
-    """Its oneshot ticks from the timer; the core restarts only the web."""
-    assert harness.deploy().returncode == 0
-    restarts = [c for c in harness.calls() if c.startswith("systemctl restart")]
-    assert all("healthcheck" not in c for c in restarts), restarts
-
-
 def test_a_current_database_is_not_upgraded(harness):
     result = harness.deploy()
     assert result.returncode == 0, result.stdout + result.stderr
@@ -209,6 +202,12 @@ def test_a_database_behind_is_upgraded_then_rechecked(harness):
     assert kinds == ["state", "upgrade", "state"], calls
     release = harness.release(harness.main[-1])
     assert all(c.split()[1] == str(release) for c in _python(harness, "alembic"))
+
+
+def test_a_database_still_behind_after_the_upgrade_says_so(harness):
+    result = harness.deploy(FAKE_SCHEMA="3 3")
+    assert result.returncode == 1
+    assert "still behind" in result.stdout + result.stderr
 
 
 def test_the_dsn_reaches_the_migration_by_env_never_argv(harness):

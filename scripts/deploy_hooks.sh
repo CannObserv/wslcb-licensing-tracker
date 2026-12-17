@@ -145,7 +145,10 @@ migrate() { # <target>
   esac
   say "migrate: the database is behind $build; alembic upgrade head"
   .venv/bin/python -I -B -m alembic upgrade head
-  .venv/bin/python -I -B -m wslcb_licensing_tracker.schema_state --expect-database wslcb
+  rc=0
+  .venv/bin/python -I -B -m wslcb_licensing_tracker.schema_state --expect-database wslcb || rc=$?
+  ((rc == 0)) || say "migrate: the database is still behind $build after alembic upgrade head (schema_state $rc)"
+  return "$rc"
 }
 
 # After the restart, per unit this deploy changed: 0 verified, 1 failed (the
