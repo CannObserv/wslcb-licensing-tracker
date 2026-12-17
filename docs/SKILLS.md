@@ -20,7 +20,7 @@ Invoke a skill by name when the trigger phrase matches — the skill provides st
 | `orchestrating-issue-backlog` | Prioritize backlog, design parallel execution plan |
 | `patching-hosts` | "patch the host", "OS updates", "security updates", "needrestart" — the monthly owner-approved patch run; host knob in `.skills/patching-hosts` |
 | `reviewing-architecture` | Say "AR" or "architecture review" |
-| `reviewing-code-python-fastapi` | Say "CR" or "code review" |
+| `reviewing-code` | Say "CR" or "code review" |
 | `shipping-work` | Say "ship it", "push GH", or "wrap up" |
 | `subagent-driven-development` | Execute plans with independent tasks in current session |
 | `systematic-debugging` | Any bug, test failure, or unexpected behavior |
@@ -133,9 +133,9 @@ High-level architectural review evaluating structural health, design principles,
 
 **Trigger:** "AR", "architecture review", "architectural review".
 
-## reviewing-code-python-fastapi
+## reviewing-code
 
-Structured code and documentation review using a severity-tiered findings format. Tuned for Python FastAPI projects (uv + ruff + pytest). Produces a numbered findings report, waits for terse directives (`fix` / `stet` / `GH`), then implements and commits approved changes.
+Severity-tiered code and docs review. `gather-context.sh` detects the stack (here python, service, fastapi), runs ruff and imports `.skills/import-targets`. Produces a numbered findings report, waits for terse directives (`fix` / `stet` / `GH`), then implements and commits approved changes.
 
 **Trigger:** "CR", "code review", "perform a review".
 
