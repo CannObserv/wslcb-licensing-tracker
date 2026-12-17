@@ -101,8 +101,9 @@ pre_switch_check() { # <target>
     say "pre_switch_check: cannot read $etc/.env and $etc/backup.env"
     return 1
   fi
-  app="$(sed -n 's/^CO_WSLCB_LICENSING_TRACKER_DATA_DIR=//p' "$etc/.env" | tail -n 1)"
-  backup="$(sed -n 's/^CO_WSLCB_LICENSING_TRACKER_DATA_DIR=//p' "$etc/backup.env" | tail -n 1)"
+  # One pair of surrounding quotes stripped, as systemd's EnvironmentFile= does.
+  app="$(sed -nE "s/^CO_WSLCB_LICENSING_TRACKER_DATA_DIR=([\"']?)(.*)\\1\$/\\2/p" "$etc/.env" | tail -n 1)"
+  backup="$(sed -nE "s/^CO_WSLCB_LICENSING_TRACKER_DATA_DIR=([\"']?)(.*)\\1\$/\\2/p" "$etc/backup.env" | tail -n 1)"
   if [[ -z "$app" || "$app" != "$backup" ]]; then
     say "pre_switch_check: CO_WSLCB_LICENSING_TRACKER_DATA_DIR must be set, and the same, in" \
       "$etc/.env (${app:-unset}) and $etc/backup.env (${backup:-unset})"
@@ -125,7 +126,7 @@ pre_switch_check() { # <target>
 migrate() { # <target>
   local etc url rc=0
   etc="${UNIT_DIR%/etc/systemd/system}/etc/$PROJECT"
-  url="$(sed -n 's/^CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=//p' "$etc/.env" | tail -n 1)"
+  url="$(sed -nE "s/^CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=([\"']?)(.*)\\1\$/\\2/p" "$etc/.env" | tail -n 1)"
   if [[ -z "$url" ]]; then
     say "migrate: no CO_WSLCB_LICENSING_TRACKER_DATABASE_URL in $etc/.env; nothing migrated"
     return 1

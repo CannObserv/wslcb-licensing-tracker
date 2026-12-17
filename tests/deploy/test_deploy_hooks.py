@@ -66,7 +66,7 @@ args=" $* "
 case "$args" in
   *" -m wslcb_licensing_tracker.schema_state "*)
     echo "python $PWD $*" >> "$FAKE_LOG"
-    [[ "${CO_WSLCB_LICENSING_TRACKER_DATABASE_URL:-}" ]] || exit 2
+    [[ "${CO_WSLCB_LICENSING_TRACKER_DATABASE_URL:-}" == postgresql* ]] || exit 2
     n="$(cat "$FAKE_DIR/schema-polls" 2>/dev/null || echo 0)"
     echo $((n + 1)) > "$FAKE_DIR/schema-polls"
     read -ra codes <<<"${FAKE_SCHEMA:-0}"
@@ -287,3 +287,19 @@ def test_a_missing_backup_env_refuses_the_switch(harness):
     result = harness.deploy()
     assert result.returncode == 1
     assert "cannot read" in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("quote", ['"', "'"])
+def test_quoted_values_read_as_systemd_reads_them(harness, quote):
+    """EnvironmentFile= strips one pair of quotes; so do the hooks (CR 1)."""
+    data = f"{quote}{harness.data_dir}{quote}"
+    env_files(
+        harness,
+        {
+            "CO_WSLCB_LICENSING_TRACKER_DATABASE_URL": f"{quote}{DSN}{quote}",
+            "CO_WSLCB_LICENSING_TRACKER_DATA_DIR": data,
+        },
+        {"CO_WSLCB_LICENSING_TRACKER_DATA_DIR": str(harness.data_dir)},
+    )
+    result = harness.deploy()
+    assert result.returncode == 0, result.stdout + result.stderr
