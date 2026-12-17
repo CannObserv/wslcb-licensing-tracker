@@ -6,9 +6,9 @@ module, `checkin.py`, one `Monitor` per job; all on tenant `co-wslcb`.
 
 | Job | Monitor | Runbook |
 |---|---|---|
-| `wslcb-backup.service` | `co-wslcb-backup` | [`RECOVERY.md`](RECOVERY.md) § The co-status monitor |
-| `wslcb-task@scrape.service` | `co-wslcb-scrape` | below |
-| `wslcb-entity-classification.timer` | `co-wslcb-classify` | [below](#entity-classification-check-in) |
+| `wslcb-licensing-tracker-backup.service` | `co-wslcb-backup` | [`RECOVERY.md`](RECOVERY.md) § The co-status monitor |
+| `wslcb-licensing-tracker-task@scrape.service` | `co-wslcb-scrape` | below |
+| `wslcb-licensing-tracker-entity-classification.timer` | `co-wslcb-classify` | [below](#entity-classification-check-in) |
 | `cannobserv-disk-headroom.timer` | `co-wslcb-disk-headroom` | [`DISK_GC.md`](DISK_GC.md): the cohort GC's own sensor, not `checkin.py` (#200) |
 
 All four check in with one tenant key, in four copies: rotate or restore them
@@ -79,7 +79,7 @@ source fails every scrape (243/CREDENTIALS).
 
 ```bash
 sudo install -m 0400 -o root -g root /dev/null /etc/wslcb-licensing-tracker/scrape-checkin.key
-sudo cp -r infra/wslcb-task@scrape.service.d /etc/systemd/system/
+sudo cp -r infra/wslcb-licensing-tracker-task@scrape.service.d /etc/systemd/system/
 sudo systemctl daemon-reload
 ```
 
@@ -94,12 +94,12 @@ sudo install -m 0400 -o root -g root /etc/wslcb-licensing-tracker/backup-checkin
 # The leading \n: a file whose last line has no newline would fuse with the first.
 printf '\nCO_WSLCB_LICENSING_TRACKER_SCRAPE_CHECKIN_BASE_URL=http://status:9000\nCO_WSLCB_LICENSING_TRACKER_SCRAPE_MONITOR_ID=<id>\n' \
   | sudo tee -a /etc/wslcb-licensing-tracker/.env >/dev/null
-sudo systemctl start wslcb-task@scrape.service   # optional: check in now, not at the next firing
+sudo systemctl start wslcb-licensing-tracker-task@scrape.service   # optional: check in now, not at the next firing
 ```
 
 The run reads as `exedev`, so code running as that user can read the key's
 private copy during a run. That adds no exposure: `exedev` already owns the
-checkout and venv the backup runs. Until all three are set the run logs `scrape
+checkout and the data the backup ships. Until all three are set the run logs `scrape
 check-in not configured` (a WARNING) or `half-configured` (an ERROR). A landed
 check-in shows only as httpx's `"HTTP/1.1 202 Accepted"`; the proof is the
 monitor's fresh last check-in.
@@ -110,10 +110,10 @@ monitor's fresh last check-in.
 `consecutive_errors` and `stale`, true past `STALE_AFTER` (26 h, this
 monitor's interval plus grace, held equal by `tests/test_infra_scrape_unit.py`)
 or with no successful run ever. `/health` stays 200 when stale:
-`wslcb-healthcheck` restarts the web app on any non-2xx, and a restart can't
+`wslcb-licensing-tracker-healthcheck` restarts the web app on any non-2xx, and a restart can't
 fix an upstream outage. `GET /api/v1/health/ingest` returns the same object
 with a 503 when stale, for an external uptime check; never point
-`wslcb-healthcheck` at it. If `scrape_log` can't be read, `data.scrape` is
+`wslcb-licensing-tracker-healthcheck` at it. If `scrape_log` can't be read, `data.scrape` is
 null (`/health` still 200, "scrape freshness unknown") and `/health/ingest`
 503s "Scrape freshness unavailable" with `db: ok`.
 
@@ -124,7 +124,7 @@ must not stop unnoticed: a missing key, a vendor outage or a dead timer all
 look like nothing happening. One monitor, `co-wslcb-classify` (#207).
 
 - **The weekly timer is the only `ok` sender.**
-  `wslcb-entity-classification.timer` runs `wslcb classify-entities` in its
+  `wslcb-licensing-tracker-entity-classification.timer` runs `wslcb classify-entities` in its
   default mode, then checks in.
   - **`ok`** on a clean run. With the flag off it still runs and sends `ok`
     with `enabled=false`, so the dead-man stays armed.
@@ -145,7 +145,7 @@ look like nothing happening. One monitor, `co-wslcb-classify` (#207).
   backfill holding it is no fault. The post-scrape alert goes with the scrape
   unit's own `checkin-key`. That works because check-in keys are
   tenant-scoped (CannObserv/status#46, from `_load_owned`).
-- **The relay import never checks in.** `wslcb-task@import-relayed` has no
+- **The relay import never checks in.** `wslcb-licensing-tracker-task@import-relayed` has no
   credential, and must not get one ([§ Relayed scrape](#relayed-scrape)).
   Its failures show in the journal and in `classification_runs`. The weekly
   run catches its backlog.
@@ -190,10 +190,10 @@ source fails every run (243/CREDENTIALS).
 
 ```bash
 sudo install -m 0400 -o root -g root /dev/null /etc/wslcb-licensing-tracker/classify-checkin.key
-sudo cp -r 'infra/wslcb-task@classify-entities.service.d' /etc/systemd/system/
-sudo cp infra/wslcb-entity-classification.timer /etc/systemd/system/
+sudo cp -r 'infra/wslcb-licensing-tracker-task@classify-entities.service.d' /etc/systemd/system/
+sudo cp infra/wslcb-licensing-tracker-entity-classification.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now wslcb-entity-classification.timer
+sudo systemctl enable --now wslcb-licensing-tracker-entity-classification.timer
 ```
 
 Then, once the monitor id is posted, copy the tenant key the backup already
@@ -205,7 +205,7 @@ sudo install -m 0400 -o root -g root /etc/wslcb-licensing-tracker/backup-checkin
 # The leading \n: a file whose last line has no newline would fuse with the first.
 printf '\nCO_WSLCB_LICENSING_TRACKER_CLASSIFY_CHECKIN_BASE_URL=http://status:9000\nCO_WSLCB_LICENSING_TRACKER_CLASSIFY_MONITOR_ID=<id>\n' \
   | sudo tee -a /etc/wslcb-licensing-tracker/.env >/dev/null
-sudo systemctl start 'wslcb-task@classify-entities.service'   # optional: check in now
+sudo systemctl start 'wslcb-licensing-tracker-task@classify-entities.service'   # optional: check in now
 ```
 
 **Set both variables before turning the flag on.** Until then, a post-scrape
@@ -214,7 +214,7 @@ alert finds the scrape's key but no base URL or monitor id, and logs
 
 ## Relayed scrape
 
-`wslcb-task@import-relayed` (#201) never checks in. `co-wslcb-scrape` keeps reporting
+`wslcb-licensing-tracker-task@import-relayed` (#201) never checks in. `co-wslcb-scrape` keeps reporting
 the server's own fault until WSLCB lifts its block (#198). `/health` counts a
 relay's success as fresh data, but never as a server attempt. Details:
 [`RELAY.md`](RELAY.md) § Monitoring.
@@ -229,9 +229,9 @@ unable to check in (#241).
 
 | Copy | Mode | Loaded by | If the file is missing |
 |---|---|---|---|
-| `/etc/wslcb-licensing-tracker/backup-checkin.key` | 0400 | `wslcb-backup.service` | the start fails (243/CREDENTIALS): no backup |
-| `/etc/wslcb-licensing-tracker/scrape-checkin.key` | 0400 | `wslcb-task@scrape.service` (drop-in) | the start fails: no server scrape (the relay import, #201, needs no key) |
-| `/etc/wslcb-licensing-tracker/classify-checkin.key` | 0400 | `wslcb-task@classify-entities.service` (drop-in) | the start fails: no weekly classification |
+| `/etc/wslcb-licensing-tracker/backup-checkin.key` | 0400 | `wslcb-licensing-tracker-backup.service` | the start fails (243/CREDENTIALS): no backup |
+| `/etc/wslcb-licensing-tracker/scrape-checkin.key` | 0400 | `wslcb-licensing-tracker-task@scrape.service` (drop-in) | the start fails: no server scrape (the relay import, #201, needs no key) |
+| `/etc/wslcb-licensing-tracker/classify-checkin.key` | 0400 | `wslcb-licensing-tracker-task@classify-entities.service` (drop-in) | the start fails: no weekly classification |
 | `/etc/cannobserv/disk-gc/checkin.key` | 0600 | `cannobserv-disk-headroom.service`, the installed GC layer ([`DISK_GC.md`](DISK_GC.md)) | it runs, logs `no checkin-key credential: not checking in`, and goes quiet |
 
 The last is the easy one to miss. It lives outside `/etc/wslcb-licensing-tracker/`,
@@ -295,19 +295,19 @@ logs its own.
 | Unit | Runs | Its 202 |
 |---|---|---|
 | `cannobserv-disk-headroom` | every 10 min | `checked in ok (ok): HTTP 202` (or `alert (<kind>)`) |
-| `wslcb-task@scrape` | twice a day | `"HTTP/1.1 202 Accepted"` |
-| `wslcb-backup` | daily | `"HTTP/1.1 202 Accepted"` |
-| `wslcb-task@classify-entities` | weekly | `"HTTP/1.1 202 Accepted"` |
+| `wslcb-licensing-tracker-task@scrape` | twice a day | `"HTTP/1.1 202 Accepted"` |
+| `wslcb-licensing-tracker-backup` | daily | `"HTTP/1.1 202 Accepted"` |
+| `wslcb-licensing-tracker-task@classify-entities` | weekly | `"HTTP/1.1 202 Accepted"` |
 
 ```bash
-sudo journalctl -u cannobserv-disk-headroom -u wslcb-task@scrape -u wslcb-backup \
-     -u wslcb-task@classify-entities --since '<rotation, UTC>' -o short-iso --no-pager \
+sudo journalctl -u cannobserv-disk-headroom -u wslcb-licensing-tracker-task@scrape -u wslcb-licensing-tracker-backup \
+     -u wslcb-licensing-tracker-task@classify-entities --since '<rotation, UTC>' -o short-iso --no-pager \
      -g '202 Accepted|HTTP 202|rejected|check-in failed|not sent|not checking in|configured'   # sudo: else "-- No entries --"
 ```
 
 The old key can go once the hashes agree and both the sensor and the scrape
 have logged a 202. Start the scrape by hand rather than wait for it
-(`sudo systemctl start --no-block wslcb-task@scrape.service`). While WSLCB
+(`sudo systemctl start --no-block wslcb-licensing-tracker-task@scrape.service`). While WSLCB
 blocks the host that's one more 403'd attempt, and still a 202. The other two
 are proven by their hashes:
 - **Backup:** a manual start runs a whole backup, so let the timer's run log

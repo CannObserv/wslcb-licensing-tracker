@@ -19,7 +19,7 @@ code; where this repo departs, the reason is stated. Dated drill results go in
 
 `<host>` is `hostname` (`wslcb-licensing-tracker`) unless `CO_WSLCB_LICENSING_TRACKER_BACKUP_PREFIX`
 says otherwise. Both phases run every night, `08:17 America/Los_Angeles` ±10 min
-(after the 06:30 PT scrape has finished), as `wslcb-backup.service`
+(after the 06:30 PT scrape has finished), as `wslcb-licensing-tracker-backup.service`
 (`infra/`). Either failing fails the unit and sends an `alert` check-in.
 
 **Why the departures.** *Monthlies* — the cohort keeps a flat 30 days, but
@@ -213,10 +213,10 @@ the job at the root-only original. The job refuses that — exit 2 and an
 a reason to loosen the key's mode.
 
 ```bash
-sudo cp infra/wslcb-backup.service infra/wslcb-backup.timer /etc/systemd/system/
+sudo cp infra/wslcb-licensing-tracker-backup.service infra/wslcb-licensing-tracker-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl start wslcb-backup.service; journalctl -u wslcb-backup -n 20 -o cat --no-pager
-sudo systemctl enable --now wslcb-backup.timer          # only once the run above succeeded
+sudo systemctl start wslcb-licensing-tracker-backup.service; journalctl -u wslcb-licensing-tracker-backup -n 20 -o cat --no-pager
+sudo systemctl enable --now wslcb-licensing-tracker-backup.timer          # only once the run above succeeded
 ```
 
 The first run uploads the whole archive (~350 MB, ~4,900 files); a run cut
@@ -236,7 +236,7 @@ sudo tee -a /etc/wslcb-licensing-tracker/backup.env >/dev/null <<'EOF'
 CO_WSLCB_LICENSING_TRACKER_BACKUP_CHECKIN_BASE_URL=http://status:9000
 CO_WSLCB_LICENSING_TRACKER_BACKUP_MONITOR_ID=<monitor id>
 EOF
-sudo systemctl start wslcb-backup.service
+sudo systemctl start wslcb-licensing-tracker-backup.service
 ```
 
 All three or none: half a configuration logs an ERROR naming what is missing
@@ -317,7 +317,7 @@ because `setpriv --reset-env` would drop it; with `--run-as`, use peer auth. Fet
 directory; the file is written `O_EXCL`, `0600`, sha256- and
 `pg_restore`-verified).
 
-**Go/no-go**, before starting `wslcb-web`:
+**Go/no-go**, before starting `wslcb-licensing-tracker-web`:
 
 1. `psql -d wslcb -Atc "SELECT version_num FROM alembic_version"` equals the
    dump's `alembic_head` (`--list` shows it).

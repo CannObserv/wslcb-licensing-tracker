@@ -32,14 +32,14 @@ sudo systemctl start systemd-journal-flush.service
   first line, `journalctl --disk-usage` < 512M, a `curl` of `/api/v1/health`
   logs a fresh `uvicorn.access` line, and the probe's `journal.verdict` is
   `persistent`. `tests/test_journald_config.py` passes on the host, 0 skipped.
-  `wslcb-web` and `wslcb-task@` run as `exedev`, so their lines land in
+  `wslcb-licensing-tracker-web` and `wslcb-licensing-tracker-task@` run as `exedev`, so their lines land in
   `user-1000.journal`, not `system.journal`; `journalctl -u` reads both.
   Reboot survival shows only after the next one: `journalctl --list-boots` > 1
   boot, `journalctl -b -1 -n 5` ends in `Journal stopped`.
 - **Retention:** ~1.5 MB/day (16M in 10.4 d, 24M in 17 d), so 512M ≈ a year.
 - **Personal data** (2026-10-28): no personal email addresses (only unit names
   and kernel boot lines).
-  `wslcb-web` access lines carry the client socket (127.0.0.1, bar one) and the
+  `wslcb-licensing-tracker-web` access lines carry the client socket (127.0.0.1, bar one) and the
   path and query string of searches over public data, kept as long as the
   journal. `sudo journalctl --vacuum-time=<age>` shortens it.
 - **Re-mask:** only a rebuild from the Feb-2026 image; dpkg never writes masks

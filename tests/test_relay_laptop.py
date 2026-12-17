@@ -19,8 +19,10 @@ from wslcb_licensing_tracker.relay import DEFAULT_INBOX, parse_capture_name
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "relay" / "relay-capture.sh"
 PLIST = REPO_ROOT / "scripts" / "relay" / "wslcb-relay.plist"
-DROPIN = REPO_ROOT / "infra" / "wslcb-task@import-relayed.service.d" / "timeout.conf"
-UNIT = "wslcb-task@import-relayed.service"
+DROPIN = (
+    REPO_ROOT / "infra" / "wslcb-licensing-tracker-task@import-relayed.service.d" / "timeout.conf"
+)
+UNIT = "wslcb-licensing-tracker-task@import-relayed.service"
 VM_UA = "CannObserv-wslcb-licensing-tracker/9.9.9 (+https://example.org; code@example.org)"
 
 _STUB = """#!/bin/bash
@@ -86,6 +88,8 @@ class TestScript:
         assert result.returncode == 0, result.stderr
         ask, curl, scp, ssh = _calls(env)
         assert ask.startswith("ssh ") and "ops user-agent --env-file" in ask
+        # The live release's code, not a checkout under the VM user's home (#297).
+        assert "/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb ops user-agent" in ask
         assert curl.startswith("curl ") and "--fail" in curl
         assert f"--user-agent {VM_UA}" in curl  # the VM's string, never curl's default
         assert "https://licensinginfo.lcb.wa.gov/EntireStateWeb.asp" in curl

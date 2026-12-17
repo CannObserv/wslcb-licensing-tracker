@@ -12,8 +12,9 @@
 #   RELAY_HOST      ssh destination of the VM (required), e.g. wslcb-licensing-tracker.exe.xyz
 #   RELAY_INBOX     inbox path on the VM, relative to its home (default wslcb-relay-inbox)
 #   RELAY_URL       page to fetch (default: the WSLCB report)
-#   RELAY_CHECKOUT  the tracker checkout on the VM, relative to its home
-#                   (default wslcb-licensing-tracker)
+#   RELAY_CHECKOUT  the tracker's code on the VM, absolute or relative to its
+#                   home (default /srv/wslcb-licensing-tracker/live, the live
+#                   release the deploy links, #297)
 # The pre-#204 WSLCB_<name> is no longer read (#244).
 set -euo pipefail
 
@@ -37,8 +38,8 @@ if [ -z "$HOST" ]; then
 fi
 INBOX=$(prefixed_env RELAY_INBOX wslcb-relay-inbox)
 URL=$(prefixed_env RELAY_URL https://licensinginfo.lcb.wa.gov/EntireStateWeb.asp)
-UNIT="wslcb-task@import-relayed.service"
-CHECKOUT=$(prefixed_env RELAY_CHECKOUT wslcb-licensing-tracker)
+UNIT="wslcb-licensing-tracker-task@import-relayed.service"
+CHECKOUT=$(prefixed_env RELAY_CHECKOUT /srv/wslcb-licensing-tracker/live)
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

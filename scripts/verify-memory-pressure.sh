@@ -20,7 +20,7 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 INFRA="$ROOT/infra"
-UNIT="$INFRA/wslcb-web.service"
+UNIT="$INFRA/wslcb-licensing-tracker-web.service"
 SLICE="$INFRA/system.slice.d-10-wslcb-memory.conf"
 EARLYOOM="$INFRA/default-earlyoom"
 SYSCTL="$INFRA/sysctl.d-60-wslcb-memory.conf"
@@ -64,10 +64,10 @@ size_bytes() {
 # The reservation that matters is min(unit, parent): cgroup v2 caps a cgroup's
 # effective low at its ancestors'. A unit value alone proves nothing (CR 1).
 want_unit=$(size_bytes "$(directive "$UNIT" MemoryLow)")
-u_low=$(cat /sys/fs/cgroup/system.slice/wslcb-web.service/memory.low 2>/dev/null)
+u_low=$(cat /sys/fs/cgroup/system.slice/wslcb-licensing-tracker-web.service/memory.low 2>/dev/null)
 p_low=$(cat /sys/fs/cgroup/system.slice/memory.low 2>/dev/null)
 if [ -z "$u_low" ] || [ -z "$p_low" ]; then
-  blocked "cgroup memory.low unreadable — is wslcb-web.service running?"
+  blocked "cgroup memory.low unreadable — is wslcb-licensing-tracker-web.service running?"
 else
   eff=$(( u_low < p_low ? u_low : p_low ))
   if [ "$eff" -ge "$want_unit" ]; then
@@ -79,10 +79,10 @@ fi
 
 # --- 2. OOM ranking ----------------------------------------------------------
 want_adj=$(directive "$UNIT" OOMScoreAdjust)
-main=$(systemctl show -p MainPID --value wslcb-web.service 2>/dev/null)
+main=$(systemctl show -p MainPID --value wslcb-licensing-tracker-web.service 2>/dev/null)
 # NB: never pgrep -f here — the pattern matches this script's own command line.
 if [ -z "$main" ] || [ "$main" = 0 ]; then
-  blocked "wslcb-web.service has no MainPID — not running?"
+  blocked "wslcb-licensing-tracker-web.service has no MainPID — not running?"
 else
   have_adj=$(cat "/proc/$main/oom_score_adj" 2>/dev/null)
   if [ "$have_adj" = "$want_adj" ]; then

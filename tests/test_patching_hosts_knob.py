@@ -6,7 +6,7 @@ or `datastore` line would silently turn the weekly run into a report. Running
 the skill's own `read-knob.sh` here catches that at commit time, not in the
 window.
 
-The `inflight` check guards a measured trap: `wslcb-task@.service` is
+The `inflight` check guards a measured trap: `wslcb-licensing-tracker-task@.service` is
 `Type=oneshot` with no `RemainAfterExit`, so a running task is `activating`,
 not `active`. `--state=active` (the skill's own example) counts 0 mid-scrape
 and lets a step start on top of it.
@@ -153,11 +153,11 @@ def test_inflight_counts_running_oneshot_tasks(knob: dict) -> None:
 
 
 def test_restarter_and_service(knob: dict) -> None:
-    assert [r["unit"] for r in knob["restarter"]] == ["wslcb-healthcheck.timer"]
-    assert [s["unit"] for s in knob["service"]] == ["wslcb-web.service"]
+    assert [r["unit"] for r in knob["restarter"]] == ["wslcb-licensing-tracker-healthcheck.timer"]
+    assert [s["unit"] for s in knob["service"]] == ["wslcb-licensing-tracker-web.service"]
 
 
-BACKUP_UNIT = REPO_ROOT / "infra" / "wslcb-backup.service"
+BACKUP_UNIT = REPO_ROOT / "infra" / "wslcb-licensing-tracker-backup.service"
 PROBE_LIBS = ("_knob-lib.sh", "_probe-lib.sh")
 
 
@@ -478,11 +478,11 @@ def _covered(knob: dict, dow: str | None, start: int, end: int) -> bool:
 def test_the_guard_sees_every_scheduled_timer() -> None:
     names = {name for name, *_ in _timer_firings()}
     assert names == {
-        "wslcb-address-validation.timer",
-        "wslcb-backup.timer",
-        "wslcb-compress-stragglers.timer",
-        "wslcb-entity-classification.timer",
-        "wslcb-scraper.timer",
+        "wslcb-licensing-tracker-address-validation.timer",
+        "wslcb-licensing-tracker-backup.timer",
+        "wslcb-licensing-tracker-compress-stragglers.timer",
+        "wslcb-licensing-tracker-entity-classification.timer",
+        "wslcb-licensing-tracker-scraper.timer",
     }
 
 

@@ -35,7 +35,7 @@
 #             `choom -n 500` installs; for agent sessions they are inert.
 #
 # NB earlyoom 1.7 adds 300 to a --prefer match's score, so a preferred
-# process outranks wslcb-licensing-tracker-web.service only while the service sits BELOW 300;
+# process outranks wslcb-web.service only while the service sits BELOW 300;
 # its OOMScoreAdjust=-700 puts it at ~208. Changing one without the other
 # silently re-arms the bug.
 #

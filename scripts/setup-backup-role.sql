@@ -21,7 +21,7 @@
 --                   On this cluster that is `wslcb` and `wslcb_test`.
 --                   Reached only by peer auth over the local socket (pg_hba's
 --                   `local all all peer`) from the OS user of the same name:
---                   the dynamic user infra/wslcb-backup.service allocates
+--                   the dynamic user infra/wslcb-licensing-tracker-backup.service allocates
 --                   for each run, which exists only while the job does.
 --
 -- ONCE PER CLUSTER, before the backup's first run. A role is cluster state,

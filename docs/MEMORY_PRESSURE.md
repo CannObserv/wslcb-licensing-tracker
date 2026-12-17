@@ -25,7 +25,7 @@ Three independent pieces, none of which substitutes for another:
 
 | Piece | File | Applies |
 |---|---|---|
-| Service reservation — `MemoryLow=256M`, `OOMScoreAdjust=-700` | `infra/wslcb-web.service` | `sudo cp` + `daemon-reload` + restart (see [After changing service files](DEPLOYMENT.md#after-changing-service-files)) |
+| Service reservation — `MemoryLow=256M`, `OOMScoreAdjust=-700` | `infra/wslcb-licensing-tracker-web.service` | `sudo cp` + `daemon-reload` + restart (see [After changing service files](DEPLOYMENT.md#after-changing-service-files)) |
 | **Parent slice grant — `MemoryLow=512M`** (without it the row above is inert) | `infra/system.slice.d-10-wslcb-memory.conf` | `sudo install -D -m 644 infra/system.slice.d-10-wslcb-memory.conf /etc/systemd/system/system.slice.d/10-wslcb-memory.conf && sudo systemctl daemon-reload` |
 | Kernel atomic-allocation reserve — `vm.min_free_kbytes=65536` | `infra/sysctl.d-60-wslcb-memory.conf` | `sudo install -m 644 infra/sysctl.d-60-wslcb-memory.conf /etc/sysctl.d/60-wslcb-memory.conf && sudo sysctl --system` |
 | Userspace OOM killer, acts before the kernel | `infra/default-earlyoom` | `sudo apt install earlyoom && sudo install -m 644 infra/default-earlyoom /etc/default/earlyoom && sudo systemctl enable --now earlyoom && sudo systemctl restart earlyoom` — the **restart is required**, see below — then `journalctl -u earlyoom -n 12 --no-pager` to confirm the parsed thresholds and both regexes |
@@ -72,7 +72,7 @@ this host: adj 0 → ~674, -500 → 341 (still loses), -700 → ~208. Re-measure
 with systemd's own view of the main PID:
 
 ```bash
-cat /proc/$(systemctl show -p MainPID --value wslcb-web.service)/oom_score
+cat /proc/$(systemctl show -p MainPID --value wslcb-licensing-tracker-web.service)/oom_score
 ```
 
 Do **not** reach for `pgrep -f 'uvicorn wslcb'` here: `-f` matches against full

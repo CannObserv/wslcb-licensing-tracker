@@ -13,9 +13,9 @@ from pathlib import Path
 from test_infra_scrape_unit import _directives, _seconds
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-TIMER = REPO_ROOT / "infra" / "wslcb-address-validation.timer"
-SCRAPE_TIMER = REPO_ROOT / "infra" / "wslcb-scraper.timer"
-DROPIN_DIR = REPO_ROOT / "infra" / "wslcb-task@renew-addresses.service.d"
+TIMER = REPO_ROOT / "infra" / "wslcb-licensing-tracker-address-validation.timer"
+SCRAPE_TIMER = REPO_ROOT / "infra" / "wslcb-licensing-tracker-scraper.timer"
+DROPIN_DIR = REPO_ROOT / "infra" / "wslcb-licensing-tracker-task@renew-addresses.service.d"
 DROPIN = DROPIN_DIR / "timeout.conf"
 DEPLOYMENT = REPO_ROOT / "docs" / "DEPLOYMENT.md"
 
@@ -35,10 +35,12 @@ class TestTimer:
         from wslcb_licensing_tracker.cli import main
 
         (unit,) = _directives(TIMER, "Timer")["Unit"]
-        instance = unit.removeprefix("wslcb-task@").removesuffix(".service")
+        instance = unit.removeprefix("wslcb-licensing-tracker-task@").removesuffix(".service")
         assert instance == "renew-addresses"
         assert instance in main.commands
-        assert instance == DROPIN_DIR.name.removeprefix("wslcb-task@").removesuffix(".service.d")
+        assert instance == DROPIN_DIR.name.removeprefix(
+            "wslcb-licensing-tracker-task@"
+        ).removesuffix(".service.d")
 
     def test_daily_on_pacific_time(self):
         timer = _directives(TIMER, "Timer")
@@ -70,8 +72,9 @@ class TestDropin:
         assert sorted(p.name for p in DROPIN_DIR.iterdir()) == ["timeout.conf"]
 
     def test_install_block_copies_it(self):
-        """A drop-in left out of the copy block leaves the run unbounded."""
+        """A drop-in left out of the copy block leaves the run unbounded. The deploy
+        installs the timer's file but never enables a new one (#297)."""
         block = DEPLOYMENT.read_text().split("## After changing service files", 1)[1]
         block = block.split("```", 2)[1]
-        assert "infra/wslcb-task@renew-addresses.service.d" in block
-        assert "infra/wslcb-address-validation.timer" in block
+        assert "infra/wslcb-licensing-tracker-task@renew-addresses.service.d" in block
+        assert "enable --now wslcb-licensing-tracker-address-validation.timer" in block

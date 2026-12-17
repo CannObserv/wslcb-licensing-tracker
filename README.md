@@ -201,19 +201,19 @@ wslcb-licensing-tracker/
 │       ├── 0007_replay_extract_role.py
 │       └── 0008_relayed_scrape.py
 ├── infra/                  # systemd unit and timer files (copy to /etc/systemd/system/)
-│   ├── wslcb-web.service           # Web app service
-│   ├── wslcb-task@.service         # Oneshot task template
-│   ├── wslcb-scraper.timer         # Twice-daily scraper timer
-│   ├── wslcb-task@scrape.service.d/ # Scrape check-in drop-in: key credential, 2 h timeout (#196; key file first)
-│   ├── wslcb-task@import-relayed.service.d/ # Relay import: 30 min timeout, no check-in (#201)
-│   ├── wslcb-entity-classification.timer # Weekly Jev classification, the classify dead-man (#207)
-│   ├── wslcb-task@classify-entities.service.d/ # Classify check-in drop-in: key credential, 1 h timeout (#207; key file first)
-│   ├── wslcb-healthcheck.service   # Health check service (restarts web on failure)
-│   ├── wslcb-healthcheck.timer     # Health check timer (every 5 minutes)
-│   ├── wslcb-address-validation.timer # Daily address renewal timer, renew-addresses (#195)
-│   ├── wslcb-task@renew-addresses.service.d/ # Daily renewal: 90 min timeout (#195)
-│   ├── wslcb-backup.service        # Nightly DB + data/ backup to GCS (#185; see docs/RECOVERY.md)
-│   ├── wslcb-backup.timer          # Daily at 08:17 Pacific, after the morning scrape
+│   ├── wslcb-licensing-tracker-web.service           # Web app service
+│   ├── wslcb-licensing-tracker-task@.service         # Oneshot task template
+│   ├── wslcb-licensing-tracker-scraper.timer         # Twice-daily scraper timer
+│   ├── wslcb-licensing-tracker-task@scrape.service.d/ # Scrape check-in drop-in: key credential, 2 h timeout (#196; key file first)
+│   ├── wslcb-licensing-tracker-task@import-relayed.service.d/ # Relay import: 30 min timeout, no check-in (#201)
+│   ├── wslcb-licensing-tracker-entity-classification.timer # Weekly Jev classification, the classify dead-man (#207)
+│   ├── wslcb-licensing-tracker-task@classify-entities.service.d/ # Classify check-in drop-in: key credential, 1 h timeout (#207; key file first)
+│   ├── wslcb-licensing-tracker-healthcheck.service   # Health check service (restarts web on failure)
+│   ├── wslcb-licensing-tracker-healthcheck.timer     # Health check timer (every 5 minutes)
+│   ├── wslcb-licensing-tracker-address-validation.timer # Daily address renewal timer, renew-addresses (#195)
+│   ├── wslcb-licensing-tracker-task@renew-addresses.service.d/ # Daily renewal: 90 min timeout (#195)
+│   ├── wslcb-licensing-tracker-backup.service        # Nightly DB + data/ backup to GCS (#185; see docs/RECOVERY.md)
+│   ├── wslcb-licensing-tracker-backup.timer          # Daily at 08:17 Pacific, after the morning scrape
 │   └── sudoers.d-wslcb-healthcheck # sudoers snippet for passwordless restart
 ├── skills/                 # Claude Code agent skills (symlinks to skills-vendor/)
 ├── skills-vendor/          # Vendored skill repos (git submodules)
@@ -290,7 +290,7 @@ wslcb-licensing-tracker/
 │   ├── test_backup_restore_rehearsal.py  # Real pg_dump → fake bucket → pg_restore round trip (#185)
 │   ├── scratch_db.py            # Rehearsal scratch DB: pid-namespaced name, drop past autovacuum, leak sweep (#202)
 │   ├── test_scratch_db.py       # scratch_db drop fallback/retry/leak warning; real stray-session drop + sweep (#202)
-│   ├── test_infra_backup_units.py  # wslcb-backup unit sandbox + timer pins (#185)
+│   ├── test_infra_backup_units.py  # wslcb-licensing-tracker-backup unit sandbox + timer pins (#185)
 │   ├── test_infra_scrape_unit.py   # scrape check-in drop-in + monitor timing pins (#196)
 │   ├── test_infra_classify_unit.py # classify timer + check-in drop-in + monitor window pins (#207)
 │   ├── test_infra_address_validation_unit.py # daily renew-addresses timer + timeout drop-in pins (#195)
@@ -305,7 +305,7 @@ wslcb-licensing-tracker/
 │   ├── test_skill_listing.py    # .claude/settings.json skillOverrides: keys name real skills; delegated + kept skills stay listed/callable (#268)
 │   ├── test_docs_checkin_keys.py # MONITORING.md § Key rotation names every co-wslcb check-in key copy, mode, recipe + check (#241)
 │   ├── test_infra_memory_pressure.py # infra/ memory-pressure configs, SocratiCode pin agreement + loopback recreate (#175, #180, #222)
-│   ├── test_infra_web_unit.py    # wslcb-web starts after Postgres, never bound to its lifetime (#184)
+│   ├── test_infra_web_unit.py    # wslcb-licensing-tracker-web starts after Postgres, never bound to its lifetime (#184)
 │   ├── test_journald_config.py # journald drop-in: persistent, 512M; on the host, the flush unmasked + journal on disk (#186)
 │   ├── test_log_target_config.py # PID 1 LogTarget drop-in: provisioner#62's bytes, sorts after exeuntu's (#254)
 │   ├── test_needrestart_config.py # needrestart drop-in lists restarts, never performs them (#184)
@@ -389,9 +389,11 @@ Create `.env` at the repo root and set your PostgreSQL connection URL:
 CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=postgresql+asyncpg://user:password@localhost/wslcb
 ```
 
-Apply the schema:
+Apply the schema. `alembic` reads the URL from the environment only, and
+refuses when it is unset (there is no default database):
 ```bash
-uv run alembic upgrade head
+CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=postgresql+asyncpg://user:password@localhost/wslcb \
+  uv run alembic upgrade head
 ```
 
 ### Run the initial scrape
@@ -414,33 +416,39 @@ Then visit [http://localhost:8000](http://localhost:8000).
 
 ### Set up automated scraping (systemd)
 
+The units run read-only releases under `/srv/wslcb-licensing-tracker`, which
+`scripts/deploy.sh` builds from `origin/main` and switches, never a checkout
+([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#releases)). On a new host, once,
+with `/etc/wslcb-licensing-tracker/.env` and `backup.env` (the deploy reads
+both; [`docs/RECOVERY.md`](docs/RECOVERY.md)) each setting
+`CO_WSLCB_LICENSING_TRACKER_DATA_DIR=/var/lib/wslcb-licensing-tracker/data`:
+
 ```bash
-sudo cp infra/wslcb-web.service infra/wslcb-task@.service infra/wslcb-scraper.timer \
-     infra/wslcb-address-validation.timer \
-     infra/wslcb-healthcheck.service infra/wslcb-healthcheck.timer /etc/systemd/system/
-sudo cp -r infra/wslcb-task@renew-addresses.service.d /etc/systemd/system/
-sudo cp infra/sudoers.d-wslcb-healthcheck /etc/sudoers.d/wslcb-healthcheck
-sudo chmod 440 /etc/sudoers.d/wslcb-healthcheck
+sudo install -d -o root -g root -m 0755 /srv/wslcb-licensing-tracker /var/lib/wslcb-licensing-tracker
+sudo install -d -o exedev -g exedev -m 0755 /var/lib/wslcb-licensing-tracker/data
+scripts/deploy.sh --no-restart   # the first release: build, migrate, link live, install the units
+sudo cp -r infra/wslcb-licensing-tracker-task@renew-addresses.service.d /etc/systemd/system/
+sudo install -m 0444 infra/sudoers.d-wslcb-healthcheck /etc/sudoers.d/wslcb-healthcheck
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now wslcb-web.service
-sudo systemctl enable --now wslcb-scraper.timer
-sudo systemctl enable --now wslcb-address-validation.timer
-sudo systemctl enable --now wslcb-healthcheck.timer
+sudo systemctl enable --now wslcb-licensing-tracker-web.service
+sudo systemctl enable --now wslcb-licensing-tracker-scraper.timer
+sudo systemctl enable --now wslcb-licensing-tracker-address-validation.timer
+sudo systemctl enable --now wslcb-licensing-tracker-healthcheck.timer
 ```
 
-The healthcheck service polls `/api/v1/health` every 5 minutes and automatically restarts the web app if it is unreachable. The `sudoers.d-wslcb-healthcheck` snippet grants the necessary permission for a passwordless `systemctl restart wslcb-web.service`.
+The healthcheck service polls `/api/v1/health` every 5 minutes and automatically restarts the web app if it is unreachable. The `sudoers.d-wslcb-healthcheck` snippet grants the necessary permission for a passwordless `systemctl restart wslcb-licensing-tracker-web.service`.
 
 The scraper runs twice daily at 12:30 AM and 6:30 AM Pacific with up to 5 minutes of random delay.
 
-Each run can check in to a co-status dead-man monitor, so a failing or stopped scraper alerts (#196). Its drop-in, `infra/wslcb-task@scrape.service.d/`, is deliberately not in the copy block above: it needs its key file first, or every scrape fails to start. Install it from [`docs/MONITORING.md`](docs/MONITORING.md).
+Each run can check in to a co-status dead-man monitor, so a failing or stopped scraper alerts (#196). Its drop-in, `infra/wslcb-licensing-tracker-task@scrape.service.d/`, is deliberately not in the copy block above: it needs its key file first, or every scrape fails to start. Install it from [`docs/MONITORING.md`](docs/MONITORING.md).
 
 Check the timer status:
 
 ```bash
-systemctl list-timers wslcb-scraper.timer
-journalctl -u wslcb-task@scrape.service   # scraper logs
-journalctl -u wslcb-web.service       # web app logs
+systemctl list-timers wslcb-licensing-tracker-scraper.timer
+journalctl -u wslcb-licensing-tracker-task@scrape.service   # scraper logs
+journalctl -u wslcb-licensing-tracker-web.service       # web app logs
 ```
 
 ### Configuration
@@ -449,7 +457,7 @@ journalctl -u wslcb-web.service       # web app logs
 |---|---|---|
 | `CO_WSLCB_LICENSING_TRACKER_ADDRESS_VALIDATOR_API_KEY` | *(none)* | API key for the address validation service. Every variable carries this prefix; `.env.example` lists them all (#204). |
 
-Archived HTML snapshots and other persistent data are stored in `./data/` relative to the project root.
+Archived HTML snapshots and other persistent data are stored under `CO_WSLCB_LICENSING_TRACKER_DATA_DIR`: unset, `./data/` relative to the project root, or `/var/lib/wslcb-licensing-tracker/data` in a deploy release.
 
 ## API Endpoints
 
@@ -641,7 +649,7 @@ Safe to re-run at any time. Address validation is deferred; run `uv run wslcb in
 
 ## Backups
 
-Nightly, `wslcb-backup.timer` dumps the database and mirrors the frozen source
+Nightly, `wslcb-licensing-tracker-backup.timer` dumps the database and mirrors the frozen source
 files under `data/` to two GCS buckets, create-only, with a co-status dead-man
 check-in (#185). Install, restore and drills: [`docs/RECOVERY.md`](docs/RECOVERY.md).
 

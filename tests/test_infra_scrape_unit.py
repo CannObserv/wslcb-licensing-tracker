@@ -1,4 +1,4 @@
-"""Tests for infra/wslcb-task@scrape.service.d/ — the scrape's check-in drop-in (#196).
+"""Tests for infra/wslcb-licensing-tracker-task@scrape.service.d/: the scrape's check-in (#196).
 
 The drop-in carries what only the scrape instance needs: the co-status
 check-in key as a credential, tailnet ordering, and a timeout. Its failure
@@ -16,10 +16,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-TEMPLATE = REPO_ROOT / "infra" / "wslcb-task@.service"
-DROPIN_DIR = REPO_ROOT / "infra" / "wslcb-task@scrape.service.d"
+TEMPLATE = REPO_ROOT / "infra" / "wslcb-licensing-tracker-task@.service"
+DROPIN_DIR = REPO_ROOT / "infra" / "wslcb-licensing-tracker-task@scrape.service.d"
 DROPIN = DROPIN_DIR / "checkin.conf"
-TIMER = REPO_ROOT / "infra" / "wslcb-scraper.timer"
+TIMER = REPO_ROOT / "infra" / "wslcb-licensing-tracker-scraper.timer"
 MONITORING = REPO_ROOT / "docs" / "MONITORING.md"
 
 #: The fall-back hour: the timer runs on Pacific time, the monitor counts seconds.

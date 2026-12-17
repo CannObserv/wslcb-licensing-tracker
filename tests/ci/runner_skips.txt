@@ -13,7 +13,20 @@ tests/test_infra_classify_unit.py::TestInstalled::test_installed_copy_matches_re
 tests/test_infra_scrape_unit.py::TestInstalled::test_installed_copy_matches_repo
 tests/test_log_target_config.py::TestInstalled::test_installed_copy_matches_repo
 
-# The production venv the backup unit's sandbox must reach: none on a runner.
+# Each installed unit equals the live release's copy (deploying-releases, #297):
+# no /srv/wslcb-licensing-tracker/live on a runner.
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-address-validation.timer]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-backup.service]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-backup.timer]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-compress-stragglers.timer]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-entity-classification.timer]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-healthcheck.service]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-healthcheck.timer]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-scraper.timer]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-task@.service]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-web.service]
+
+# The live release's venv the backup unit's sandbox must reach: none on a runner.
 tests/test_infra_backup_units.py::TestSandbox::test_venv_python_resolves_outside_home
 
 # The VS Code server that starts the SocratiCode session (#180): none on a runner.

@@ -90,12 +90,22 @@ def test_postgres_service(ci: dict) -> None:
     assert str(job["env"][f"{PREFIX}REQUIRE_PG_TESTS"]) == "1"
 
 
+# Names the app never reads: gh's token and the steps' own, and the deploy
+# harness's switch (deploying-releases, #297).
+NOT_THE_APPS = frozenset({"GH_TOKEN", "REPO", "HEAD", "GNUBIN_REQUIRED"})
+
+
 def test_no_unprefixed_env_name(ci: dict) -> None:
     """#204: the app reads prefixed names only, so a bare DATABASE_URL is a no-op."""
     for name, job in ci["jobs"].items():
         envs = [job.get("env") or {}, *[s.get("env") or {} for s in job.get("steps", [])]]
         for key in (k for env in envs for k in env):
-            assert key.startswith(PREFIX) or key in {"GH_TOKEN", "REPO", "HEAD"}, (name, key)
+            assert key.startswith(PREFIX) or key in NOT_THE_APPS, (name, key)
+
+
+def test_the_deploy_harness_may_not_skip_on_the_runner(ci: dict) -> None:
+    """#297: tests/deploy's harness skips off Linux; on the runner a skip fails."""
+    assert str(ci["jobs"]["test"]["env"]["GNUBIN_REQUIRED"]) == "1"
 
 
 def test_the_migration_replays_from_empty_into_the_test_database(ci: dict) -> None:
