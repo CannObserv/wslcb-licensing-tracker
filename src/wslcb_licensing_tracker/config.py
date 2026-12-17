@@ -11,6 +11,7 @@ import os
 import re
 from collections.abc import Mapping
 from functools import cache
+from pathlib import Path
 from typing import overload
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,32 @@ ADMIN_DEV_EMAIL_ENV = f"{ENV_PREFIX}ADMIN_DEV_EMAIL"
 ADMIN_DEV_USERID_ENV = f"{ENV_PREFIX}ADMIN_DEV_USERID"
 ENABLE_ADDRESS_VALIDATION_ENV = f"{ENV_PREFIX}ENABLE_ADDRESS_VALIDATION"
 ADDRESS_VALIDATOR_API_KEY_ENV = f"{ENV_PREFIX}ADDRESS_VALIDATOR_API_KEY"
+
+# The tree this code runs from: a checkout, or a deploy release
+# (/srv/wslcb-licensing-tracker/releases/<sha12>, #297). The package is
+# installed editable, so this module sits at <root>/src/wslcb_licensing_tracker/.
+CODE_ROOT = Path(__file__).resolve().parents[2]
+# A release's data lives outside it: releases are read-only and pruned (#297).
+RELEASE_DATA_DIR = Path("/var/lib/wslcb-licensing-tracker/data")
+
+
+def release_revision(root: Path | None = None) -> str | None:
+    """The build the deploy wrote to *root*'s ``REVISION``; None in a checkout."""
+    path = (root or CODE_ROOT) / "REVISION"
+    try:
+        revision = path.read_text().strip()
+    except FileNotFoundError:
+        return None
+    return revision or None
+
+
+def default_data_dir(root: Path | None = None) -> Path:
+    """``DATA_DIR`` when ``DATA_DIR_ENV`` is unset.
+
+    ``RELEASE_DATA_DIR`` in a release, else ``<root>/data`` beside a checkout's code.
+    """
+    root = root or CODE_ROOT
+    return RELEASE_DATA_DIR if (root / "REVISION").is_file() else root / "data"
 
 
 @overload
@@ -48,13 +75,16 @@ def env(
 
 @cache
 def get_build_id() -> str:
-    """Return ``BUILD_ID_ENV`` for static-asset cache busting.
+    """Return the build: the release's ``REVISION``, else ``BUILD_ID_ENV``.
 
-    Falls back to ``"dev"`` (with a one-time warning) when unset — cache
-    busting is then disabled, which is fine everywhere except production.
-    Memoized so every caller sees the same value for the process lifetime.
+    Used for static-asset cache busting and reported by ``/api/v1/health``,
+    where the deploy verifies it (#297): in a release, ``REVISION`` wins over
+    any env value, which could be stale. Falls back to ``"dev"`` (with a
+    one-time warning) when neither is set — cache busting is then disabled,
+    which is fine everywhere except production. Memoized so every caller sees
+    the same value for the process lifetime.
     """
-    build_id = env(BUILD_ID_ENV)
+    build_id = release_revision() or env(BUILD_ID_ENV)
     if not build_id:
         logger.warning("%s not set; static asset cache-busting disabled", BUILD_ID_ENV)
         return "dev"

@@ -20,17 +20,20 @@ target_metadata = metadata
 
 
 def get_url() -> str:
-    """The URL to migrate: ``DATABASE_URL_ENV``, else the ini.
+    """The URL to migrate: ``DATABASE_URL_ENV``, and nothing else.
 
-    The ini's URL is the shared prod/dev ``wslcb``: unset, this migrates prod
-    (``tests/test_alembic_env.py`` pins the order, #204, #244).
+    Unset, refuse: there is no default database (#297). Until then the ini's
+    URL, prod's ``wslcb``, was the fallback, and a bare ``uv run alembic`` from
+    any checkout migrated prod (``tests/test_alembic_env.py``, #204, #244).
     """
     url = env(DATABASE_URL_ENV)
-    if url is not None:  # set but empty fails to connect; it never means "use prod"
-        return url
-    return config.get_main_option(
-        "sqlalchemy.url", "postgresql+asyncpg://wslcb:wslcb@localhost/wslcb"
-    )
+    if url is None:  # set but empty fails to connect; it never means a default
+        msg = (
+            f"alembic: {DATABASE_URL_ENV} is not set; name the database to migrate "
+            "(prod's is in /etc/wslcb-licensing-tracker/.env)"
+        )
+        raise SystemExit(msg)
+    return url
 
 
 def _sync_url(url: str) -> str:

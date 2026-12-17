@@ -1,11 +1,10 @@
-"""``alembic/env.py`` can't be silently retargeted at prod by the rename (#204).
+"""``alembic/env.py`` migrates only the database it is told to (#204, #244, #297).
 
-Unset, alembic falls back to ``alembic.ini``'s URL, which is the shared
-prod/dev ``wslcb``. Prod's ``uv run alembic upgrade head`` relies on that.
-Once the prefixed variable is set, it has to win: an env file that alembic
-didn't read would fall through to prod without a word. The order is the
-prefixed name, then the ini; the pre-#204 ``DATABASE_URL`` is no longer read
-(#244), so set alone it means the ini.
+It reads the prefixed ``DATABASE_URL_ENV`` and nothing else. Unset, it refuses:
+until #297 it fell back to ``alembic.ini``'s URL, the shared prod ``wslcb``, so a
+bare ``uv run alembic`` from any checkout migrated prod. The deploy's migrate
+hook passes the URL from ``/etc/wslcb-licensing-tracker/.env`` through the
+environment. The pre-#204 ``DATABASE_URL`` is never read.
 
 env.py runs against a stubbed ``alembic.context`` in offline mode, and the
 URL it would migrate is what ``context.configure`` receives.
@@ -56,13 +55,21 @@ def test_new_name_alone(clean):
 
 
 def test_legacy_name_alone_is_ignored(clean):
-    """#244: only the prefixed name is read, so the old one alone means the ini."""
+    """#244: only the prefixed name is read, so the old one alone is unset."""
     clean.setenv("DATABASE_URL", TEST)
-    assert _migrated_url(clean) == INI_URL.replace("+asyncpg", "")
+    with pytest.raises(SystemExit, match=DATABASE_URL_ENV):
+        _migrated_url(clean)
 
 
-def test_unset_falls_back_to_the_ini(clean):
-    assert _migrated_url(clean) == INI_URL.replace("+asyncpg", "")
+def test_unset_refuses_rather_than_fall_back_to_the_ini(clean):
+    """#297: the ini's URL is prod; unset never means it."""
+    with pytest.raises(SystemExit, match=DATABASE_URL_ENV):
+        _migrated_url(clean)
+
+
+def test_the_ini_names_no_database():
+    ini = (ENV_PY.parent.parent / "alembic.ini").read_text()
+    assert not [x for x in ini.splitlines() if x.startswith("sqlalchemy.url")]
 
 
 def test_set_but_empty_never_means_prod(clean):
