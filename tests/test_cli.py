@@ -158,7 +158,7 @@ class TestIngestGroup:
         assert result.exit_code == 2
 
     def test_renew_addresses_is_a_timer_instance(self):
-        """wslcb-task@renew-addresses runs ``cli renew-addresses``."""
+        """wslcb-licensing-tracker-task@renew-addresses runs ``cli renew-addresses``."""
         assert "renew-addresses" in main.commands
 
     @patch("wslcb_licensing_tracker.cli.get_db", side_effect=mock_get_db)
@@ -984,7 +984,7 @@ class TestCompressStragglers:
             assert path.with_name(path.name + ".gz").exists()
 
     def test_top_level_alias(self, tmp_path):
-        """wslcb-task@compress-stragglers runs `cli compress-stragglers`."""
+        """wslcb-licensing-tracker-task@compress-stragglers runs `cli compress-stragglers`."""
         with patch("wslcb_licensing_tracker.disk_hygiene.DATA_DIR", tmp_path):
             result = CliRunner().invoke(main, ["compress-stragglers", "--dry-run"])
         assert result.exit_code == 0

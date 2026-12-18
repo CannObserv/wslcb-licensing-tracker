@@ -1,6 +1,6 @@
 # Address Validation
 
-The timer and the `wslcb-task@*-addresses` units are installed from
+The timer and the `wslcb-licensing-tracker-task@*-addresses` units are installed from
 [`DEPLOYMENT.md`](DEPLOYMENT.md) § Services.
 
 External API at `https://address-validator.exe.xyz:8000`.
@@ -139,24 +139,24 @@ uv run wslcb ingest backfill-addresses
 
 # The daily run (#195). One-off runs need the unit's environment (a bare shell
 # has no database URL or API key), so run them as transient units: same user,
-# directory and env file as wslcb-task@, and a journal to check.
+# directory and env file as wslcb-licensing-tracker-task@, and a journal to check.
 renew() {  # renew <unit-name> [renew-addresses flags]
-  local unit=$1; shift
+  local unit=$1 rel; shift
+  rel=$(readlink -f /srv/wslcb-licensing-tracker/live)   # the live release, never python through live (#297)
   sudo systemd-run --unit="$unit" --uid=exedev --wait \
-    -p WorkingDirectory=/home/exedev/wslcb-licensing-tracker \
+    -p WorkingDirectory="$rel" \
     -p EnvironmentFile=/etc/wslcb-licensing-tracker/.env -p Environment=PYTHONUNBUFFERED=1 \
-    /home/exedev/wslcb-licensing-tracker/.venv/bin/python -m wslcb_licensing_tracker.cli \
-    renew-addresses "$@"
+    "$rel/.venv/bin/python" -m wslcb_licensing_tracker.cli renew-addresses "$@"
   journalctl -u "$unit" --no-pager -n 50
 }
 renew wslcb-renew-dry-run --dry-run   # what it would select; calls nothing
 renew wslcb-renew-canary --limit 25   # a small live canary
-sudo systemctl start 'wslcb-task@renew-addresses.service'   # a full run
-journalctl -u 'wslcb-task@renew-addresses.service' -n 50
+sudo systemctl start 'wslcb-licensing-tracker-task@renew-addresses.service'   # a full run
+journalctl -u 'wslcb-licensing-tracker-task@renew-addresses.service' -n 50
 
 # Re-standardize all locations
-sudo systemctl start 'wslcb-task@refresh-addresses.service'
-journalctl -u 'wslcb-task@refresh-addresses.service' -f
+sudo systemctl start 'wslcb-licensing-tracker-task@refresh-addresses.service'
+journalctl -u 'wslcb-licensing-tracker-task@refresh-addresses.service' -f
 # or manually:
 uv run wslcb ingest refresh-addresses
 ```

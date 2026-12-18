@@ -11,7 +11,7 @@ OnCalendar=*-*-* 08:17:00 America/Los_Angeles
 RandomizedDelaySec=10min
 Persistent=true
 AccuracySec=1min
-Unit=wslcb-backup.service
+Unit=wslcb-licensing-tracker-backup.service
 
 [Install]
 WantedBy=timers.target

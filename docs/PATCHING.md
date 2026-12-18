@@ -12,7 +12,7 @@ gregoryfoster/skills#313). Its host knob, `.skills/patching-hosts`, declares the
 window, a UTC `quiet` range per timer firing (derived from `infra/*.timer` by
 `tests/test_patching_hosts_knob.py`, #223), the in-flight gate, the restarter
 and the Postgres databases; see [`SKILLS.md`](SKILLS.md#patching-hosts). Its
-`backup` line makes a fresh `wslcb-backup.service` run (#185) the recovery
+`backup` line makes a fresh `wslcb-licensing-tracker-backup.service` run (#185) the recovery
 point for `wslcb` (#237), in place of a second `pg_dump`. Its three third-party
 origins are followed, each scoped by pins. Two get their own held step:
 Tailscale (`origin pkgs.tailscale.com follow`, `infra/preferences.d-tailscale`,
@@ -24,9 +24,9 @@ takes the third, GitHub's (`origin cli.github.com follow`,
 apt's needrestart hook (`/etc/apt/apt.conf.d/99needrestart`)
 runs `/usr/lib/needrestart/apt-pinvoke -m u … || true`, which calls needrestart;
 Ubuntu turns that into *automatic* restarts unless `$nrconf{restart}` is set.
-Postgres and `wslcb-web` both map libc6/libssl3t64, and a Postgres
-restart 503s `/api/v1/health`, which `wslcb-healthcheck` answers with its own
-`systemctl restart wslcb-web`. `infra/needrestart.conf.d/wslcb.conf` sets
+Postgres and `wslcb-licensing-tracker-web` both map libc6/libssl3t64, and a Postgres
+restart 503s `/api/v1/health`, which `wslcb-licensing-tracker-healthcheck` answers with its own
+`systemctl restart wslcb-licensing-tracker-web`. `infra/needrestart.conf.d/wslcb.conf` sets
 `'l'`, so an apply only lists what needs restarting; restarts happen in a
 window, under the owner's approval.
 
@@ -41,7 +41,7 @@ sudo needrestart -m u -b -r l   # must print "Disabling Ubuntu mode, explicit re
   (`choom` because the session inherits adj -1000 from exe.dev's sshd).
 - Maintainer scripts are out of its reach: `postgresql-16` restarts the cluster
   and `containerd` may restart itself. Hold them as separate steps, with
-  `wslcb-healthcheck.timer` stopped across the Postgres one.
+  `wslcb-licensing-tracker-healthcheck.timer` stopped across the Postgres one.
 - `tests/test_needrestart_config.py` evaluates the file as Perl, and on the
   host pins the installed copy and the live `conf.d` chain.
 - **After a run,** `systemd-analyze get-log-target` reads `journal` right

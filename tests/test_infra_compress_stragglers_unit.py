@@ -11,20 +11,22 @@ from test_infra_scrape_unit import _directives
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 INFRA = REPO_ROOT / "infra"
-TIMER = INFRA / "wslcb-compress-stragglers.timer"
-DROPIN_DIR = INFRA / "wslcb-task@compress-stragglers.service.d"
+TIMER = INFRA / "wslcb-licensing-tracker-compress-stragglers.timer"
+DROPIN_DIR = INFRA / "wslcb-licensing-tracker-task@compress-stragglers.service.d"
 DROPIN = DROPIN_DIR / "override.conf"
 
 
 class TestTimer:
     def test_timer_targets_registered_alias(self):
-        """wslcb-task@%i runs ``cli %i``: the instance must be a top-level command."""
+        """The task template runs ``cli %i``: the instance must be a top-level command."""
         from wslcb_licensing_tracker.cli import main
 
         (unit,) = _directives(TIMER, "Timer")["Unit"]
-        instance = unit.removeprefix("wslcb-task@").removesuffix(".service")
-        assert unit == f"wslcb-task@{instance}.service"
-        assert instance == DROPIN_DIR.name.removeprefix("wslcb-task@").removesuffix(".service.d")
+        instance = unit.removeprefix("wslcb-licensing-tracker-task@").removesuffix(".service")
+        assert unit == f"wslcb-licensing-tracker-task@{instance}.service"
+        assert instance == DROPIN_DIR.name.removeprefix(
+            "wslcb-licensing-tracker-task@"
+        ).removesuffix(".service.d")
         assert instance in main.commands
 
     def test_weekly_in_disk_hygienes_old_slot(self):
@@ -47,4 +49,4 @@ class TestDropin:
 def test_the_tooling_timer_is_retired():
     """The host must never run two GCs: the old timer and its drop-in are gone."""
     assert not (INFRA / "wslcb-disk-hygiene.timer").exists()
-    assert not (INFRA / "wslcb-task@disk-hygiene.service.d").exists()
+    assert not (INFRA / "wslcb-licensing-tracker-task@disk-hygiene.service.d").exists()

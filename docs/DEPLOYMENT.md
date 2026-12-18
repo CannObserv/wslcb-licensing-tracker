@@ -2,79 +2,98 @@
 
 Operations reference for the exe.dev VM deployment.
 
+## Releases
+
+Production runs releases, never this checkout (#297). `scripts/deploy.sh` is
+deploying-releases' core, installed and never edited; `scripts/deploy_hooks.sh`
+configures it. For a commit on `origin/main` whose CI passed, it:
+1. builds `/srv/wslcb-licensing-tracker/releases/<sha12>`: a read-only `git archive`, its own `.venv` (no dev group), `REVISION` last; one Alembic head;
+2. refuses while a `wslcb-licensing-tracker-task@` unit runs, or unless `…_DATA_DIR` names the same writable directory, outside `/srv`, in `.env` and `backup.env`;
+3. migrates the database `/etc/wslcb-licensing-tracker/.env` names, when it is behind (`python -m wslcb_licensing_tracker.schema_state`: asserts `wslcb`; the DSN goes by env, never argv);
+4. links `live` to the release, installs the units that differ, restarts the web, and checks `/api/v1/health`'s `data.build`. A failure switches back.
+
+- **Deploy:** `scripts/deploy.sh` from this checkout, outside the `quiet` ranges in `.skills/patching-hosts`. **Roll back:** `scripts/deploy.sh <older-sha>`.
+- **Its journal:** `journalctl -t wslcb-licensing-tracker-deploy`. Unit history from before the cutover stays under the old names (`journalctl -u wslcb-web`).
+- **Data:** `/var/lib/wslcb-licensing-tracker/data`. The checkout's `data` is a link to it (`.gitignore`'s `/data`).
+- **The checkout** is for dev: `uv run`, the gate, worktrees. No unit runs it.
+
 ## Services
 
 | Service | Purpose |
 |---|---|
-| `wslcb-web.service` | uvicorn on port 8000; `ExecStartPost` polls `/api/v1/health` up to 20×(3 s) |
-| `wslcb-scraper.timer` | Fires twice daily at 12:30 AM and 6:30 AM Pacific, ±5 min jitter; each run checks in to co-status ([`MONITORING.md`](MONITORING.md), #196) |
-| `wslcb-task@.service` | Systemd template for oneshot tasks; instance name = CLI subcommand |
-| `wslcb-healthcheck.service` + `.timer` | curl `/api/v1/health` every 5 min; restarts `wslcb-web` on failure. Liveness only; a stale scrape stays 200 (#197) |
-| `wslcb-address-validation.timer` | Daily `renew-addresses` (new, due and early renewals; #195), 2:00 AM Pacific, ±5 min jitter. Weekly `backfill-addresses` before #195 |
-| `wslcb-entity-classification.timer` | Weekly Jev classification, Sunday 4:00 AM Pacific ±5 min; the classify monitor's dead-man (#207). Installed from [`MONITORING.md`](MONITORING.md), not the copy block |
-| `wslcb-compress-stragglers.timer` | Weekly `ingest compress-stragglers`: gzips any uncompressed snapshot/diff left in `data/`, Sunday 3:00 AM Pacific, ±5 min jitter (#200; was #138's disk hygiene) |
+| `wslcb-licensing-tracker-web.service` | uvicorn on port 8000; `ExecStartPost` polls `/api/v1/health` up to 20×(3 s) |
+| `wslcb-licensing-tracker-scraper.timer` | Fires twice daily at 12:30 AM and 6:30 AM Pacific, ±5 min jitter; each run checks in to co-status ([`MONITORING.md`](MONITORING.md), #196) |
+| `wslcb-licensing-tracker-task@.service` | Systemd template for oneshot tasks; instance name = CLI subcommand |
+| `wslcb-licensing-tracker-healthcheck.service` + `.timer` | curl `/api/v1/health` every 5 min; restarts `wslcb-licensing-tracker-web` on failure. Liveness only; a stale scrape stays 200 (#197) |
+| `wslcb-licensing-tracker-address-validation.timer` | Daily `renew-addresses` (new, due and early renewals; #195), 2:00 AM Pacific, ±5 min jitter. Weekly `backfill-addresses` before #195 |
+| `wslcb-licensing-tracker-entity-classification.timer` | Weekly Jev classification, Sunday 4:00 AM Pacific ±5 min; the classify monitor's dead-man (#207). Installed from [`MONITORING.md`](MONITORING.md), not the copy block |
+| `wslcb-licensing-tracker-compress-stragglers.timer` | Weekly `ingest compress-stragglers`: gzips any uncompressed snapshot/diff left in `data/`, Sunday 3:00 AM Pacific, ±5 min jitter (#200; was #138's disk hygiene) |
 | `cannobserv-disk-gc.timer` + `cannobserv-disk-headroom.timer` | The cohort's disk GC (daily 05:15 UTC) and headroom sensor (every 10 min), Provisioner's, installed by `maintaining-host-disk` under `/usr/local/lib`, configured in `/etc/cannobserv/disk-gc/` (#200): [`DISK_GC.md`](DISK_GC.md) |
-| `wslcb-backup.service` + `.timer` | Nightly DB dump + `data/` archive to GCS, 08:17 AM Pacific ±10 min; dynamic user, keys as credentials, co-status dead-man check-in (#185). Install, restore and drills: [`RECOVERY.md`](RECOVERY.md) — not part of the copy block below, as it needs its key files first |
+| `wslcb-licensing-tracker-backup.service` + `.timer` | Nightly DB dump + `data/` archive to GCS, 08:17 AM Pacific ±10 min; dynamic user, keys as credentials, co-status dead-man check-in (#185). Install, restore and drills: [`RECOVERY.md`](RECOVERY.md) — not part of the copy block below, as it needs its key files first |
 
 ### Task service instances
 
 ```
-wslcb-task@scrape
-wslcb-task@import-relayed
-wslcb-task@refresh-addresses
-wslcb-task@backfill-addresses
-wslcb-task@renew-addresses
-wslcb-task@backfill-snapshots
-wslcb-task@backfill-provenance
-wslcb-task@rebuild-links
-wslcb-task@compress-stragglers
-wslcb-task@classify-entities
+wslcb-licensing-tracker-task@scrape
+wslcb-licensing-tracker-task@import-relayed
+wslcb-licensing-tracker-task@refresh-addresses
+wslcb-licensing-tracker-task@backfill-addresses
+wslcb-licensing-tracker-task@renew-addresses
+wslcb-licensing-tracker-task@backfill-snapshots
+wslcb-licensing-tracker-task@backfill-provenance
+wslcb-licensing-tracker-task@rebuild-links
+wslcb-licensing-tracker-task@compress-stragglers
+wslcb-licensing-tracker-task@classify-entities
 ```
 
-`wslcb-task@compress-stragglers.service` additionally gets a
-`wslcb-task@compress-stragglers.service.d/override.conf` drop-in (`Nice=10`,
+`wslcb-licensing-tracker-task@compress-stragglers.service` additionally gets a
+`wslcb-licensing-tracker-task@compress-stragglers.service.d/override.conf` drop-in (`Nice=10`,
 `IOSchedulingClass=idle`) — this is genuinely idle-priority background
 work, scoped to just this instance so scrape/backfill-addresses keep
 default scheduling priority.
 
-`wslcb-task@renew-addresses.service` gets a `timeout.conf` drop-in
+`wslcb-licensing-tracker-task@renew-addresses.service` gets a `timeout.conf` drop-in
 (`TimeoutStartSec=90min`, #195): the template's timeout is infinite, and a
 hung daily run would block every later firing.
 
-`wslcb-task@scrape.service` and `wslcb-task@classify-entities.service` each get
+`wslcb-licensing-tracker-task@scrape.service` and `wslcb-licensing-tracker-task@classify-entities.service` each get
 a `checkin.conf` drop-in (the co-status check-in key, tailnet ordering, a 2 h or
 1 h timeout). They are **not** in the copy block below, because each needs its
 key file first; install them from [`MONITORING.md`](MONITORING.md).
 
-`wslcb-task@import-relayed` (relay, never checks in):
+`wslcb-licensing-tracker-task@import-relayed` (relay, never checks in):
 [`RELAY.md`](RELAY.md).
 
 ### Sudoers rule (install once)
 
 ```bash
-sudo cp infra/sudoers.d-wslcb-healthcheck /etc/sudoers.d/wslcb-healthcheck
-sudo chmod 440 /etc/sudoers.d/wslcb-healthcheck
+sudo install -m 0444 infra/sudoers.d-wslcb-healthcheck /etc/sudoers.d/wslcb-healthcheck
+sudo visudo -c
 ```
 
-Grants `exedev` passwordless `sudo /usr/bin/systemctl restart wslcb-web.service`.
+Grants `exedev` passwordless `sudo /usr/bin/systemctl restart wslcb-licensing-tracker-web.service`.
+`0444`, not `0440`: the deploy compares host configs as `exedev`, and sudo
+refuses only a writable file (#297).
 
 ## After changing service files
 
+The unit files are the deploy's: it installs each one that differs from the
+live release's copy (`tests/deploy/test_deploy_units.py` holds them equal). It
+never enables a new timer, and never installs a drop-in directory or a host
+config (`HOST_CONFIGS` in the hooks); it notes one that differs. Those are
+by hand:
+
 ```bash
-sudo cp infra/wslcb-web.service infra/wslcb-task@.service infra/wslcb-scraper.timer \
-     infra/wslcb-address-validation.timer infra/wslcb-compress-stragglers.timer \
-     infra/wslcb-healthcheck.service infra/wslcb-healthcheck.timer /etc/systemd/system/
-sudo cp -r infra/wslcb-task@compress-stragglers.service.d infra/wslcb-task@import-relayed.service.d \
-     infra/wslcb-task@renew-addresses.service.d /etc/systemd/system/
+sudo cp -r infra/wslcb-licensing-tracker-task@compress-stragglers.service.d infra/wslcb-licensing-tracker-task@import-relayed.service.d \
+     infra/wslcb-licensing-tracker-task@renew-addresses.service.d /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now wslcb-address-validation.timer
-sudo systemctl enable --now wslcb-compress-stragglers.timer
-sudo systemctl enable --now wslcb-healthcheck.timer
-sudo systemctl restart wslcb-web.service
+sudo systemctl enable --now wslcb-licensing-tracker-address-validation.timer
+sudo systemctl enable --now wslcb-licensing-tracker-compress-stragglers.timer
+sudo systemctl enable --now wslcb-licensing-tracker-healthcheck.timer
 ```
 
 A change to `[Unit]` ordering alone (`After=`, `Wants=`) takes effect on
-`daemon-reload`, so the restart can wait. `wslcb-web.service` starts after
+`daemon-reload`, so the restart can wait. `wslcb-licensing-tracker-web.service` starts after
 `postgresql.service`, which Ubuntu's `postgresql@.service` clusters precede.
 That's ordering only (#184; `tests/test_infra_web_unit.py`):
 - There's no `Wants=`, or the healthcheck's auto-restart would start a cluster
@@ -100,8 +119,8 @@ Under systemd (non-TTY), all output is JSON lines — `timestamp`, `level`, `nam
 Why every uvicorn invocation passes `--log-config`: [`LOGGING.md`](LOGGING.md).
 
 ```bash
-journalctl -u wslcb-web.service -f
-journalctl -u 'wslcb-task@scrape.service' -f
+journalctl -u wslcb-licensing-tracker-web.service -f
+journalctl -u 'wslcb-licensing-tracker-task@scrape.service' -f
 ```
 
 ## Journal
@@ -142,11 +161,10 @@ uv run wslcb db ignore-jev [--model M] [--undo]  # reversible rollback; never bu
 count lifts the cap. Run it as a transient unit, so it outlives ssh:
 
 ```bash
-sudo systemd-run --unit=wslcb-jev-backfill --uid=exedev \
-  --working-directory=/home/exedev/wslcb-licensing-tracker \
+rel=$(readlink -f /srv/wslcb-licensing-tracker/live)   # the release, never python through live
+sudo systemd-run --unit=wslcb-jev-backfill --uid=exedev --working-directory="$rel" \
   -p EnvironmentFile=/etc/wslcb-licensing-tracker/.env \
-  /home/exedev/wslcb-licensing-tracker/.venv/bin/python -m wslcb_licensing_tracker.cli \
-  db classify-entities --limit 100000
+  "$rel/.venv/bin/python" -m wslcb_licensing_tracker.cli db classify-entities --limit 100000
 ```
 
 It has no `checkin-key`, so its check-in logs as not configured (or
@@ -199,33 +217,31 @@ Worker count has no effect on data freshness — safe to scale workers freely.
 
 ## Environment
 
-- Virtualenv at `.venv/` (managed by `uv sync`). If project directory moves, recreate.
+- The checkout's virtualenv at `.venv/` (managed by `uv sync`) is for dev and the gate; each release builds its own. If the project directory moves, recreate it.
 - `.venv/` keeps the dev group on purpose (#224): the test gate and pre-commit run from it, and `--no-dev` wouldn't stick anyway, because `uv run` reinstalls default groups. Audit it with `uv audit --frozen` (dev included), not `--no-dev`.
-- `node_modules/` holds jsdom, for `npm test` only; `wslcb-web` never loads it. After a `package-lock.json` change, run `npm ci`, then `npm audit` (#229).
-- All persistent data in `./data/` (gitignored).
-- Every env var is prefixed `CO_WSLCB_LICENSING_TRACKER_` (#204), and `.env.example` is the canonical list. `…_<name>` below abbreviates it. The pre-#204 names (`DATABASE_URL`, `WSLCB_BACKUP_BUCKET`, …) are no longer read (#244): set alone, they leave the variable unset — `alembic` and the CLI then target the localhost `wslcb` default.
+- `node_modules/` holds jsdom, for `npm test` only; `wslcb-licensing-tracker-web` never loads it. After a `package-lock.json` change, run `npm ci`, then `npm audit` (#229).
+- All persistent data under `…_DATA_DIR` (Releases, above). Unset, it is `/var/lib/wslcb-licensing-tracker/data` in a release (one with a `REVISION`) and `<repo>/data` in a checkout.
+- Every env var is prefixed `CO_WSLCB_LICENSING_TRACKER_` (#204), and `.env.example` is the canonical list. `…_<name>` below abbreviates it. The pre-#204 names (`DATABASE_URL`, `WSLCB_BACKUP_BUCKET`, …) are no longer read (#244): set alone, they leave the variable unset — the CLI then targets the localhost `wslcb` default, and `alembic` refuses (#297).
 
 ### `…_BUILD_ID`
 
-Set automatically by `wslcb-web.service` at startup — `ExecStartPre` writes the short git SHA to `/run/wslcb-build-id`. Used for static asset cache-busting (`?v=<build_id>`) and shown in `/api/v1/health` response and page footer. Falls back to `"dev"` if unset.
+A release's `REVISION` (its sha12, written by the deploy) wins; else this variable; else `"dev"` (#297). Used for static asset cache-busting (`?v=<build_id>`) and shown in the `/api/v1/health` response (`data.build`, which the deploy verifies) and the page footer.
 
 ## Day-to-day Operations
 
 ### Server lifecycle
 
-`main` takes changes by pull request only (#282). Merging on GitHub changes nothing here: production changes at the post-merge `git pull --ff-only` in this checkout, the units' `WorkingDirectory=`. The rows below follow that pull.
+`main` takes changes by pull request only (#282). Merging on GitHub changes nothing here, and neither does the post-merge pull: production changes when `scripts/deploy.sh` runs (Releases, above).
 
 | Situation | Action |
 |---|---|
-| Dependency (`pyproject.toml` / `uv.lock`) change | Outside the `quiet` ranges in `.skills/patching-hosts`: `uv sync --dev` in this checkout, then `sudo systemctl restart wslcb-web.service`. The units run `.venv/bin/…`, never `uv run`, so until then they run the new code on the old dependencies |
-| Python or template change | `sudo systemctl restart wslcb-web.service` |
-| Service file change (existing) | `sudo cp infra/*.service infra/*.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl restart wslcb-web.service` |
-| Service file change (new timer added) | above + `sudo systemctl enable --now <timer-name>.timer` for each new timer |
-| Memory-pressure config change | **Not covered by the globs above** — `infra/` also holds a slice drop-in, a sysctl conf and an earlyoom default, none of them `*.service`/`*.timer`. See [`MEMORY_PRESSURE.md`](MEMORY_PRESSURE.md) for the four apply commands. |
-| CSS change | `scripts/build-css.sh` (pre-commit hook does this automatically) |
-| DB schema change | `uv run alembic upgrade head` (no service restart needed) |
+| Code, template, CSS, `uv.lock`, unit file or migration merged | `scripts/deploy.sh`: it builds the release with its own dependencies, migrates, installs units, restarts and verifies. After a `uv.lock` change, `uv sync --dev` here too, for dev and the gate |
+| Service file change (new timer added) | the deploy, then `sudo systemctl enable --now <timer-name>.timer` |
+| Drop-in or host config change | By hand: After changing service files, above. The memory-pressure configs (a slice drop-in, a sysctl conf, an earlyoom default): [`MEMORY_PRESSURE.md`](MEMORY_PRESSURE.md)'s four apply commands |
+| CSS change | `scripts/build-css.sh` (the pre-commit hook does this); the release ships the built file |
+| DB schema change, by hand | `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=… uv run alembic upgrade head`: `alembic` refuses an unset URL (#297) |
 | Test in a worktree | `uv run uvicorn wslcb_licensing_tracker.app:app --host 0.0.0.0 --port 8001 --log-config src/wslcb_licensing_tracker/log_config.json` |
-| Stale process on port 8000 | `sudo systemctl restart wslcb-web.service` — never kill manually |
+| Stale process on port 8000 | `sudo systemctl restart wslcb-licensing-tracker-web.service` — never kill manually |
 
 ### Application commands
 

@@ -1,7 +1,7 @@
 [Unit]
 Description=WSLCB database dump + data archive to GCS - nightly, create-only, holds no database credential (#185)
 # The cohort's backup unit (CannObserv/broker#4, watcher#296 D8, watcher#297).
-# Not bound to wslcb-web.service: the artifacts are the database and data/, and
+# Not bound to wslcb-licensing-tracker-web.service: the artifacts are the database and data/, and
 # a stopped app still has both worth shipping. After postgresql so a boot-time
 # catch-up run (Persistent=true on the timer) does not race the server; after
 # tailscaled because the dead-man check-in goes to co-status over the tailnet.
@@ -17,7 +17,9 @@ Type=oneshot
 # socket, so no database credential exists for the job at all.
 DynamicUser=yes
 User=wslcb_backup
-WorkingDirectory=/home/exedev/wslcb-licensing-tracker
+# The release live links to (#297); the deploy leaves every release readable
+# by all users (a-w,a+rX), this dynamic uid included.
+WorkingDirectory=/srv/wslcb-licensing-tracker/live
 
 # The two keys, as credentials rather than environment: systemd reads each
 # 0400 root:root file and hands the run a private copy under
@@ -43,23 +45,20 @@ EnvironmentFile=/etc/wslcb-licensing-tracker/backup.env
 # The sandbox. A read-only filesystem but for a private /tmp (the dump is
 # written there); no new privileges.
 ProtectSystem=strict
-# An empty /home, with only the checkout bound back in, read-only: the venv,
-# the code and data/ - no ~/.ssh, no other checkout. The venv's python links to
-# /usr/bin/python3.12, outside /home; a uv-managed interpreter under
-# ~/.local/share/uv would be hidden (203/EXEC), and tests/test_infra_backup_units.py
-# fails on a host where that is so.
+# An empty /home: the code and venv are the release under /srv, data/ is under
+# /var/lib (#297), so nothing in /home is needed - no ~/.ssh, no checkout. The
+# venv's python links to /usr/bin/python3.12, outside /home; a uv-managed
+# interpreter under ~/.local/share/uv would be hidden (203/EXEC), and
+# tests/test_infra_backup_units.py fails on a host where that is so.
 ProtectHome=tmpfs
-BindReadOnlyPaths=/home/exedev/wslcb-licensing-tracker
 # Both env files are already closed to this uid by mode; hidden as well, so a
 # later chmod cannot open them. systemd reads backup.env and the keys before
 # the namespace exists, so hiding their directory costs nothing.
 InaccessiblePaths=/etc/wslcb-licensing-tracker
-InaccessiblePaths=-/home/exedev/wslcb-licensing-tracker/.env
 PrivateTmp=yes
 NoNewPrivileges=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
-ProtectControlGroups=yes
 RestrictNamespaces=yes
 LockPersonality=yes
 # The local socket for pg_dump, and IP for GCS and the co-status check-in.
@@ -81,4 +80,7 @@ TimeoutStartSec=3600
 
 # The venv's interpreter directly rather than `uv run`: uv wants a writable
 # cache and may sync the environment, both refused by the sandbox (broker#4).
-ExecStart=/home/exedev/wslcb-licensing-tracker/.venv/bin/python -m wslcb_licensing_tracker.cli ops backup --database wslcb
+# Through the resolved release path, never python through live
+# (gregoryfoster/skills#649).
+ExecStart=/bin/sh -c 'exec "$$(pwd -P)/.venv/bin/$$0" "$$@"' python -m wslcb_licensing_tracker.cli ops backup --database wslcb
+SyslogIdentifier=%N

@@ -438,7 +438,7 @@ class TestHealthEndpoint:
 class TestHealthScrapeFreshness:
     """/health reports scrape freshness but answers 200 regardless (#197).
 
-    wslcb-healthcheck restarts the web app on any non-2xx; a restart can't
+    wslcb-licensing-tracker-healthcheck restarts the web app on any non-2xx; a restart can't
     fix an upstream outage, so staleness must never fail liveness.
     """
 
@@ -489,7 +489,11 @@ class TestHealthScrapeFreshness:
 
     def test_healthcheck_unit_polls_liveness_not_ingest(self):
         """The restart-on-failure timer must not watch the freshness check."""
-        unit = Path(__file__).resolve().parent.parent / "infra" / "wslcb-healthcheck.service"
+        unit = (
+            Path(__file__).resolve().parent.parent
+            / "infra"
+            / "wslcb-licensing-tracker-healthcheck.service"
+        )
         (exec_start,) = [
             line for line in unit.read_text().splitlines() if line.startswith("ExecStart=")
         ]

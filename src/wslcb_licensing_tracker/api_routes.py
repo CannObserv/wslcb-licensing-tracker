@@ -147,7 +147,7 @@ async def api_health(request: Request) -> JSONResponse:
     by systemd and external uptime monitors.
 
     ``data.scrape`` reports scrape freshness (#197), or null when it can't be
-    read. Stale data never fails the check: ``wslcb-healthcheck`` restarts the
+    read. Stale data never fails the check: ``wslcb-licensing-tracker-healthcheck`` restarts the
     web app on any non-2xx, and a restart can't fix an upstream outage.
     ``/health/ingest`` is the check that fails on stale data.
     """
@@ -171,7 +171,7 @@ async def api_health_ingest(request: Request) -> JSONResponse:
     """Readiness of the data: HTTP 503 when the scrape is stale (#197).
 
     For external uptime checks that should alarm on an ingest outage. Never
-    point ``wslcb-healthcheck`` here — it would restart the web app for the
+    point ``wslcb-licensing-tracker-healthcheck`` here — it would restart the web app for the
     whole of an outage the restart can't fix. A ``scrape_log`` read failure is
     also a 503, reported apart from an unreachable database.
     """

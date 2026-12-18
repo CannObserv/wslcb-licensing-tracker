@@ -7,7 +7,7 @@ Description=Daily address validation and renewal (2:00 AM Pacific)
 # limit less the hooks' reserve. Daily, because spare budget is lost each day
 # nothing spends it; between the 00:30 and 06:30 scrapes, so the next hook
 # finds the reserve. Was weekly `backfill-addresses` until #195.
-Unit=wslcb-task@renew-addresses.service
+Unit=wslcb-licensing-tracker-task@renew-addresses.service
 OnCalendar=*-*-* 02:00:00 America/Los_Angeles
 Persistent=true
 RandomizedDelaySec=300

@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from .config import DATA_DIR_ENV, env
+from .config import DATA_DIR_ENV, default_data_dir, env
 from .models import locations, record_sources, sources
 from .text_utils import _normalize_raw_address
 
@@ -92,8 +92,9 @@ SOURCE_TYPE_ROWS = [
 WSLCB_SOURCE_URL = "https://licensinginfo.lcb.wa.gov/EntireStateWeb.asp"
 
 # All persistent data (HTML snapshots etc.) lives under DATA_DIR: DATA_DIR_ENV
-# when set, else <repo>/data.
-DATA_DIR = Path(env(DATA_DIR_ENV) or Path(__file__).resolve().parents[2] / "data")
+# when set, else /var/lib/wslcb-licensing-tracker/data in a release and
+# <repo>/data in a checkout (#297).
+DATA_DIR = Path(env(DATA_DIR_ENV) or default_data_dir())
 
 # Glob patterns for uncompressed archive files, relative to DATA_DIR.
 # Shared by cli.py's compress-snapshots/compress-diffs commands and

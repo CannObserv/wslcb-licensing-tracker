@@ -15,7 +15,7 @@ after the VM's own scrape. `scripts/relay/relay-capture.sh` does the following:
 2. Gzips it as `<UTC fetch time>.html.gz`.
 3. `scp`s it to the inbox as `.part`.
 4. Renames it into place and runs
-   `sudo -n systemctl start wslcb-task@import-relayed`, waiting for it. Then
+   `sudo -n systemctl start wslcb-licensing-tracker-task@import-relayed`, waiting for it. Then
    it prints that run's result lines from the journal (`<name>: success`,
    `<name>: rejected: <reason>`, …) into the Mac's log, and exits with the
    import's status.
@@ -27,7 +27,7 @@ it reads in `/health` and co-status: § Monitoring below.
 **VM, once:** `mkdir -p ~/wslcb-relay-inbox` (or set `CO_WSLCB_LICENSING_TRACKER_RELAY_INBOX` in
 `/etc/wslcb-licensing-tracker/.env`; keep it outside `data/`, which the backup
 mirrors), plus the [`DEPLOYMENT.md`](DEPLOYMENT.md) copy block, which installs the
-`wslcb-task@import-relayed.service.d/` drop-in.
+`wslcb-licensing-tracker-task@import-relayed.service.d/` drop-in.
 
 **Mac, once,** from a checkout of this repo. Use a key of its own, so it can be
 revoked alone. A LaunchAgent (not cron) reaches the login session's ssh-agent
@@ -63,7 +63,7 @@ asking for `CO_WSLCB_LICENSING_TRACKER_RELAY_HOST`, so reinstall the plist with
 the script. An installed pre-#244 script under a #204 plist keeps working (its
 leftover legacy branch never fires), so reinstalling it is optional.
 
-The VM's copy of each run is in `journalctl -u wslcb-task@import-relayed`. A
+The VM's copy of each run is in `journalctl -u wslcb-licensing-tracker-task@import-relayed`. A
 run by hand (`CO_WSLCB_LICENSING_TRACKER_RELAY_HOST=wslcb-relay ~/.local/bin/wslcb-relay-capture.sh`)
 works the same way.
 
@@ -73,7 +73,7 @@ source type and the script stay in the repo for the next block.
 
 ## Monitoring
 
-- **No check-in.** `wslcb-task@import-relayed` has no credential and never
+- **No check-in.** `wslcb-licensing-tracker-task@import-relayed` has no credential and never
   posts. `co-wslcb-scrape` keeps reporting the *server's* 403 fault, one
   reminder a day. Its next *has cleared* means the block lifted, and that's
   the cue to unload the LaunchAgent. If relays checked in, they would hide
@@ -85,7 +85,7 @@ source type and the script stay in the repo for the next block.
   only, so a relay neither resets nor adds to the server's count.
 - **A relay that stops is not paged.** It surfaces only as `/health` going
   stale after `STALE_AFTER`. Check that relays are arriving with
-  `journalctl -u wslcb-task@import-relayed`, or `SELECT … FROM scrape_log
+  `journalctl -u wslcb-licensing-tracker-task@import-relayed`, or `SELECT … FROM scrape_log
   WHERE origin = 'relay'`.
 - **A rejected capture** (over 7 h old, from the future, not gzip, under
   1 MB, no `</html>`, a section missing, or no records) gets an `error` row
@@ -98,10 +98,10 @@ source type and the script stay in the repo for the next block.
   inbox, and the run stops there and exits non-zero. Captures imported
   earlier in the same run are still reported and backfilled. The next run
   retries it: the 7 h age limit outlasts the 6 h gap from 00:40 to 06:40. To
-  retry sooner, run `sudo systemctl start wslcb-task@import-relayed`.
+  retry sooner, run `sudo systemctl start wslcb-licensing-tracker-task@import-relayed`.
 - **A capture that keeps failing** (a parser bug, say) blocks the inbox until
   the age limit rejects it as too old, which takes at most one retry, and
   clears within a day because the 18 h gap outlasts the limit. A
   "capture is … h old" rejection right after `failed` runs is not the real
   cause: the earlier `failed` lines in
-  `journalctl -u wslcb-task@import-relayed` are.
+  `journalctl -u wslcb-licensing-tracker-task@import-relayed` are.

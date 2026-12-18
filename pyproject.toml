@@ -74,6 +74,9 @@ packages = ["src/wslcb_licensing_tracker"]
 line-length = 100
 src = ["src"]
 exclude = ["alembic/", "skills-vendor/"]
+# The deploy harness is installed by deploying-releases and never edited here
+# (its sha256 marker); its style is the skill's (#297).
+extend-exclude = ["tests/deploy/deploy_harness.py"]
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
@@ -94,6 +97,8 @@ ignore = [
 "src/wslcb_licensing_tracker/integrity.py" = ["T201"]
 # Tests: allow assert, missing annotations, missing docstrings, magic values,
 # unused fixture args, late imports, private member access, nested with statements
+# Installed from deploying-releases' assets/tests, kept as the skill ships them (#297).
+"tests/deploy/test_deploy_{contract,units}.py" = ["S603", "S607", "FURB167"]
 "tests/**/*.py" = [
     "S101",    # assert is the whole point of tests
     "ANN",     # type annotations not needed in tests
