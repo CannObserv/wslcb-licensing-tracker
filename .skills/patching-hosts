@@ -77,10 +77,14 @@ exception purged:fwupd 2027-04-08 purged with its orphans; the image still ships
 
 # nginx (the image installs it, disabled; never started here, its logs empty
 # since 2026-02, nothing here names it; the app is the exe.dev proxy to
-# uvicorn :8000) was masked 2026-11-20. Drift from the image while it ships
-# it. A 30-day soak, then savepoint and purge (pruning.md); record:
-# /var/backups/patching-hosts-prune-nginx.
-exception disabled:nginx 2026-12-20 shipped by the exe.dev image and never used here; masked 2026-11-20, purged after the soak by way of a savepoint (#257)
+# uvicorn :8000) was masked 2026-11-20 and, after the 30-day soak, purged
+# 2026-12-21 by way of a savepoint (pruning.md). Drift from the image while
+# it ships it. The mask stays, so a reinstall stays down. /var/www is kept
+# (operator: it holds a non-default index.html). Savepoint, kept until the
+# review: /var/backups/patching-hosts-prune-nginx (config.tar sha256
+# 1ccc3a2158642e43f1fc5ba5957e41eee58c2e38751d6ba9fa4eba7fb8d6346f).
+# Review: does the base image still ship it?
+exception purged:nginx 2027-04-29 shipped by the exe.dev image and never used here; masked 2026-11-20, purged 2026-12-21 after the soak by way of a savepoint (#257)
 
 # The timers' services run `python -m wslcb_licensing_tracker.cli <task>`,
 # which the restarter scan can't follow. None starts or restarts a service:
