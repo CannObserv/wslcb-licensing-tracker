@@ -5,7 +5,7 @@ All that's left of the weekly disk-hygiene job (#138). Its tooling tiers
 worktree directories) and its usage warning retired to the cohort's disk GC
 and headroom sensor (#200, CannObserv/provisioner#61), which never touches
 app data. So this half stays repo-side: ``wslcb ingest compress-stragglers``,
-run weekly by ``wslcb-compress-stragglers.timer``.
+run weekly by ``wslcb-licensing-tracker-compress-stragglers.timer``.
 
 The scraper and the relay write ``.gz`` directly; a straggler is a
 hand-placed file or one an interrupted compress left. ``compress_files`` is

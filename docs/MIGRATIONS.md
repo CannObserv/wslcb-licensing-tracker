@@ -38,8 +38,10 @@ generated file (autogenerate misses server defaults, CHECK constraints, and
 data backfills), and verify with `uv run alembic upgrade head` against an empty
 database. Do **not** hand-edit `0001` to carry new columns — that was the
 SQLite-era pattern and it breaks every database already past the baseline.
-Set `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL` for that verify run: unset, `alembic/env.py` falls back to
-`alembic.ini`'s URL, the shared prod/dev `wslcb`.
+Set `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL` for that verify run: unset, `alembic/env.py` refuses
+(#297; until then it fell back to prod's `wslcb`). Production migrates in the
+deploy's `migrate` hook ([`DEPLOYMENT.md`](DEPLOYMENT.md#releases)): upgraded
+when behind, left alone when ahead, since migrations are expand-only.
 
 **Not to be confused with** `data_migration.py`, the run-once *data* migration
 framework (#85). That one reshapes rows, tracks its own completion, and is

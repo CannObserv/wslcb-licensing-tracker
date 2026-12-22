@@ -24,10 +24,10 @@ quiet 08:55-10:35                  # 02:00 PT address renewal, daily since #195
 quiet 15:12-16:57                  # 08:17 PT backup, inside the window (#223)
 quiet 09:55-12:35 Sun              # 03:00 PT straggler compression (#200), 04:00 PT entity classification
 
-# wslcb-task@ is Type=oneshot: a running task is "activating", not "active".
-inflight systemctl list-units 'wslcb-task@*' --state=activating,active,deactivating --no-legend | wc -l
-service wslcb-web.service
-restarter wslcb-healthcheck.timer
+# wslcb-licensing-tracker-task@ is Type=oneshot: a running task is "activating", not "active".
+inflight systemctl list-units 'wslcb-licensing-tracker-task@*' --state=activating,active,deactivating --no-legend | wc -l
+service wslcb-licensing-tracker-web.service
+restarter wslcb-licensing-tracker-healthcheck.timer
 health curl -sf http://localhost:8000/api/v1/health
 
 # wslcb_test is the pytest database (CO_WSLCB_LICENSING_TRACKER_TEST_DATABASE_URL).
@@ -38,7 +38,7 @@ datastore postgres postgresql@16-main wslcb wslcb_test
 # The line must name it (skills#480, #237): the recovery point dumps the
 # cluster's other declared databases itself, so wslcb_test (pytest scratch,
 # 12 MB) gets its own dump before each patch run.
-backup wslcb-backup.service postgresql@16-main:wslcb
+backup wslcb-licensing-tracker-backup.service postgresql@16-main:wslcb
 
 # Third-party apt origins, maintenance lane (#220). Tailscale was installed
 # 2026-10-09; its own auto-update is off (AutoUpdate.Apply false), so apt is
@@ -91,9 +91,9 @@ exception purged:nginx 2027-04-29 shipped by the exe.dev image and never used he
 # src/ calls no systemctl. Their only subprocess is pg_dump (backup). Tests
 # keep src/ free of systemctl (#238) and the straggler job free of any
 # subprocess (#200). One line per instance: not-restarter takes no glob.
-exception not-restarter:wslcb-task@scrape.service 2027-04-29 the scrape (or relay import) writes the database and data/; it starts and restarts no service
-exception not-restarter:wslcb-task@renew-addresses.service 2027-04-29 address renewal calls the validator API and writes the database; it starts and restarts no service
-exception not-restarter:wslcb-task@classify-entities.service 2027-04-29 entity classification calls Jev and writes the database; it starts and restarts no service
-exception not-restarter:wslcb-task@compress-stragglers.service 2027-04-29 straggler compression gzips leftover archives in data/ and runs no subprocess; it starts and restarts no service
-exception not-restarter:wslcb-backup.service 2027-04-29 the backup runs pg_dump and uploads to GCS; it starts and restarts no service
+exception not-restarter:wslcb-licensing-tracker-task@scrape.service 2027-04-29 the scrape (or relay import) writes the database and data/; it starts and restarts no service
+exception not-restarter:wslcb-licensing-tracker-task@renew-addresses.service 2027-04-29 address renewal calls the validator API and writes the database; it starts and restarts no service
+exception not-restarter:wslcb-licensing-tracker-task@classify-entities.service 2027-04-29 entity classification calls Jev and writes the database; it starts and restarts no service
+exception not-restarter:wslcb-licensing-tracker-task@compress-stragglers.service 2027-04-29 straggler compression gzips leftover archives in data/ and runs no subprocess; it starts and restarts no service
+exception not-restarter:wslcb-licensing-tracker-backup.service 2027-04-29 the backup runs pg_dump and uploads to GCS; it starts and restarts no service
 

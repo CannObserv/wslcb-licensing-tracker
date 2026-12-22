@@ -7,14 +7,26 @@ Description=WSLCB Licensing Tracker Web App
 # start a cluster an operator stopped on purpose. Never Requires=/BindsTo=/PartOf=
 # either: a Postgres restart must not stop the app.
 After=network.target postgresql.service
+# At most 10 starts in 5 minutes, then the unit stays failed, where the health
+# check and `systemctl is-failed` see it, instead of crash-looping forever
+# (gregoryfoster/skills#644). systemd reads these in [Unit] only.
+StartLimitIntervalSec=300
+StartLimitBurst=10
 
 [Service]
 Type=simple
 User=exedev
-WorkingDirectory=/home/exedev/wslcb-licensing-tracker
-# '+' prefix runs as root (bypasses User=); safe.directory needed because repo is owned by exedev.
-ExecStartPre=+/bin/bash -c '/usr/bin/git config --global --add safe.directory /home/exedev/wslcb-licensing-tracker 2>/dev/null; echo CO_WSLCB_LICENSING_TRACKER_BUILD_ID=$(/usr/bin/git -C /home/exedev/wslcb-licensing-tracker rev-parse --short HEAD) > /run/wslcb-build-id'
-ExecStart=/home/exedev/wslcb-licensing-tracker/.venv/bin/uvicorn wslcb_licensing_tracker.app:app --host 0.0.0.0 --port 8000 --log-config /home/exedev/wslcb-licensing-tracker/src/wslcb_licensing_tracker/log_config.json
+# The release the deploy links live to (#297): this directory is the unit's
+# target. The app reads its build from the release's REVISION.
+WorkingDirectory=/srv/wslcb-licensing-tracker/live
+# The release's own venv, exec'd by the path WorkingDirectory= resolved, never
+# through live: Python takes sys.prefix from the path it was started by, so a
+# process draining after the switch would import the next release's packages
+# (gregoryfoster/skills#649). exec keeps uvicorn the main PID; systemd hands
+# the shell $$ as $. --log-config resolves in the release (#162).
+ExecStart=/bin/sh -c 'exec "$$(pwd -P)/.venv/bin/$$0" "$$@"' uvicorn wslcb_licensing_tracker.app:app --host 0.0.0.0 --port 8000 --log-config src/wslcb_licensing_tracker/log_config.json
+# Through sh, journal lines would say "sh"; %N is the unit's own name.
+SyslogIdentifier=%N
 # Retry loop: poll /api/v1/health up to 20 times (60 s) after start.
 # Fails the unit if the app never becomes healthy, triggering Restart=always.
 ExecStartPost=/bin/bash -c 'for i in $(seq 1 20); do sleep 3 && /usr/bin/curl -sf http://localhost:8000/api/v1/health && exit 0; done; exit 1'
@@ -44,8 +56,9 @@ RestartSec=5
 MemoryLow=256M
 OOMScoreAdjust=-700
 Environment=PYTHONUNBUFFERED=1
+# The release is read-only: never try to write __pycache__ into it.
+Environment=PYTHONDONTWRITEBYTECODE=1
 EnvironmentFile=/etc/wslcb-licensing-tracker/.env
-EnvironmentFile=-/run/wslcb-build-id
 
 [Install]
 WantedBy=multi-user.target

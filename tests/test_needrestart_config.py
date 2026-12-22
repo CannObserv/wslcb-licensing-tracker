@@ -4,10 +4,10 @@
 needrestart) after every dpkg run, and Ubuntu's patch to needrestart 3.6 turns
 that into *automatic* restarts while ``$nrconf{restart}`` is unset, which is the
 stock state. Postgres maps libc6, libssl3t64, libxml2 and libsystemd0, and so does
-``wslcb-web``. A security apply would then restart both mid-apply, outside the
+``wslcb-licensing-tracker-web``. A security apply would then restart both mid-apply, outside the
 owner's window, and a Postgres
-restart makes ``/api/v1/health`` 503, which ``wslcb-healthcheck`` answers by
-restarting ``wslcb-web`` itself. ``infra/needrestart.conf.d/wslcb.conf`` sets
+restart makes ``/api/v1/health`` 503, which ``wslcb-licensing-tracker-healthcheck`` answers by
+restarting ``wslcb-licensing-tracker-web`` itself. ``infra/needrestart.conf.d/wslcb.conf`` sets
 ``'l'``, so the hook only lists. Maintainer scripts are beyond its reach:
 postgresql-16 restarts itself.
 

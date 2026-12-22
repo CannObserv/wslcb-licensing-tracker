@@ -1,4 +1,4 @@
-"""Tests for infra/wslcb-backup.{service,timer} and the backup role script (#185).
+"""Tests for infra/wslcb-licensing-tracker-backup.{service,timer} and the backup role script (#185).
 
 The unit's sandbox is the job's security boundary, and most of its failure
 modes are silent: an ``EnvironmentFile=`` with a leading ``-`` runs with no
@@ -16,10 +16,13 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SERVICE = REPO_ROOT / "infra" / "wslcb-backup.service"
-TIMER = REPO_ROOT / "infra" / "wslcb-backup.timer"
+SERVICE = REPO_ROOT / "infra" / "wslcb-licensing-tracker-backup.service"
+TIMER = REPO_ROOT / "infra" / "wslcb-licensing-tracker-backup.timer"
 ROLE_SQL = REPO_ROOT / "scripts" / "setup-backup-role.sql"
-CHECKOUT = "/home/exedev/wslcb-licensing-tracker"
+# The release live links to (#297): code and venv, read-only to every user.
+LIVE = "/srv/wslcb-licensing-tracker/live"
+# The release's venv by the path systemd resolved, never python through live.
+RELEASE_EXEC = """/bin/sh -c 'exec "$$(pwd -P)/.venv/bin/$$0" "$$@"' python"""
 
 
 def _directives(path: Path, section: str) -> dict[str, list[str]]:
@@ -68,33 +71,31 @@ class TestSecrets:
         assert service["EnvironmentFile"] == ["/etc/wslcb-licensing-tracker/backup.env"]
 
     def test_app_env_files_are_hidden(self, service):
-        hidden = service["InaccessiblePaths"]
-        assert "/etc/wslcb-licensing-tracker" in hidden
-        assert f"-{CHECKOUT}/.env" in hidden
+        """The checkout's .env no longer needs hiding: /home is an empty tmpfs (#297)."""
+        assert service["InaccessiblePaths"] == ["/etc/wslcb-licensing-tracker"]
 
 
 class TestSandbox:
     def test_filesystem(self, service):
         assert service["ProtectSystem"] == ["strict"]
         assert service["ProtectHome"] == ["tmpfs"]
-        assert service["BindReadOnlyPaths"] == [CHECKOUT]
-        assert service["WorkingDirectory"] == [CHECKOUT]
+        assert "BindReadOnlyPaths" not in service, "nothing under /home is needed (#297)"
+        assert service["WorkingDirectory"] == [LIVE]
         assert service["PrivateTmp"] == ["yes"]
 
     def test_runs_the_venv_python_not_uv(self, service):
         """uv wants a writable cache and may sync; the sandbox refuses both."""
         (exec_start,) = service["ExecStart"]
-        assert exec_start.startswith(f"{CHECKOUT}/.venv/bin/python -m wslcb_licensing_tracker.cli")
+        assert exec_start.startswith(f"{RELEASE_EXEC} -m wslcb_licensing_tracker.cli")
         assert exec_start.endswith("ops backup --database wslcb")
         assert "uv " not in exec_start
 
     def test_venv_python_resolves_outside_home(self):
         """A uv-managed interpreter under ~/.local is hidden by ProtectHome=tmpfs."""
-        python = Path(CHECKOUT) / ".venv" / "bin" / "python"
+        python = Path(LIVE) / ".venv" / "bin" / "python"
         if not python.exists():
-            pytest.skip("no production venv on this host")
-        target = python.resolve()
-        assert not target.is_relative_to("/home") or target.is_relative_to(CHECKOUT)
+            pytest.skip("no live release on this host")
+        assert not python.resolve().is_relative_to("/home")
 
     def test_bounded(self, service):
         assert service["TimeoutStartSec"] == ["3600"]
@@ -119,7 +120,7 @@ class TestTimer:
         assert match, calendar
         assert time(int(match[1]), int(match[2])) > time(7, 11)
         assert timer["Persistent"] == ["true"]
-        assert timer["Unit"] == ["wslcb-backup.service"]
+        assert timer["Unit"] == ["wslcb-licensing-tracker-backup.service"]
 
     def test_monitor_grace_covers_jitter_and_timeout(self, service):
         """A run killed by its timeout cannot check in; the monitor's grace must

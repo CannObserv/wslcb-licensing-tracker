@@ -53,7 +53,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 INFRA = REPO_ROOT / "infra"
-WEB_UNIT = INFRA / "wslcb-web.service"
+WEB_UNIT = INFRA / "wslcb-licensing-tracker-web.service"
 SLICE_DROPIN = INFRA / "system.slice.d-10-wslcb-memory.conf"
 EARLYOOM = INFRA / "default-earlyoom"
 CLAUDE_SETTINGS = REPO_ROOT / ".claude" / "settings.json"
@@ -133,7 +133,7 @@ def test_slice_grant_covers_the_unit_reservation():
     unit = _bytes(_directive(WEB_UNIT, "MemoryLow"))
     parent = _bytes(_directive(SLICE_DROPIN, "MemoryLow"))
     assert parent >= unit, (
-        f"system.slice grants {parent} B but wslcb-web.service asks for {unit} B; "
+        f"system.slice grants {parent} B but the web unit asks for {unit} B; "
         "cgroup v2 caps effective protection at the ancestors', so the unit's "
         "reservation is silently inert"
     )

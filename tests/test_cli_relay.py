@@ -146,5 +146,5 @@ class TestImportRelayedClassification:
 
 @pytest.mark.parametrize("name", ["import-relayed"])
 def test_top_level_alias_for_the_task_template(name):
-    """wslcb-task@import-relayed runs ``cli import-relayed``."""
+    """wslcb-licensing-tracker-task@import-relayed runs ``cli import-relayed``."""
     assert name in main.commands

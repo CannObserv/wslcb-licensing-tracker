@@ -11,7 +11,7 @@ All operational commands are exposed as click subcommands grouped by domain:
 - ``ops``: backup, restore, restore-archive
 
 Top-level aliases exist for backward compatibility with the systemd
-``wslcb-task@%i`` template (which passes a single token).  Both forms
+``wslcb-licensing-tracker-task@%i`` template (which passes a single token).  Both forms
 work: ``wslcb scrape`` and ``wslcb ingest scrape``.
 
 Usage::
@@ -519,7 +519,7 @@ def compress_diffs(dry_run: bool) -> None:
 def compress_stragglers(dry_run: bool) -> None:
     """Compress any uncompressed snapshot or diff archive left in data/.
 
-    The weekly wslcb-compress-stragglers.timer job (#200): compress-snapshots
+    The weekly wslcb-licensing-tracker-compress-stragglers.timer job (#200): compress-snapshots
     and compress-diffs in one pass. The scraper and relay write .gz directly,
     so this only catches a hand-placed file or an interrupted compress.
     """
@@ -1220,7 +1220,7 @@ def _restore():  # noqa: ANN202 — returns the module
 def backup(database: str) -> None:
     """Dump the database and mirror data/ to GCS, then check in (#185).
 
-    The nightly wslcb-backup.service job. Reads the backup and archive
+    The nightly wslcb-licensing-tracker-backup.service job. Reads the backup and archive
     buckets (.env.example); exits non-zero unless everything in scope shipped.
     """
     from .backup import main as run_backup_job  # noqa: PLC0415 — see _restore()
@@ -1351,10 +1351,10 @@ def restore_archive(prefix: str, into: Path, subtree: str, bucket: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Top-level aliases — backward compatibility with systemd wslcb-task@%i
+# Top-level aliases — backward compatibility with systemd wslcb-licensing-tracker-task@%i
 # ---------------------------------------------------------------------------
 # The systemd template unit passes %i (instance name) as a single CLI
-# argument, e.g. wslcb-task@scrape → ``cli scrape``.  These aliases keep
+# argument, e.g. wslcb-licensing-tracker-task@scrape → ``cli scrape``.  These aliases keep
 # flat invocations working alongside the grouped form.
 
 _ALIASES = [

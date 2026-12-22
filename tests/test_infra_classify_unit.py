@@ -14,9 +14,9 @@ import pytest
 from test_infra_scrape_unit import DST_SECONDS, _directives, _seconds
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DROPIN_DIR = REPO_ROOT / "infra" / "wslcb-task@classify-entities.service.d"
+DROPIN_DIR = REPO_ROOT / "infra" / "wslcb-licensing-tracker-task@classify-entities.service.d"
 DROPIN = DROPIN_DIR / "checkin.conf"
-TIMER = REPO_ROOT / "infra" / "wslcb-entity-classification.timer"
+TIMER = REPO_ROOT / "infra" / "wslcb-licensing-tracker-entity-classification.timer"
 MONITORING = REPO_ROOT / "docs" / "MONITORING.md"
 
 WEEK_SECONDS = 7 * 86400
@@ -56,14 +56,16 @@ class TestDropin:
 
 class TestTimer:
     def test_timer_targets_registered_alias(self):
-        """wslcb-task@%i runs ``cli %i``: the instance must be a top-level command."""
+        """The task template runs ``cli %i``: the instance must be a top-level command."""
         from wslcb_licensing_tracker.cli import main
 
         (unit,) = _directives(TIMER, "Timer")["Unit"]
-        assert unit.startswith("wslcb-task@")
+        assert unit.startswith("wslcb-licensing-tracker-task@")
         assert unit.endswith(".service")
-        instance = unit.removeprefix("wslcb-task@").removesuffix(".service")
-        assert instance == DROPIN_DIR.name.removeprefix("wslcb-task@").removesuffix(".service.d")
+        instance = unit.removeprefix("wslcb-licensing-tracker-task@").removesuffix(".service")
+        assert instance == DROPIN_DIR.name.removeprefix(
+            "wslcb-licensing-tracker-task@"
+        ).removesuffix(".service.d")
         assert instance in main.commands
 
     def test_weekly_on_pacific_time(self):

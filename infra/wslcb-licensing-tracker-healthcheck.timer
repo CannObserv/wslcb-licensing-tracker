@@ -1,6 +1,6 @@
 [Unit]
 Description=Periodic health check for WSLCB web app
-Requires=wslcb-web.service
+Requires=wslcb-licensing-tracker-web.service
 
 [Timer]
 # First check 2 minutes after boot, then every 5 minutes.

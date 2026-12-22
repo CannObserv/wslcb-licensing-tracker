@@ -17,11 +17,28 @@ from wslcb_licensing_tracker.config import (
 
 
 class TestGetBuildId:
+    @pytest.fixture(autouse=True)
+    def _checkout(self, monkeypatch, tmp_path):
+        """A code root with no REVISION: a checkout, not a release."""
+        monkeypatch.setattr(config, "CODE_ROOT", tmp_path)
+        self.root = tmp_path
+
     def setup_method(self):
         get_build_id.cache_clear()
 
     def teardown_method(self):
         get_build_id.cache_clear()
+
+    def test_a_release_reports_its_revision_over_the_env(self, monkeypatch):
+        """The deploy writes REVISION last and verifies the build it reports (#297)."""
+        (self.root / "REVISION").write_text("0123456789ab\n")
+        monkeypatch.setenv(BUILD_ID_ENV, "stale1")
+        assert get_build_id() == "0123456789ab"
+
+    def test_an_empty_revision_falls_back_to_the_env(self, monkeypatch):
+        (self.root / "REVISION").write_text("\n")
+        monkeypatch.setenv(BUILD_ID_ENV, "abc1234")
+        assert get_build_id() == "abc1234"
 
     def test_returns_env_value(self, monkeypatch):
         monkeypatch.setenv(BUILD_ID_ENV, "abc1234")
@@ -44,6 +61,23 @@ class TestGetBuildId:
             get_build_id()
         warnings = [r for r in caplog.records if BUILD_ID_ENV in r.message]
         assert len(warnings) == 1
+
+
+class TestDefaultDataDir:
+    """Unset ``DATA_DIR_ENV``: a release's data lives outside it, a checkout's beside it (#297)."""
+
+    def test_a_checkout_keeps_data_beside_the_code(self, tmp_path):
+        assert config.default_data_dir(tmp_path) == tmp_path / "data"
+
+    def test_a_release_uses_var_lib(self, tmp_path):
+        (tmp_path / "REVISION").write_text("0123456789ab\n")
+        assert config.default_data_dir(tmp_path) == config.RELEASE_DATA_DIR
+
+    def test_the_release_default_is_outside_srv(self):
+        assert str(config.RELEASE_DATA_DIR) == "/var/lib/wslcb-licensing-tracker/data"
+
+    def test_the_code_root_holds_the_package_source(self):
+        assert (config.CODE_ROOT / "src" / "wslcb_licensing_tracker" / "config.py").is_file()
 
 
 class TestEnv:

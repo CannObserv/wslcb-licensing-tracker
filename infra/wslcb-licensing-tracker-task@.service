@@ -1,0 +1,20 @@
+[Unit]
+Description=WSLCB task: %i
+After=network.target
+
+[Service]
+Type=oneshot
+User=exedev
+# The release live links to (#297). A run in progress when live moves finishes
+# on the release it started from: the core keeps that one.
+WorkingDirectory=/srv/wslcb-licensing-tracker/live
+# The release's venv by the resolved path, never python through live
+# (gregoryfoster/skills#649). No ProtectHome=: the relay import moves files out
+# of ~/wslcb-relay-inbox (#297 decision 3).
+ExecStart=/bin/sh -c 'exec "$$(pwd -P)/.venv/bin/$$0" "$$@"' python -m wslcb_licensing_tracker.cli %i
+SyslogIdentifier=%N
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/wslcb-licensing-tracker/.env
+# Default TimeoutStartSec for oneshot is infinity on most distros;
+# if this changes, set it explicitly here (refresh can take ~20 min).

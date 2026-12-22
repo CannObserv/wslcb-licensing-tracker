@@ -30,10 +30,10 @@ INFRA = REPO_ROOT / "infra"
 #: Read by this project but named by someone else. Keep in step with the
 #: exceptions paragraph in ``.env.example``.
 ALLOWED = {
-    "GOOGLE_APPLICATION_CREDENTIALS": "the GCS SDK's; wslcb-backup.service sets it",
+    "GOOGLE_APPLICATION_CREDENTIALS": "the GCS SDK's; the backup unit sets it",
     "CREDENTIALS_DIRECTORY": "systemd's, for a unit with LoadCredential=",
     "PYTHONUNBUFFERED": "Python's; the units set it",
-    "PYTHONDONTWRITEBYTECODE": "Python's; wslcb-backup.service sets it",
+    "PYTHONDONTWRITEBYTECODE": "Python's; wslcb-licensing-tracker-backup.service sets it",
 }
 
 #: Functions whose body reads a *parameter* name: the helper itself.
@@ -329,7 +329,9 @@ class TestUnits:
         names = re.findall(r"^Environment=([A-Z][A-Z0-9_]*)=", unit.read_text(), re.MULTILINE)
         assert [n for n in names if not _ok(n)] == []
 
-    def test_web_unit_writes_the_prefixed_build_id(self):
-        text = (INFRA / "wslcb-web.service").read_text()
-        (pre,) = re.findall(r"^ExecStartPre=.*$", text, re.MULTILINE)
-        assert re.findall(r"echo ([A-Z][A-Z0-9_]*)=", pre) == [f"{ENV_PREFIX}BUILD_ID"]
+    def test_web_unit_stamps_no_build_id(self):
+        """#297: the build is the release's REVISION, not a git stamp at start."""
+        text = (INFRA / "wslcb-licensing-tracker-web.service").read_text()
+        assert not re.findall(r"^ExecStartPre=.*$", text, re.MULTILINE)
+        assert f"{ENV_PREFIX}BUILD_ID" not in text
+        assert "/run/wslcb-build-id" not in text

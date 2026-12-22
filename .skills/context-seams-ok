@@ -64,7 +64,7 @@ docs/LOGGING.md :: The rules every module follows are in
 # @run base=aa0c553e1c43 file=docs/DEPLOYMENT.md
 docs/ADDRESS_VALIDATION.md :: [`DEPLOYMENT.md`](DEPLOYMENT.md) § Services.
 docs/LOGGING.md :: The rules every module follows are in
-docs/MEMORY_PRESSURE.md :: | Service reservation — `MemoryLow=256M`, `OOMScoreAdjust=-700` | `infra/wslcb-web.service`
+docs/MEMORY_PRESSURE.md :: | Service reservation — `MemoryLow=256M`, `OOMScoreAdjust=-700` | `infra/wslcb-licensing-tracker-web.service`
 docs/MONITORING.md :: Jev classification ([`DEPLOYMENT.md`](DEPLOYMENT.md) § Entity classification)
 docs/PATCHING.md :: [`DEPLOYMENT.md`](DEPLOYMENT.md).
 docs/RELAY.md :: mirrors), plus the [`DEPLOYMENT.md`](DEPLOYMENT.md) copy block, which installs the
@@ -79,7 +79,7 @@ docs/PATCHING.md :: re-exec ([PID 1's log target](LOGGING.md#pid-1s-log-target))
 infra/journald.conf.d/wslcb.conf :: # docs/DEPLOYMENT.md "Journal".
 infra/preferences.d-nodesource :: Install: docs/PATCHING.md § Node.js.
 infra/sources.list.d-nodesource.sources :: Install: docs/PATCHING.md § Node.js.
-infra/wslcb-healthcheck.service :: (see docs/DEPLOYMENT.md "Sudoers rule").
+infra/wslcb-licensing-tracker-healthcheck.service :: (see docs/DEPLOYMENT.md "Sudoers rule").
 tests/test_log_target_config.py :: install time: ``docs/LOGGING.md`` § PID 1's log target.
 .socraticodecontextartifacts.json :: "description": "Where logs go: uvicorn's --log-config routing
 # @run end

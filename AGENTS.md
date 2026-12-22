@@ -47,7 +47,7 @@ license_records → locations (FK: location_id, previous_location_id)
 - All Python source in `src/wslcb_licensing_tracker/`. CLI: `wslcb <subcommand>` or `python -m wslcb_licensing_tracker.cli <subcommand>`.
 - Diff-archive ingestion replays each section's unified-diff chain into full page states (`diff_replay.py`, #151) — never parse a diff's changed-only line stream for ingestion; it mis-pairs labels/values across records (`parser.extract_records_from_diff` remains for standalone single-diff inspection only).
 - PostgreSQL (asyncpg + SQLAlchemy 2.0 Core async). Schema managed by Alembic (`alembic upgrade head`).
-- systemd unit/timer files in `infra/`, plus host drop-ins: memory pressure (#175), needrestart (#184), journald (#186), PID 1 log target (#254). AI agent skills in `skills/`; vendor repos (git submodules) in `skills-vendor/`.
+- systemd unit/timer files in `infra/`, run from `/srv` releases ([deploy](docs/DEPLOYMENT.md#releases), #297), plus host drop-ins: memory pressure (#175), needrestart (#184), journald (#186), PID 1 log target (#254). AI agent skills in `skills/`; vendor repos (git submodules) in `skills-vendor/`.
 
 ## Frozen vs. Derived Data Contract
 
@@ -143,13 +143,13 @@ scripts/build-css.sh        # manual CSS rebuild if changing templates or tailwi
 
 | Port | Service |
 |---|---|
-| 8000 | `wslcb-web.service` (systemd, always running) |
+| 8000 | `wslcb-licensing-tracker-web.service` (systemd, always running) |
 | 8001 | Dev/worktree uvicorn (manual, short-lived) |
 
 | File | Content |
 |---|---|
 | `/etc/wslcb-licensing-tracker/.env` | Production: DB URL, address-validator key + flag, scrape/classify check-in id/URL, Jev vars (#196, #207; [`MONITORING.md`](docs/MONITORING.md)) |
-| `/etc/wslcb-licensing-tracker/backup.env` + its `0400` keys | `wslcb-backup.service` only — never loads the app `.env` (#185, [`docs/RECOVERY.md`](docs/RECOVERY.md)) |
+| `/etc/wslcb-licensing-tracker/backup.env` + its `0400` keys | `wslcb-licensing-tracker-backup.service` only — never loads the app `.env` (#185, [`docs/RECOVERY.md`](docs/RECOVERY.md)) |
 | `.env` (repo root, gitignored) | Dev/agent: test DB URL, admin dev email, PATs for the `gh` CLI |
 | `.env.example` (committed) | Canonical list of every env var the project consumes, with comments |
 
@@ -157,7 +157,7 @@ scripts/build-css.sh        # manual CSS rebuild if changing templates or tailwi
 
 ```bash
 uv run pytest tests/ -v                     # run tests (--no-cov to skip coverage)
-sudo systemctl restart wslcb-web.service    # restart after Python/template changes
+scripts/deploy.sh                           # ship merged main: build, migrate, switch, verify
 uv run wslcb ingest scrape                  # manual scrape (add --rate-limit 0.2 to throttle)
 uv run wslcb db check [--fix]               # integrity check
 uv run wslcb db reprocess-endorsements      # [--code N] [--record-id N] [--dry-run]

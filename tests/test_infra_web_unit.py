@@ -1,4 +1,4 @@
-"""Tests for wslcb-web.service's ordering on PostgreSQL (#184).
+"""Tests for wslcb-licensing-tracker-web.service's ordering on PostgreSQL (#184).
 
 The unit used to declare only ``After=network.target``, so at boot systemd was
 free to start uvicorn before the local cluster accepted connections. On the
@@ -11,7 +11,7 @@ the same shape, and there the first start failed.
 ``Type=forking`` via ``pg_ctlcluster``, which returns only once the cluster
 accepts connections. The dependency is ordering only. Both units are
 ``WantedBy=multi-user.target``, so boot pulls both in without help. ``Wants=``
-would make every start of the web unit, including ``wslcb-healthcheck``'s
+would make every start of the web unit, including ``wslcb-licensing-tracker-healthcheck``'s
 automatic restart, start a cluster an operator stopped on purpose, because
 ``postgresql.service`` wants ``postgresql@16-main``. ``Requires=``, ``BindsTo=``
 or ``PartOf=`` would stop the web app whenever Postgres stops or restarts,
@@ -22,7 +22,7 @@ those out on its own, with two 503s and no restart.
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-WEB_UNIT = REPO_ROOT / "infra" / "wslcb-web.service"
+WEB_UNIT = REPO_ROOT / "infra" / "wslcb-licensing-tracker-web.service"
 POSTGRES = "postgresql.service"
 
 
