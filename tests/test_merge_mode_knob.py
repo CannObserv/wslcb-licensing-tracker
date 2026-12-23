@@ -19,6 +19,7 @@ alone: no checkout, no secret, no other permission.
 """
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -135,5 +136,5 @@ def test_cadence_workflow_starts_its_own_checks() -> None:
 
     # The token that may approve runs meets no checkout, action or secret.
     assert [step for step in job["steps"] if "uses" in step] == []
-    assert "secrets." not in str(job)
+    assert not re.search(r"\bsecrets\b", f"{job} {workflow.get('env')}")
     assert "/approve" in str(job["steps"])
