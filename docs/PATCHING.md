@@ -6,7 +6,7 @@ third-party apt origins it follows. Services and the copy block:
 
 ## OS security updates
 
-The exeuntu image masks the apt timers, so patching is a scheduled monthly run
+The exeuntu image masks the apt timers, so patching is a scheduled weekly run
 under the vendored `patching-hosts` skill (#192; first run by hand in #184,
 gregoryfoster/skills#313). Its host knob, `.skills/patching-hosts`, declares the
 window, a UTC `quiet` range per timer firing (derived from `infra/*.timer` by

@@ -12,6 +12,10 @@ but only a workflow rendered for `pr` has the PR path: a `direct` render
 pushes its row to `main`, which the ruleset refuses. Byte equality with a
 fresh render is not asserted: a newer template is not a broken install
 (`install-cadence.sh --check` reports it, and never fails on it).
+
+GitHub holds the CI runs of the PR that workflow opens, so its `start-checks`
+job approves them (#307). That takes `actions: write`, kept to that job
+alone: no checkout, no secret, no other permission.
 """
 
 import os
@@ -20,6 +24,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 KNOB = REPO_ROOT / ".skills" / "merge_mode"
@@ -103,3 +108,26 @@ def test_cadence_workflow_is_rendered_for_pr() -> None:
     assert "- name: Read the merge mode\n" in text
     assert "- name: Hold the run to the default branch\n" in text
     assert "PR_BRANCH=context/weekly-measurement" in text
+
+
+def test_cadence_workflow_starts_its_own_checks() -> None:
+    """`start-checks` approves the held runs, and it alone holds `actions: write` (#307)."""
+    text = CADENCE.read_text()
+    workflow = yaml.safe_load(text)
+    jobs = workflow["jobs"]
+    assert "start-checks" in jobs, "re-render with install-cadence.sh: the PR's CI stays held"
+
+    job = jobs["start-checks"]
+    assert job["needs"] == "measure"
+    assert job["permissions"] == {"actions": "write"}
+    # A block that names no `actions` grants none; a string (`write-all`) could.
+    others = {name: j["permissions"] for name, j in jobs.items() if "permissions" in j}
+    del others["start-checks"]
+    for where, granted in {"the workflow": workflow["permissions"], **others}.items():
+        assert isinstance(granted, dict), f"{where}: {granted}"
+        assert "actions" not in granted, f"{where} grants actions: {granted['actions']}"
+
+    # The token that may approve runs meets no checkout, action or secret.
+    assert [step for step in job["steps"] if "uses" in step] == []
+    assert "secrets." not in str(job)
+    assert "/approve" in str(job["steps"])
