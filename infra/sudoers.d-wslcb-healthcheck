@@ -1,7 +1,4 @@
 # Allows the health check (running as exedev) to restart the web service when
 # it fails. Scoped to the single command the healthcheck unit calls - no other
-# sudo access is granted. Two lines until the cutover's old units are retired
-# (#297): the old wslcb-healthcheck.service names the old unit; drop that line
-# with them.
+# sudo access is granted.
 exedev ALL=(root) NOPASSWD: /usr/bin/systemctl restart wslcb-licensing-tracker-web.service
-exedev ALL=(root) NOPASSWD: /usr/bin/systemctl restart wslcb-web.service
