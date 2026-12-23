@@ -2698,10 +2698,12 @@ report_uninit() {
 #     dangles: nothing works through it then, and the references are reported.
 #     The doctor's own copy is excluded: its comments are history.
 #
-# Nothing is committed: the report prints the one `git add` that stages it.
+# Nothing is committed: the report prints the one `git add` that stages it,
+# says the change is the adoption, and prints its undo (#814).
 declare -a RETIRED_DONE=()
 declare -a RETIRED_HELD=()
 declare -a RETIRED_PATHS=()
+RETIRED_BORN=" "
 RETIRED_SEEN=0
 
 retired_name_ok() {
@@ -2769,6 +2771,7 @@ retired_claude_link() {
   if ln -s "$newtgt" "$dest" && rm -f "$link"; then
     RETIRED_DONE+=("$link -> $dest")
     RETIRED_PATHS+=("$link" "$dest")
+    RETIRED_BORN="$RETIRED_BORN$dest "
   else
     RETIRED_HELD+=("$link — could not repoint it")
   fi
@@ -2854,10 +2857,67 @@ retire_one() {
   if ln -s "$newtgt" "$dest" && rm -f "$link"; then
     RETIRED_DONE+=("$link -> $dest$note")
     RETIRED_PATHS+=("$link" "$dest")
+    RETIRED_BORN="$RETIRED_BORN$dest "
     return 0
   fi
   RETIRED_HELD+=("$link — could not repoint it")
   return 1
+}
+
+# The repoint is the consumer's adoption of <new>, left unstaged in every tree
+# the doctor runs in (each worktree, each preflight) until it is committed.
+# One `git commit -a` there sweeps it into unrelated work (#814). So the notice
+# says what it is, how to commit it, and how to undo it until then. Each run
+# repoints again, so the undo is per run.
+#
+# Each path is classed by what git tracks, not by what this run did (CR 5166):
+# a map listing a chain backwards (`b c` before `a b`) deletes skills/b and
+# creates it again, and it is still a tracked path to restore, never one to
+# remove. A tracked path is staged and restored. An untracked link that exists
+# now is removed, and staged unless ignored, since `git add` refuses an ignored
+# path (CR 5167). An untracked link the run deleted is in neither command, and
+# is named, since `git restore` can't bring it back; one the run created and
+# then deleted (pairs that cancel) was never there, so it isn't. Lists are
+# strings: names
+# passed retired_name_ok, and an empty array is unset under bash 3.2's -u
+# (CR 5168).
+report_adoption() {
+  local p seen=" " staged="" restore="" remove="" lost=""
+  for p in "${RETIRED_PATHS[@]}"; do
+    case "$seen" in *" $p "*) continue ;; esac
+    seen="$seen$p "
+    if git ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
+      staged="$staged $p"
+      restore="$restore $p"
+    elif [ -L "$p" ]; then
+      remove="$remove $p"
+      git check-ignore -q -- "$p" 2>/dev/null || staged="$staged $p"
+    else
+      case "$RETIRED_BORN" in
+        *" $p "*) ;;
+        *) lost="$lost $p" ;;
+      esac
+    fi
+  done
+  if [ -n "$staged" ]; then
+    echo "doctor: each change above is the adoption of its new skill. Commit it alone," >&2
+    echo "doctor: on its own branch or PR, with what the repo's inventory and docs say" >&2
+    echo "doctor: about the old name:" >&2
+    echo "doctor: commit it: git add -A --$staged" >&2
+  fi
+  if [ -n "$restore" ] || [ -n "$remove" ]; then
+    echo "doctor: until then, undo it after each run, so a git commit -a can't take it:" >&2
+    if [ -n "$restore" ] && [ -n "$remove" ]; then
+      echo "doctor: undo it: git restore --$restore && rm -f --$remove" >&2
+    elif [ -n "$restore" ]; then
+      echo "doctor: undo it: git restore --$restore" >&2
+    else
+      echo "doctor: undo it: rm -f --$remove" >&2
+    fi
+  fi
+  if [ -n "$lost" ]; then
+    echo "doctor: not tracked, so no undo brings back:$lost" >&2
+  fi
 }
 
 report_retired() {
@@ -2869,7 +2929,7 @@ report_retired() {
     fi
     printf '  %s\n' "${RETIRED_DONE[@]}" >&2
     if [ "${#RETIRED_PATHS[@]}" -gt 0 ]; then
-      echo "doctor: commit it: git add -A -- ${RETIRED_PATHS[*]}" >&2
+      report_adoption
     fi
   fi
   if [ "${#RETIRED_HELD[@]}" -gt 0 ]; then
@@ -2885,6 +2945,7 @@ repoint_retired() {
   RETIRED_DONE=()
   RETIRED_HELD=()
   RETIRED_PATHS=()
+  RETIRED_BORN=" "
   [ -d skills ] || return 0
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
   local map vroot vname line old new extra
