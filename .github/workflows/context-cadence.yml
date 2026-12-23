@@ -38,6 +38,8 @@ jobs:
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      pushed: ${{ steps.commit.outputs.pushed }}
     # NOT continue-on-error. A red run here means "this repo is not measuring",
     # which is true and worth seeing — the credential preflight exists to make
     # that failure loud, and continue-on-error would restore the silence at the
@@ -270,6 +272,7 @@ jobs:
               --print-trend </tmp/ctx.json
 
       - name: Commit the row
+        id: commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -431,22 +434,29 @@ jobs:
               cat "$PUSH_OUT"
               if [ -n "$OPEN" ]; then
                 echo "updated PR #$OPEN with this run's row"
-                exit 0
+              else
+                # GitHub holds this PR's pull_request runs for a maintainer's
+                # approval (gregoryfoster/skills#751): the body says what this
+                # job does about it, below, and how a human starts them.
+                CREATE_ERR=$(mktemp)
+                if ! gh pr create --base "$BRANCH" --head "$PR_BRANCH" \
+                  --title "chore: weekly context measurement" \
+                  --body "Opened by the context-cadence workflow, because .skills/merge_mode is pr. Each run appends its row to this branch while this PR is open. A PR opened with GITHUB_TOKEN gets its pull_request runs, but GitHub holds them for a maintainer's approval (action_required, no jobs). Unapproved, they expire as failure when the PR closes, whether it merges or is closed to reopen. This workflow approves the held runs on each commit it pushes here, so they run as on any PR; a refused approval fails the workflow's run. If a check still waits for approval, a human starts it: approve the held runs, push to the branch (merge the default branch in), or close and reopen the PR." \
+                  2>"$CREATE_ERR"; then
+                  cat "$CREATE_ERR"
+                  echo "::error::the row is on $PR_BRANCH, but no PR was opened for it. The next run keeps it and tries again."
+                  if grep -q 'not permitted to create or approve pull requests' "$CREATE_ERR"; then
+                    echo "::error::Turn on Settings > Actions > General > Workflow permissions > \"Allow GitHub Actions to create and approve pull requests\" (an organization can hold it off at its own level), then re-run this workflow."
+                  fi
+                  exit 1
+                fi
               fi
-              # GitHub holds this PR's pull_request runs for a maintainer's
-              # approval (gregoryfoster/skills#751): the body says how a human
-              # starts them.
-              CREATE_ERR=$(mktemp)
-              gh pr create --base "$BRANCH" --head "$PR_BRANCH" \
-                --title "chore: weekly context measurement" \
-                --body "Opened by the context-cadence workflow, because .skills/merge_mode is pr. Each run appends its row to this branch while this PR is open. A PR opened with GITHUB_TOKEN gets its pull_request runs, but GitHub holds them for a maintainer's approval (action_required, no jobs). Unapproved, they expire as failure when the PR closes, whether it merges or is closed to reopen. If a required check blocks the merge, a human starts the checks: push to the branch (merge the default branch in), approve the held runs, or close and reopen the PR." \
-                2>"$CREATE_ERR" && exit 0
-              cat "$CREATE_ERR"
-              echo "::error::the row is on $PR_BRANCH, but no PR was opened for it. The next run keeps it and tries again."
-              if grep -q 'not permitted to create or approve pull requests' "$CREATE_ERR"; then
-                echo "::error::Turn on Settings > Actions > General > Workflow permissions > \"Allow GitHub Actions to create and approve pull requests\" (an organization can hold it off at its own level), then re-run this workflow."
-              fi
-              exit 1
+              # The start-checks job approves the runs GitHub holds on this
+              # push (gregoryfoster/skills#803), in a job of its own, so the
+              # token that may approve and dispatch runs never meets the
+              # checkout, the vendored scripts or the key.
+              echo "pushed=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+              exit 0
               ;;
             *)
               echo "::error::no merge mode (MERGE_MODE='${MERGE_MODE:-}'): the Read the merge mode step did not run — the row was not pushed."
@@ -569,4 +579,71 @@ jobs:
           if [ -s /tmp/deltas.jsonl ]; then
             echo "::warning::$(wc -l </tmp/deltas.jsonl | tr -d ' ') correction(s) to .skills/context-metrics.jsonl — recorded deltas that disagree with the row now before them, usually after a curation branch merged or rebased this one in. On a branch, run \`record-telemetry.sh --repair\` and commit it on its own."
             cat /tmp/deltas.jsonl
+          fi
+
+  # merge_mode pr (gregoryfoster/skills#803): GitHub holds the pull_request
+  # runs of a push made with GITHUB_TOKEN for a maintainer's approval, and only
+  # a pull_request run satisfies a required check: a workflow_dispatch run of
+  # the same CI on the branch never did. So this job approves the runs held on
+  # the commit the measure job pushed. No checkout and no secret: its token's
+  # one permission may approve and start runs, so nothing else runs beside it.
+  start-checks:
+    needs: measure
+    if: needs.measure.outputs.pushed != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      # GitHub creates the held runs seconds after the push, one per
+      # pull_request workflow, so the listing is polled for a whole minute and
+      # each new one approved. Only that push's runs, from this repo: required
+      # checks read the head, so a run held on an older commit is stale, and a
+      # fork's is not this job's to start. A listing that fails is tried again
+      # next poll; an approval refused twice fails the run, since the PR stays
+      # blocked until a human acts, unless the run was started meanwhile.
+      - name: Start the measurement PR's checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSHED: ${{ needs.measure.outputs.pushed }}
+        run: |
+          PR_BRANCH=context/weekly-measurement
+          HELP="if a check on the PR waits for approval, approve the held runs, push to $PR_BRANCH, or close and reopen the PR"
+          [ -n "${GITHUB_REPOSITORY:-}" ] || {
+            echo "::error::GITHUB_REPOSITORY is unset, so the runs held on ${PUSHED:0:12} could not be listed. The row is on $PR_BRANCH; $HELP."
+            exit 1; }
+          RUNS="repos/$GITHUB_REPOSITORY/actions/runs"
+          DONE='' LISTED=''
+          for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            sleep 5
+            HELD=$(gh api "$RUNS?head_sha=$PUSHED&event=pull_request&status=action_required&per_page=100" \
+              --jq ".workflow_runs[] | select(.head_repository.full_name == \"$GITHUB_REPOSITORY\") | .id") || {
+              echo "::warning::could not list the runs held on ${PUSHED:0:12}; trying again."
+              continue; }
+            LISTED=1
+            for ID in $HELD; do
+              case " $DONE " in *" $ID "*) continue ;; esac
+              if gh api -X POST "$RUNS/$ID/approve" >/dev/null; then
+                echo "approved held run $ID"
+              else
+                sleep 2
+                STATE=$(gh api "$RUNS/$ID" --jq '.conclusion // .status') || STATE=''
+                if [ -n "$STATE" ] && [ "$STATE" != action_required ]; then
+                  echo "held run $ID is $STATE now: it was started meanwhile"
+                elif gh api -X POST "$RUNS/$ID/approve" >/dev/null; then
+                  echo "approved held run $ID, at the second try"
+                else
+                  echo "::error::approving held run $ID on ${PUSHED:0:12} was refused twice (gh's error is above); this job needs actions: write. The row is on $PR_BRANCH; $HELP."
+                  exit 1
+                fi
+              fi
+              DONE="$DONE $ID"
+            done
+          done
+          if [ -z "$LISTED" ]; then
+            echo "::error::no listing of the runs held on ${PUSHED:0:12} succeeded in a minute, so none was approved. The row is on $PR_BRANCH; $HELP."
+            exit 1
+          fi
+          if [ -z "$DONE" ]; then
+            echo "::notice::no pull_request run was held on ${PUSHED:0:12} within a minute: this repo may run none on $PR_BRANCH. If one shows up later, $HELP."
           fi
