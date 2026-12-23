@@ -118,7 +118,13 @@ def test_cadence_workflow_starts_its_own_checks() -> None:
     assert "start-checks" in jobs, "re-render with install-cadence.sh: the PR's CI stays held"
 
     job = jobs["start-checks"]
+    # Break any link here and the job is skipped: a green run, and CI still held.
     assert job["needs"] == "measure"
+    assert job["if"] == "needs.measure.outputs.pushed != ''"
+    assert jobs["measure"]["outputs"]["pushed"] == "${{ steps.commit.outputs.pushed }}"
+    commit = [step for step in jobs["measure"]["steps"] if step.get("id") == "commit"]
+    assert len(commit) == 1
+    assert "pushed=$(git rev-parse HEAD)" in commit[0]["run"]
     assert job["permissions"] == {"actions": "write"}
     # A block that names no `actions` grants none; a string (`write-all`) could.
     others = {name: j["permissions"] for name, j in jobs.items() if "permissions" in j}
