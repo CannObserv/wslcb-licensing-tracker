@@ -44,18 +44,6 @@ HEALTH = "http://localhost:8000/api/v1/health"
 # A DSN with a password, so a test can prove it never reaches argv.
 DSN = "postgresql+asyncpg://wslcb:s3cret-pw@localhost/wslcb"
 
-# The app's health nests its build at data.build (api_routes.health); the
-# harness answers {status, revision} at the top level. This curl reshapes the
-# harness's answer for the health URL and passes everything else through.
-NESTED_CURL = r"""#!/usr/bin/env bash
-out="$("$FAKE_STUBS/curl-flat" "$@")" || exit $?
-if [[ "${@: -1}" == */api/v1/health ]]; then
-  jq -c '{status: "ok", data: {db: "ok", build: .revision}}' <<<"$out"
-else
-  printf '%s\n' "$out"
-fi
-"""
-
 # The release venv's python, for this repo's hooks: schema_state answers
 # $FAKE_SCHEMA in turn (a space-separated list of exit codes, the last
 # repeating; 0 by default), alembic upgrade fails given FAKE_UPGRADE_FAIL, and
@@ -96,9 +84,8 @@ exec "$FAKE_STUBS/systemctl-base" "$@"
 
 
 def _wrap(h, name: str, body: str) -> None:
-    """Keep the harness's *name* as <name>-base (or curl-flat), then wrap it."""
-    keep = "curl-flat" if name == "curl" else f"{name}-base"
-    (h.stubs / name).rename(h.stubs / keep)
+    """Keep the harness's *name* as <name>-base, then wrap it."""
+    (h.stubs / name).rename(h.stubs / f"{name}-base")
     h.stub(name, body)
 
 
@@ -113,8 +100,9 @@ def env_files(h, app: dict[str, str], backup: dict[str, str]) -> None:
 @pytest.fixture
 def harness(tmp_path):
     h = deploy_harness.Harness(REPO, tmp_path)
-    h.health(HEALTH, f"{h.project}-web.service")
-    _wrap(h, "curl", NESTED_CURL)
+    # The app nests its build at data.build (api_routes.health).
+    body = {"ok": True, "message": "ok", "data": {"db": "ok", "build": h.BUILD}}
+    h.health(HEALTH, f"{h.project}-web.service", body=body)
     _wrap(h, "fake-python", HOOKS_PYTHON)
     _wrap(h, "systemctl", INFLIGHT_SYSTEMCTL)
     data = tmp_path / "var" / "lib" / h.project / "data"

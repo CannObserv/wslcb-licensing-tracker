@@ -135,10 +135,10 @@ For a backlog, add `--budget-reserve N`: ids run in file order up to
 ```bash
 # Backfill un-processed locations + renew TTL-stale validations
 # (runs automatically after every scrape; manual invocation for catch-up only)
-uv run wslcb ingest backfill-addresses
+sudo systemctl start 'wslcb-licensing-tracker-task@backfill-addresses.service'
 
 # The daily run (#195). One-off runs need the unit's environment (a bare shell
-# has no database URL or API key), so run them as transient units: same user,
+# has no API key, flag or contact), so run them as transient units: same user,
 # directory and env file as wslcb-licensing-tracker-task@, and a journal to check.
 renew() {  # renew <unit-name> [renew-addresses flags]
   local unit=$1 rel; shift
@@ -157,6 +157,4 @@ journalctl -u 'wslcb-licensing-tracker-task@renew-addresses.service' -n 50
 # Re-standardize all locations
 sudo systemctl start 'wslcb-licensing-tracker-task@refresh-addresses.service'
 journalctl -u 'wslcb-licensing-tracker-task@refresh-addresses.service' -f
-# or manually:
-uv run wslcb ingest refresh-addresses
 ```

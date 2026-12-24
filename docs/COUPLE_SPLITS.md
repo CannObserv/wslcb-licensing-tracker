@@ -127,8 +127,8 @@ Attribution is the only admin account, or `--admin-email`; the address is
 never printed.
 
 **Back up first** (spec: `data/remediation-backups/<date>-246/`). Run this
-from the deploy checkout, with the `PG*` variables set from the production
-`.env`, never a URL on the command line:
+from the checkout (its `data` is a link to production's), with the `PG*`
+variables set from the production `.env`, never a URL on the command line:
 
 ```bash
 D=data/remediation-backups/$(date -u +%F)-246; mkdir -p "$D"
@@ -137,7 +137,7 @@ export PGOPTIONS='-c default_transaction_read_only=on'
 psql -X -c "\copy (SELECT * FROM record_entities WHERE record_id IN (SELECT record_id FROM record_entities WHERE entity_id IN ($IDS)) ORDER BY 1, 3, 4) TO '$D/record_entities.csv' CSV HEADER"
 psql -X -c "\copy (SELECT * FROM entity_classifications WHERE entity_id IN ($IDS) ORDER BY id) TO '$D/entity_classifications.csv' CSV HEADER"
 unset PGOPTIONS
-.venv/bin/wslcb db seed-couple-splits --dry-run | tee "$D/dry-run.txt"
+/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb db seed-couple-splits --dry-run | tee "$D/dry-run.txt"
 ```
 
 Rehearsed on a prod copy (2026-11-27): 29 records reprocessed, 21 member

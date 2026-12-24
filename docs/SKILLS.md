@@ -64,7 +64,7 @@ Explores user intent, requirements, and design before any implementation. Produc
 
 One coordinator thread holds one epic; the operator implements each child in its own thread and returns to report. Each check-in verifies the child from evidence (merged, CI by job on the final SHA, live on the host), edits the epic body only through the skill's guarded editor, carries contract changes and notes to later children, re-scans for issues filed since the last check-in, re-checks blockers and gates, and posts a brief on the next child. Also creates an epic (from a design doc, a backlog plus a rule, or an audit) and closes or parks it. The coordinator never writes code. Needs an authenticated `gh` (PAT from repo-root `.env`) and python3 ≥ 3.9. Serial counterpart to `orchestrating-issue-backlog`.
 
-The CI leg reads `gate`, `attest` and `test` (`ci.yml`, #287) by job: on an attested PR head `test` reads `skipped`, and the merge commit's push run is the full one. "Live on the host" means `wslcb-licensing-tracker-web.service` restarted and serving the change.
+The CI leg reads `gate`, `attest` and `test` (`ci.yml`, #287) by job: on an attested PR head `test` reads `skipped`, and the merge commit's push run is the full one. "Live on the host" means deployed: `/api/v1/health`'s `data.build` is the merge commit's sha12, or a later one's.
 
 **Trigger:** "coordinate the epic", "burn down", "check-in", "I finished #N", "next issue", "what's next on the epic".
 

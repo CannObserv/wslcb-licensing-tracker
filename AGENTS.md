@@ -158,15 +158,13 @@ scripts/build-css.sh        # manual CSS rebuild if changing templates or tailwi
 ```bash
 uv run pytest tests/ -v                     # run tests (--no-cov to skip coverage)
 scripts/deploy.sh                           # ship merged main: build, migrate, switch, verify
-uv run wslcb ingest scrape                  # manual scrape (add --rate-limit 0.2 to throttle)
-uv run wslcb db check [--fix]               # integrity check
-uv run wslcb db reprocess-endorsements      # [--code N] [--record-id N] [--dry-run]
-uv run wslcb db rebuild-links               # rebuilds record_links + backfills previous_location_id
-uv run wslcb db classify-entities --dry-run # Jev pass cost; no flag = send (#207)
-uv run wslcb ingest compress-stragglers     # weekly data/ straggler gzip; tooling disk GC: DISK_GC.md (#200)
+W=/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb   # prod CLI; `uv run wslcb` = same DB, checkout code
+$W db check [--fix]                         # integrity check
+$W db reprocess-endorsements                # [--code N] [--record-id N] [--dry-run]
+$W db rebuild-links                         # also backfills previous_location_id
+$W db classify-entities --dry-run           # Jev pass cost (#207)
+sudo systemctl start wslcb-licensing-tracker-task@scrape.service  # it calls out: needs the unit's env
 ```
-
-See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for full ops reference: server lifecycle, backfill commands, admin users.
 
 ## Skills
 
@@ -182,11 +180,9 @@ SocratiCode is **pinned** here, driver and plugin session both (#175, #180): nev
 
 Dated analyses go under `docs/research/`, `docs/plans/`, or `docs/specs/`, which are excluded from the live surface. Vendored superpowers skills default to `docs/superpowers/{specs,plans}/`; this project overrides that — specs → `docs/specs/`, plans → `docs/plans/` (their own "user preferences override" clause applies; `tests/test_docs_layout.py` guards it, #176).
 
-See [`docs/SKILLS.md`](docs/SKILLS.md) for full descriptions and trigger phrases.
-
 ## Reference
 
-- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — systemd services, server lifecycle, full ops reference
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — releases, systemd services, server lifecycle, CLI commands, admin users
 - [`docs/ADDRESS_VALIDATION.md`](docs/ADDRESS_VALIDATION.md) — address-validator key/flags, renewal TTL, pacing + USPS budget (#195, #245), address commands
 - [`docs/MEMORY_PRESSURE.md`](docs/MEMORY_PRESSURE.md) — no swap + co-hosted prod: earlyoom, memory configs, SocratiCode pins + local-store way back (#175, #180, #234)
 - [`docs/DISK_GC.md`](docs/DISK_GC.md) — Provisioner's disk GC + headroom sensor on this host: config, what stays repo-side (#200)
