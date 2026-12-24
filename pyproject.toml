@@ -75,8 +75,8 @@ line-length = 100
 src = ["src"]
 exclude = ["alembic/", "skills-vendor/"]
 # The deploy harness is installed by deploying-releases and never edited here
-# (its sha256 marker); its style is the skill's (#297).
-extend-exclude = ["tests/deploy/deploy_harness.py"]
+# (its sha256 marker); its style is the skill's (#297). So is the drift check.
+extend-exclude = ["tests/deploy/deploy_harness.py", "scripts/deploy_drift.py"]
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
@@ -98,7 +98,8 @@ ignore = [
 # Tests: allow assert, missing annotations, missing docstrings, magic values,
 # unused fixture args, late imports, private member access, nested with statements
 # Installed from deploying-releases' assets/tests, kept as the skill ships them (#297).
-"tests/deploy/test_deploy_{contract,units}.py" = ["S603", "S607", "FURB167"]
+"tests/deploy/test_deploy_{contract,units,drift}.py" = ["S603", "S607", "FURB167"]
+"tests/deploy/test_deploy_drift.py" = ["C901"]
 # Its CI_JOBS test sources scripts/deploy_hooks.sh in bash, as the asset ships it (#300).
 "tests/ci/test_gate_workflow.py" = ["S603", "S607"]
 "tests/**/*.py" = [
@@ -128,3 +129,45 @@ ignore = [
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+# The hourly drift check (#297): scripts/deploy_drift.py, deploying-releases'
+# module, reads this. Alerts and how to pause it: docs/DRIFT.md.
+[tool.deploying-releases.drift]
+repo = "CannObserv/wslcb-licensing-tracker"
+units_dir = "infra"
+# This host shares its anonymous GitHub budget (#308).
+auth = "token"
+monitor = "01MAMWX1D9WBN0ZHSCNGC3AWMX"  # co-wslcb-drift (CannObserv/status#224)
+# What a release runs; pyproject.toml and uv.lock always count.
+# tests/deploy/test_drift_runtime_paths.py holds what no unit names.
+runtime_paths = [
+    "src/*",
+    "templates/*",
+    "static/*",
+    "alembic/*",
+    "alembic.ini",
+    "infra/wslcb-licensing-tracker-*",
+    "scripts/deploy_drift.py",
+]
+# scripts/deploy_hooks.sh's HOST_CONFIGS, in its order.
+host_configs = [
+    "wslcb-licensing-tracker-task@classify-entities.service.d/checkin.conf=/etc/systemd/system/wslcb-licensing-tracker-task@classify-entities.service.d/checkin.conf",
+    "wslcb-licensing-tracker-task@compress-stragglers.service.d/override.conf=/etc/systemd/system/wslcb-licensing-tracker-task@compress-stragglers.service.d/override.conf",
+    "wslcb-licensing-tracker-task@import-relayed.service.d/timeout.conf=/etc/systemd/system/wslcb-licensing-tracker-task@import-relayed.service.d/timeout.conf",
+    "wslcb-licensing-tracker-task@renew-addresses.service.d/timeout.conf=/etc/systemd/system/wslcb-licensing-tracker-task@renew-addresses.service.d/timeout.conf",
+    "wslcb-licensing-tracker-task@scrape.service.d/checkin.conf=/etc/systemd/system/wslcb-licensing-tracker-task@scrape.service.d/checkin.conf",
+    "default-earlyoom=/etc/default/earlyoom",
+    "githubcli-archive-keyring.asc=/etc/apt/keyrings/githubcli-archive-keyring.asc",
+    "journald.conf.d/wslcb.conf=/etc/systemd/journald.conf.d/wslcb.conf",
+    "needrestart.conf.d/wslcb.conf=/etc/needrestart/conf.d/wslcb.conf",
+    "nodesource-repo.gpg.asc=/etc/apt/keyrings/nodesource.asc",
+    "preferences.d-github-cli=/etc/apt/preferences.d/github-cli",
+    "preferences.d-nodesource=/etc/apt/preferences.d/nodesource",
+    "preferences.d-tailscale=/etc/apt/preferences.d/tailscale",
+    "sources.list.d-github-cli.sources=/etc/apt/sources.list.d/github-cli.sources",
+    "sources.list.d-nodesource.sources=/etc/apt/sources.list.d/nodesource.sources",
+    "sudoers.d-wslcb-healthcheck=/etc/sudoers.d/wslcb-healthcheck",
+    "sysctl.d-60-wslcb-memory.conf=/etc/sysctl.d/60-wslcb-memory.conf",
+    "system.conf.d/zz-cannobserv-log-target.conf=/etc/systemd/system.conf.d/zz-cannobserv-log-target.conf",
+    "system.slice.d-10-wslcb-memory.conf=/etc/systemd/system/system.slice.d/10-wslcb-memory.conf",
+]

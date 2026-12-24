@@ -187,6 +187,7 @@ Dated analyses go under `docs/research/`, `docs/plans/`, or `docs/specs/`, which
 - [`docs/MEMORY_PRESSURE.md`](docs/MEMORY_PRESSURE.md) — no swap + co-hosted prod: earlyoom, memory configs, SocratiCode pins + local-store way back (#175, #180, #234)
 - [`docs/DISK_GC.md`](docs/DISK_GC.md) — Provisioner's disk GC + headroom sensor on this host: config, what stays repo-side (#200)
 - [`docs/MONITORING.md`](docs/MONITORING.md) — co-status dead-man check-ins (backup, scrape, classify): installs + fields
+- [`docs/DRIFT.md`](docs/DRIFT.md) — hourly undeployed-merge + host drift alerts; pausing, token renewal
 - [`docs/LOGGING.md`](docs/LOGGING.md) — uvicorn log routing (#162, #163)
 - [`docs/PATCHING.md`](docs/PATCHING.md) — OS patching: knob, needrestart, Node.js
 - [`docs/RELAY.md`](docs/RELAY.md) — relayed scrape while WSLCB blocks the host (#198/#201): Mac LaunchAgent install, monitoring, retirement

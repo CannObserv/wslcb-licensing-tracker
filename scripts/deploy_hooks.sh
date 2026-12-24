@@ -72,7 +72,9 @@ HOST_CONFIGS=(
   "system.slice.d-10-wslcb-memory.conf=/etc/systemd/system/system.slice.d/10-wslcb-memory.conf"
 )
 DERIVED_CONFIGS=()
-# Empty until the drift monitor exists (phase D): then the drift timer.
+# Empty on purpose. The drift timer goes on by hand, after its key and the host
+# configs: enabled by a deploy, its first check-in could be an alert, and an
+# alert pages even while the monitor is disabled (docs/DRIFT.md).
 ENABLE_NEW=()
 KEEP=5
 

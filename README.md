@@ -181,6 +181,9 @@ wslcb-licensing-tracker/
 ├── pyproject.toml          # Python project metadata, dependencies, ruff + pytest + coverage config (uv)
 ├── scripts/
 │   ├── build-css.sh            # Rebuild Tailwind output (run manually or via pre-commit)
+│   ├── deploy.sh               # Release deploy: deploying-releases' core, never edited (#297; see docs/DEPLOYMENT.md)
+│   ├── deploy_hooks.sh         # This repo's configuration for it
+│   ├── deploy_drift.py         # Hourly drift check, installed with the core, never edited (see docs/DRIFT.md)
 │   ├── download-tailwind.sh    # Download platform-specific Tailwind CLI binary
 │   ├── pre-commit-tailwind.sh  # Pre-commit hook wrapper for build-css.sh
 │   ├── pre-ship.sh             # Ship-gate wrapper: parses .env, execs the vendored shipping-work gate (#240)
@@ -214,6 +217,8 @@ wslcb-licensing-tracker/
 │   ├── wslcb-licensing-tracker-task@renew-addresses.service.d/ # Daily renewal: 90 min timeout (#195)
 │   ├── wslcb-licensing-tracker-backup.service        # Nightly DB + data/ backup to GCS (#185; see docs/RECOVERY.md)
 │   ├── wslcb-licensing-tracker-backup.timer          # Daily at 08:17 Pacific, after the morning scrape
+│   ├── wslcb-licensing-tracker-drift.service         # Drift check: is live behind main, or the host off the release? (#297)
+│   ├── wslcb-licensing-tracker-drift.timer           # Hourly; enabled by hand (docs/DRIFT.md)
 │   └── sudoers.d-wslcb-healthcheck # sudoers snippet for passwordless restart
 ├── skills/                 # Claude Code agent skills (symlinks to skills-vendor/)
 ├── skills-vendor/          # Vendored skill repos (git submodules)
@@ -318,6 +323,8 @@ wslcb-licensing-tracker/
 │   ├── test_dependency_floors.py # starlette, python-multipart, anyio, idna, lxml, soupsieve, mako (#221), pyasn1 (#250), opentelemetry-api (#256) + dev: virtualenv, filelock (#280), pytest, pygments (#224, #229) ≥ advisory fix in lock + venv; npm: ws, form-data (#229) in package-lock.json
 │   ├── test_pytest_basetemp.py  # pytest keeps one basetemp, only for a failed run (#200)
 │   ├── test_warning_ratchet.py  # pyproject filterwarnings fail a run on a new RuntimeWarning / PytestWarning / own DeprecationWarning; one narrow starlette ignore, live only while httpx2 is absent (#216)
+│   ├── deploy/                  # The deploy core's harness, contract, unit and hook tests, and the drift check's (#297)
+│   │   └── test_drift_runtime_paths.py # Templates, static files and migrations count as code that runs, though no unit names them
 │   ├── ci/                      # Guards for .github/workflows/ci.yml (#287)
 │   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions, no Docker Hub image, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300)
 │   │   ├── test_ci_attestation.py   # `test` skips only for an attested branch push or human same-repo PR (evaluated `if:`s)
