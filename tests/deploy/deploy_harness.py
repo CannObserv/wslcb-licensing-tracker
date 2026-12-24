@@ -1,6 +1,6 @@
 # tests/deploy/deploy_harness.py — the deploy core's hook harness (deploying-releases).
-# deploying-releases-harness: version 1
-# deploying-releases-harness-sha256: 91fe5b295c4692a92782e0166c1da9eccbe509f7be114fff35a6df9ad00f638e
+# deploying-releases-harness: version 3
+# deploying-releases-harness-sha256: 7d255e362beb37596059dd665c4468e83e8a093ab826cd3a333d897a644f32dd
 """Run this repo's own deploy hooks through its installed core, on a throwaway world.
 
 Installed by deploying-releases' ``install.sh --harness`` (gregoryfoster/skills#640)
@@ -26,8 +26,10 @@ It is the stub layer of the skill's own rig for the core, made generic. A
 One fake per verify helper, registered before :meth:`Harness.deploy`:
 
 - ``verify_http_health``: :meth:`Harness.health` maps a URL to the unit whose
-  release it reports, under a field (``revision`` by default), while that unit
-  is active; a unit that died refuses the connection, as curl finds it;
+  release it reports, under a field (``revision`` by default) or in a ``body``
+  the test gives, while that unit is active; a unit that died refuses the
+  connection, as curl finds it. :meth:`Harness.health_on` answers otherwise, or
+  not at all, for one build (version 3, #852);
 - ``verify_next_tick``: every installed service ticks on its own, every
   ``FAKE_TICK_EVERY`` polls (2); :meth:`Harness.journal` gives it the JSON line
   it logs, with the build it serves as ``revision``;
@@ -47,6 +49,10 @@ separated; a pattern is a shell glob:
   on), ``FAKE_TICK_FAIL_ON`` (a build a tick fails on);
 - ``FAKE_HEALTH_DOWN``, ``FAKE_HEALTH_STALE_ON`` (a build health misreports);
 - ``FAKE_INACTIVE`` (units ``is-active`` denies: a stopped timer).
+
+A deploy is handed a stand-in ``DEPLOY_GITHUB_TOKEN``, for ``CI_AUTH=token``, and
+never the caller's own GitHub tokens. ``DEPLOY_GITHUB_TOKEN=""`` plays a shell
+with none.
 
 Anything else a hook runs is the host's own command; :meth:`Harness.stub`
 replaces it (``npm``, or ``fake-python``, the release venv's interpreter).
@@ -70,6 +76,8 @@ import pytest
 
 # The core's own unit names, as its is_unit_name() matches them.
 UNIT_NAME = r"^{p}(\.(service|timer)|-[^/]*\.(service|timer)|@[^/]*\.service)$"
+# In a Harness.health() body, a value that is the build the unit serves.
+BUILD = "<build>"
 # A uv.lock for a tree that has none: the core only greps it.
 UV_LOCK = 'version = 1\n\n[[package]]\nname = "app"\nversion = "0.1.0"\n'
 
@@ -288,7 +296,7 @@ STUB_CURL = r"""#!/usr/bin/env bash
 url="${@: -1}"
 echo "curl $url" >> "$FAKE_LOG"
 ci="$FAKE_DIR/ci"
-while IFS=$'\t' read -r endpoint unit field; do
+while IFS=$'\t' read -r endpoint unit field body; do
   [[ "$endpoint" == "$url" ]] || continue
   [[ -z "${FAKE_HEALTH_DOWN:-}" ]] || exit 7
   # A unit that is not running answers nothing: curl's connection refused.
@@ -296,8 +304,17 @@ while IFS=$'\t' read -r endpoint unit field; do
   wd="$(sed -n 's/^WorkingDirectory=-\{0,1\}//p' "$FAKE_UNIT_DIR/$unit" | tail -n 1)"
   rev="$(cd -P "$wd" 2>/dev/null && cat REVISION 2>/dev/null)" || rev=""
   rev="${rev:-dev}"
+  # Harness.health_on(): the last answer for this build and URL, null for none.
+  while IFS=$'\t' read -r build on answer; do
+    [[ "$build" == "$rev" && "$on" == "$url" ]] && body="$answer"
+  done < "$FAKE_DIR/health-on.tsv"
+  [[ "$body" != null ]] || exit 7
   [[ "$rev" == "${FAKE_HEALTH_STALE_ON:-none}" ]] && rev=stale
-  jq -nc --arg f "$field" --arg r "$rev" '{status: "ok"} + {($f): $r}'
+  if [[ -n "$body" ]]; then
+    jq -c --arg r "$rev" 'walk(if . == "<build>" then $r else . end)' <<<"$body"
+  else
+    jq -nc --arg f "$field" --arg r "$rev" '{status: "ok"} + {($f): $r}'
+  fi
   exit 0
 done < "$FAKE_DIR/health.tsv"
 if [[ "$url" != https://api.github.com/* ]]; then
@@ -417,6 +434,9 @@ class Harness:
     ``<tmp>/srv/<PROJECT>``; the host's units are under ``<tmp>/host``.
     """
 
+    #: The build a unit serves, as a value in a :meth:`health` body.
+    BUILD = BUILD
+
     def __init__(self, repo: Path, tmp: Path) -> None:
         require_linux_tools()
         self.repo = Path(repo)
@@ -439,7 +459,7 @@ class Harness:
         for d in (self.root, self.stubs, self.fake / "ci", self.state, self.proc):
             d.mkdir(parents=True)
         self.unit_dir.mkdir(parents=True)
-        for name in ("health.tsv", "journal.tsv", "runs.tsv"):
+        for name in ("health.tsv", "health-on.tsv", "journal.tsv", "runs.tsv"):
             (self.fake / name).touch()
         jobs = [
             {"name": n, "status": "completed", "conclusion": "success"}
@@ -579,10 +599,34 @@ class Harness:
         path.write_text(body)
         path.chmod(0o755)
 
-    def health(self, url: str, unit: str, field: str = "revision") -> None:
-        """``verify_http_health <url>``: answers with *unit*'s served build in *field*."""
+    def health(
+        self, url: str, unit: str, field: str = "revision", *, body: dict | None = None
+    ) -> None:
+        """``verify_http_health <url> <want> [<jq>]``: answers while *unit* runs.
+
+        ``{"status": "ok", <field>: <the served build>}``, or *body* as given,
+        each value that is :attr:`BUILD`, at any depth, being the served build.
+        A URL's first call wins; :meth:`health_on` changes its answer for a build.
+        """
+        if body is not None and field != "revision":
+            raise ValueError(f"health({url}): a body names its own field, not field=")
+        table = (self.fake / "health.tsv").read_text().splitlines()
+        if body is not None and url in {line.split("\t")[0] for line in table}:
+            raise ValueError(f"health({url}): already registered; see health_on()")
+        row = [url, unit, field]
+        # JSON escapes a tab and a newline, so a row stays one line of four fields.
+        row += [] if body is None else [json.dumps(body)]
         with (self.fake / "health.tsv").open("a") as f:
-            f.write(f"{url}\t{unit}\t{field}\n")
+            f.write("\t".join(row) + "\n")
+
+    def health_on(self, build: str, url: str, body: dict | None) -> None:
+        """*url* answers *body* on *build* alone (a sha or a sha12), up but wrong;
+        ``None`` refuses the connection. The last call for a build and URL wins."""
+        table = (self.fake / "health.tsv").read_text().splitlines()
+        if url not in {line.split("\t")[0] for line in table}:
+            raise ValueError(f"health_on({url}): register it with health() first")
+        with (self.fake / "health-on.tsv").open("a") as f:
+            f.write(f"{self.build(build)}\t{url}\t{json.dumps(body)}\n")
 
     def journal(self, unit: str, message: str) -> None:
         """``verify_next_tick <unit> <want> <message>``: each tick logs *message*."""
@@ -663,6 +707,10 @@ class Harness:
                 "FAKE_UNIT_DIR": str(self.unit_dir),
                 "FAKE_PROC": str(self.proc),
                 "FAKE_USERS": " ".join(sorted(self.users)),
+                # The caller's shell may hold real ones (an agent's GH_TOKEN).
+                "DEPLOY_GITHUB_TOKEN": "harness-stand-in",
+                "GH_TOKEN": "",
+                "GITHUB_TOKEN": "",
                 **fake,
             }
         )
