@@ -12,7 +12,15 @@ configures it. For a commit on `origin/main` whose CI passed, it:
 3. migrates the database `/etc/wslcb-licensing-tracker/.env` names, when it is behind (`python -m wslcb_licensing_tracker.schema_state`: asserts `wslcb`; the DSN goes by env, never argv);
 4. links `live` to the release, installs the units that differ, restarts the web, and checks `/api/v1/health`'s `data.build`. A failure switches back.
 
-- **Deploy:** `scripts/deploy.sh` from this checkout, outside the `quiet` ranges in `.skills/patching-hosts`. **Roll back:** `scripts/deploy.sh <older-sha>`.
+- **Deploy or roll back:** from this checkout, outside the `quiet` ranges in `.skills/patching-hosts`:
+
+  ```bash
+  export GH_TOKEN="$(grep -m1 '^GH_TOKEN=' .env | cut -d= -f2-)"  # parsed, never sourced
+  scripts/deploy.sh                # origin/main
+  scripts/deploy.sh <older-sha>    # roll back
+  ```
+
+- **Its GitHub token (#308):** the deploy asks GitHub whether CI passed, with that PAT (`CI_AUTH=token`). A shell without `GH_TOKEN` is refused before anything is built, a rollback included. So is an expired PAT, and the message says so: replace it in `.env`. A shipping shell needs the same export, since the ship runs the deploy. The hooks never see the token. Anonymous requests aren't used: other hosts share this one's address, and often use up its 60 an hour. A narrower token (Actions: read on this repo alone), exported as `DEPLOY_GITHUB_TOKEN`, is used first.
 - **Its journal:** `journalctl -t wslcb-licensing-tracker-deploy`. Unit history from before the cutover stays under the old names (`journalctl -u wslcb-web`).
 - **Data:** `/var/lib/wslcb-licensing-tracker/data`. The checkout's `data` is a link to it (`.gitignore`'s `/data`).
 - **The checkout** is for dev: `uv run`, the gate, worktrees. No unit runs it.

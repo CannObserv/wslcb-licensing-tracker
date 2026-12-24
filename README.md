@@ -426,6 +426,7 @@ both; [`docs/RECOVERY.md`](docs/RECOVERY.md)) each setting
 ```bash
 sudo install -d -o root -g root -m 0755 /srv/wslcb-licensing-tracker /var/lib/wslcb-licensing-tracker
 sudo install -d -o exedev -g exedev -m 0755 /var/lib/wslcb-licensing-tracker/data
+export GH_TOKEN="$(grep -m1 '^GH_TOKEN=' .env | cut -d= -f2-)"   # the deploy asks GitHub about CI with it (#308)
 scripts/deploy.sh --no-restart   # the first release: build, migrate, link live, install the units
 sudo cp -r infra/wslcb-licensing-tracker-task@renew-addresses.service.d /etc/systemd/system/
 sudo install -m 0444 infra/sudoers.d-wslcb-healthcheck /etc/sudoers.d/wslcb-healthcheck
