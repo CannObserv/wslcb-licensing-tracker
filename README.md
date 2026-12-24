@@ -394,6 +394,9 @@ export CO_WSLCB_LICENSING_TRACKER_CONTACT_EMAIL=you@example.com   # the scrape i
 uv run alembic upgrade head
 ```
 
+A repo-root `.env` (gitignored; start from `.env.example`) is for the tooling: the
+ship gate takes the test database's URL from it, and a deploy its `GH_TOKEN`.
+
 ### Run the initial scrape
 
 ```bash
