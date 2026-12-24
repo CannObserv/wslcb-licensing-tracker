@@ -48,11 +48,15 @@ def _commands(text: str) -> list[tuple[int, str]]:
     return commands
 
 
-def _missing_url(text: str) -> list[int]:
-    """Lines whose checkout command has no URL: neither its own, nor an ``export`` above it."""
+def _missing_url(text: str, *, one_shell: bool = False) -> list[int]:
+    """Lines whose checkout command sets no URL before it.
+
+    *one_shell*: the text is read top to bottom in one shell, so an ``export``
+    covers everything below it (README.md's quickstart, not a runbook).
+    """
     missing = []
     for n, command in _commands(text):
-        if command.startswith("export ") and URL_SET.search(command):
+        if one_shell and command.startswith("export ") and URL_SET.search(command):
             break
         if (found := NEEDS_URL.search(command)) and not URL_SET.search(command[: found.start()]):
             missing.append(n)
@@ -62,7 +66,7 @@ def _missing_url(text: str) -> list[int]:
 @pytest.mark.parametrize("doc", [*LIVE_DOCS, REPO_ROOT / "README.md"], ids=lambda p: p.name)
 def test_a_checkout_command_names_its_database(doc):
     """With the URL unset, a checkout refuses (#319): the command would not run."""
-    lines = _missing_url(doc.read_text(encoding="utf-8"))
+    lines = _missing_url(doc.read_text(encoding="utf-8"), one_shell=doc.name == "README.md")
     assert not lines, f"{doc.name}: set the database URL on lines {lines}"
 
 
@@ -73,8 +77,10 @@ def test_missing_url_sees_table_cells_continuations_and_exports():
     assert _missing_url(f"| Test | `{url} {web}` |") == []
     assert _missing_url(f"x\n{url} \\\n  uv run wslcb db check") == []
     assert _missing_url("uv run wslcb db check") == [1]
-    assert _missing_url(f"export {url}\nuv run wslcb db check") == []
-    assert _missing_url(f"uv run wslcb db check\nexport {url}") == [1]
+    exported = f"export {url}\nuv run wslcb db check"
+    assert _missing_url(exported, one_shell=True) == []
+    assert _missing_url(exported) == [2]
+    assert _missing_url(f"uv run wslcb db check\nexport {url}", one_shell=True) == [1]
     assert _missing_url(".venv/bin/wslcb db check") == [1]
     assert _missing_url("`./.venv/bin/uvicorn wslcb_licensing_tracker.app:app`") == [1]
     assert _missing_url("uv run python -m uvicorn wslcb_licensing_tracker.app:app") == [1]
