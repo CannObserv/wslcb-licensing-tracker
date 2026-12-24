@@ -12,19 +12,31 @@ from contextlib import asynccontextmanager
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from .config import DATABASE_URL_ENV, env
+from .config import DATABASE_URL_ENV, env, is_release
 
 logger = logging.getLogger(__name__)
 
-_DEFAULT_DATABASE_URL = "postgresql+asyncpg://wslcb:wslcb@localhost/wslcb"
+# This host's production database: a release's default, never a checkout's (#319).
+_RELEASE_DATABASE_URL = "postgresql+asyncpg://wslcb:wslcb@localhost/wslcb"
 
 
 def get_database_url() -> str:
-    """Return ``DATABASE_URL_ENV``, else the localhost default.
+    """Return ``DATABASE_URL_ENV``; unset, a release's default, and a checkout refuses.
 
-    The default is the prod/dev ``wslcb``: the CLI on the prod host runs unset.
+    The default is this host's production ``wslcb``: the live release's CLI runs
+    from shells that don't load ``/etc/wslcb-licensing-tracker/.env``. Until
+    #319 a checkout had it too, so unmerged code wrote to production.
     """
-    return env(DATABASE_URL_ENV, _DEFAULT_DATABASE_URL)  # set but empty is not the default
+    url = env(DATABASE_URL_ENV)
+    if url is not None:  # set but empty fails to connect; it never means the default
+        return url
+    if is_release():
+        return _RELEASE_DATABASE_URL
+    msg = (
+        f"{DATABASE_URL_ENV} is not set, and a checkout has no default database: name one "
+        "(production's CLI is /srv/wslcb-licensing-tracker/live/.venv/bin/wslcb)"
+    )
+    raise SystemExit(msg)
 
 
 def create_engine_from_env(

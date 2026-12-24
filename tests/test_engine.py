@@ -1,5 +1,9 @@
 """Tests for async database engine and connection management.
 
+Unset, the URL has a default only in a deploy release; a checkout refuses
+(#319). Those tests replace ``create_async_engine``, so they cannot reach a
+database whatever the code under test does.
+
 Requires ``config.TEST_DATABASE_URL_ENV`` pointing at a running PostgreSQL instance.
 Tests are skipped automatically when the env var is absent.
 """
@@ -7,12 +11,16 @@ Tests are skipped automatically when the env var is absent.
 import logging
 
 import pytest
+from click.testing import CliRunner
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from wslcb_licensing_tracker.config import DATABASE_URL_ENV
+from wslcb_licensing_tracker import config, engine
+from wslcb_licensing_tracker.app import app, lifespan
+from wslcb_licensing_tracker.cli import main
+from wslcb_licensing_tracker.config import DATABASE_URL_ENV, user_agent
 from wslcb_licensing_tracker.engine import create_engine_from_env, get_database_url, get_db
 
 PROD = "postgresql+asyncpg://wslcb:wslcb@localhost/wslcb"
@@ -25,9 +33,92 @@ def clean(monkeypatch):
     return monkeypatch
 
 
-def test_get_database_url_default(clean):
-    """Unset, the localhost default: the CLI on the prod host relies on it."""
+class EngineRequestedError(Exception):
+    """Raised in place of building an engine; its message is the URL asked for."""
+
+
+@pytest.fixture
+def no_engine(clean):
+    """No test using this can connect: building an engine raises instead."""
+
+    def refuse(url, **_kwargs):
+        raise EngineRequestedError(url)
+
+    clean.setattr(engine, "create_async_engine", refuse)
+    return clean
+
+
+@pytest.fixture
+def checkout(no_engine, tmp_path):
+    """The code runs from a tree without a ``REVISION``, with the URL unset."""
+    no_engine.setattr(config, "CODE_ROOT", tmp_path)
+    return tmp_path
+
+
+@pytest.fixture
+def release(checkout):
+    """The code runs from a deploy release, with the URL unset."""
+    (checkout / "REVISION").write_text("0123456789ab\n")
+    return checkout
+
+
+def test_unset_in_a_checkout_refuses_in_one_line(checkout):
+    with pytest.raises(SystemExit) as refusal:
+        get_database_url()
+    message = refusal.value.code
+    assert DATABASE_URL_ENV in message
+    assert "\n" not in message
+
+
+def test_unset_in_a_release_is_this_hosts_database(release):
+    """Production's CLI runs from shells that don't load ``/etc/…/.env``."""
     assert get_database_url() == PROD
+
+
+def test_the_cli_refuses_from_a_checkout(checkout):
+    result = CliRunner().invoke(main, ["db", "check"])
+    assert isinstance(result.exception, SystemExit), repr(result.exception)
+    assert result.exit_code == 1
+    assert DATABASE_URL_ENV in result.output
+
+
+def test_the_cli_keeps_the_default_in_a_release(release):
+    result = CliRunner().invoke(main, ["db", "check"])
+    assert isinstance(result.exception, EngineRequestedError), repr(result.exception)
+    assert str(result.exception) == PROD
+
+
+@pytest.mark.asyncio
+async def test_the_web_refuses_from_a_checkout(checkout):
+    with pytest.raises(SystemExit, match=DATABASE_URL_ENV):
+        async with lifespan(app):
+            pass
+
+
+@pytest.mark.asyncio
+async def test_the_web_keeps_the_default_in_a_release(release):
+    with pytest.raises(EngineRequestedError) as requested:
+        async with lifespan(app):
+            pass
+    assert str(requested.value) == PROD
+
+
+def test_a_command_without_a_database_runs_unset(checkout):
+    result = CliRunner().invoke(main, ["ops", "user-agent"])
+    assert result.exit_code == 0, result.output
+    assert result.stdout == user_agent() + "\n"
+
+
+def test_the_sample_env_never_names_the_release_default():
+    """A copied ``.env.example`` must not put a checkout back on production (#319)."""
+    sample = (config.CODE_ROOT / ".env.example").read_text(encoding="utf-8")
+    values = [
+        line.partition("=")[2]
+        for line in sample.splitlines()
+        if line.lstrip("# ").startswith(f"{DATABASE_URL_ENV}=")
+    ]
+    assert len(values) == 1
+    assert make_url(values[0]).database != make_url(PROD).database
 
 
 def test_get_database_url_from_env(clean):
@@ -42,10 +133,11 @@ def test_get_database_url_ignores_a_leftover_legacy_name(clean):
     assert get_database_url().endswith("/db_test")
 
 
-def test_get_database_url_legacy_only_is_the_default(clean):
+def test_get_database_url_legacy_only_is_unset(checkout, monkeypatch):
     """#244: the pre-#204 ``DATABASE_URL`` alone is no longer read."""
-    clean.setenv("DATABASE_URL", "postgresql+asyncpg://user:pw@host/legacy")
-    assert get_database_url() == PROD
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://user:pw@host/legacy")
+    with pytest.raises(SystemExit, match=DATABASE_URL_ENV):
+        get_database_url()
 
 
 def test_get_database_url_set_but_empty_is_not_the_default(clean):

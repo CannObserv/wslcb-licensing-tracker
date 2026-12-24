@@ -73,6 +73,16 @@ class TestDefaultDataDir:
         (tmp_path / "REVISION").write_text("0123456789ab\n")
         assert config.default_data_dir(tmp_path) == config.RELEASE_DATA_DIR
 
+    def test_a_release_is_a_tree_with_a_revision_file(self, tmp_path):
+        """An empty one counts: data and database (#319) must agree on what a release is."""
+        assert not config.is_release(tmp_path)
+        (tmp_path / "REVISION").touch()
+        assert config.is_release(tmp_path)
+        assert config.default_data_dir(tmp_path) == config.RELEASE_DATA_DIR
+
+    def test_this_tree_is_not_a_release(self):
+        assert not config.is_release()
+
     def test_the_release_default_is_outside_srv(self):
         assert str(config.RELEASE_DATA_DIR) == "/var/lib/wslcb-licensing-tracker/data"
 

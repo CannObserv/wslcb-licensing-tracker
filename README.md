@@ -247,7 +247,7 @@ wslcb-licensing-tracker/
 │   ├── test_admin_users_pg.py   # Admin user route DB logic (require the test DB)
 │   ├── test_admin_endorsements.py # Admin endorsement/substance route tests
 │   ├── test_data_migration.py   # Run-once data migration framework tests
-│   ├── test_engine.py      # Async engine factory tests
+│   ├── test_engine.py      # Async engine factory tests; unset URL: a release defaults, a checkout refuses (#319)
 │   ├── test_db.py            # Location/source/provenance helper tests
 │   ├── test_schema.py        # Alembic migration tests (require the test DB)
 │   ├── test_pipeline.py      # Ingestion pipeline tests (require the test DB)
@@ -303,7 +303,7 @@ wslcb-licensing-tracker/
 │   ├── test_no_channel_urls.py  # No live Mayfly channel URL in any tracked file (#181)
 │   ├── test_docs_layout.py      # Dated docs stay in docs/specs/ + docs/plans/, not docs/superpowers/ (#176)
 │   ├── test_skill_listing.py    # .claude/settings.json skillOverrides: keys name real skills; delegated + kept skills stay listed/callable (#268)
-│   ├── test_docs_production_cli.py # AGENTS.md + docs/ commands run the live release's CLI, never the checkout's (#297)
+│   ├── test_docs_production_cli.py # AGENTS.md + docs/ commands run the live release's CLI, never the checkout's (#297); a checkout command sets the database URL (#319)
 │   ├── test_docs_checkin_keys.py # MONITORING.md § Key rotation names every co-wslcb check-in key copy, mode, recipe + check (#241)
 │   ├── test_infra_memory_pressure.py # infra/ memory-pressure configs, SocratiCode pin agreement + loopback recreate (#175, #180, #222)
 │   ├── test_infra_web_unit.py    # wslcb-licensing-tracker-web starts after Postgres, never bound to its lifetime (#184)
@@ -383,19 +383,19 @@ npm ci
 
 ### Configure the database
 
-Create `.env` at the repo root and set your PostgreSQL connection URL:
+The CLI, the web app and `alembic` read the PostgreSQL URL from the environment,
+and refuse to run without it: a checkout has no default database, and none of
+them loads a `.env` file. Set it in the shell that runs the commands below, then
+apply the schema:
 
 ```bash
-# .env (gitignored)
-CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=postgresql+asyncpg://user:password@localhost/wslcb
+export CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=postgresql+asyncpg://user:password@localhost/wslcb
+export CO_WSLCB_LICENSING_TRACKER_CONTACT_EMAIL=you@example.com   # the scrape identifies itself by it
+uv run alembic upgrade head
 ```
 
-Apply the schema. `alembic` reads the URL from the environment only, and
-refuses when it is unset (there is no default database):
-```bash
-CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=postgresql+asyncpg://user:password@localhost/wslcb \
-  uv run alembic upgrade head
-```
+A repo-root `.env` (gitignored; start from `.env.example`) is for the tooling: the
+ship gate takes the test database's URL from it, and a deploy its `GH_TOKEN`.
 
 ### Run the initial scrape
 
@@ -455,7 +455,7 @@ journalctl -u wslcb-licensing-tracker-web.service       # web app logs
 
 ### Commands on the production host
 
-The sections below write `wslcb` for the CLI. In a dev checkout that is `uv run wslcb`; on the production host it is the live release's, `/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb`. There, a command that calls an outside service runs as its unit, which has the keys: `sudo systemctl start wslcb-licensing-tracker-task@backfill-addresses.service` ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#application-commands)).
+The sections below write `wslcb` for the CLI. In a dev checkout that is `uv run wslcb`, with `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL` set; on the production host it is the live release's, `/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb`. There, a command that calls an outside service runs as its unit, which has the keys: `sudo systemctl start wslcb-licensing-tracker-task@backfill-addresses.service` ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#application-commands)).
 
 ### Configuration
 
