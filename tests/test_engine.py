@@ -109,6 +109,18 @@ def test_a_command_without_a_database_runs_unset(checkout):
     assert result.stdout == user_agent() + "\n"
 
 
+def test_the_sample_env_never_names_the_release_default():
+    """A copied ``.env.example`` must not put a checkout back on production (#319)."""
+    sample = (config.CODE_ROOT / ".env.example").read_text(encoding="utf-8")
+    values = [
+        line.partition("=")[2]
+        for line in sample.splitlines()
+        if line.lstrip("# ").startswith(f"{DATABASE_URL_ENV}=")
+    ]
+    assert len(values) == 1
+    assert make_url(values[0]).database != make_url(PROD).database
+
+
 def test_get_database_url_from_env(clean):
     clean.setenv(DATABASE_URL_ENV, "postgresql+asyncpg://user:pw@host/db")
     assert get_database_url() == "postgresql+asyncpg://user:pw@host/db"
