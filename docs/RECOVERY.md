@@ -60,7 +60,7 @@ A rebuilt host needs these from their owners, not from GCS:
   new cluster), `…_ADDRESS_VALIDATOR_API_KEY` (from CannObserv/address-validator's
   owner), `…_ENABLE_ADDRESS_VALIDATION`.
 - The backup's own three files (below) — a fresh key from the GCP owner, the
-  check-in key from co-status — and the check-in key's three other copies
+  check-in key from co-status — and the check-in key's four other copies
   ([`MONITORING.md` § Key rotation](MONITORING.md#key-rotation)).
 - The repo-root `.env` (GitHub PATs, `…_TEST_DATABASE_URL`) and the deploy key.
 - A tailnet auth key (below).
@@ -240,11 +240,11 @@ sudo systemctl start wslcb-licensing-tracker-backup.service
 ```
 
 All three or none: half a configuration logs an ERROR naming what is missing
-and checks in nothing. **The key has three more copies** (scrape, classify,
-the disk sensor): restore them from this one with
+and checks in nothing. **The key has four more copies** (scrape, classify,
+the disk sensor, the drift check): restore them from this one with
 [`MONITORING.md` § Key rotation](MONITORING.md#key-rotation)'s `install`
 lines. Until then a missing scrape or classify copy fails that unit's start,
-and an empty copy, or a missing disk-sensor one, checks in nothing. A landed
+and an empty copy, or a missing disk-sensor or drift one, checks in nothing. A landed
 check-in shows in the journal only as httpx's
 `"HTTP/1.1 202 Accepted"`; the proof is the monitor's fresh last check-in.
 **Then see the alarm fire** before relying on it: narrow the monitor to

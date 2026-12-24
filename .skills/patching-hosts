@@ -96,4 +96,4 @@ exception not-restarter:wslcb-licensing-tracker-task@renew-addresses.service 202
 exception not-restarter:wslcb-licensing-tracker-task@classify-entities.service 2027-04-29 entity classification calls Jev and writes the database; it starts and restarts no service
 exception not-restarter:wslcb-licensing-tracker-task@compress-stragglers.service 2027-04-29 straggler compression gzips leftover archives in data/ and runs no subprocess; it starts and restarts no service
 exception not-restarter:wslcb-licensing-tracker-backup.service 2027-04-29 the backup runs pg_dump and uploads to GCS; it starts and restarts no service
-
+exception not-restarter:wslcb-licensing-tracker-drift.service 2027-04-29 the drift check reads GitHub and the host's files and checks in to co-status (#297); it starts and restarts no service

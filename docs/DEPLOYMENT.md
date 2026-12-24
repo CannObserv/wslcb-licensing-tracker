@@ -38,6 +38,7 @@ configures it. For a commit on `origin/main` whose CI passed, it:
 | `wslcb-licensing-tracker-compress-stragglers.timer` | Weekly `ingest compress-stragglers`: gzips any uncompressed snapshot/diff left in `data/`, Sunday 3:00 AM Pacific, ±5 min jitter (#200; was #138's disk hygiene) |
 | `cannobserv-disk-gc.timer` + `cannobserv-disk-headroom.timer` | The cohort's disk GC (daily 05:15 UTC) and headroom sensor (every 10 min), Provisioner's, installed by `maintaining-host-disk` under `/usr/local/lib`, configured in `/etc/cannobserv/disk-gc/` (#200): [`DISK_GC.md`](DISK_GC.md) |
 | `wslcb-licensing-tracker-backup.service` + `.timer` | Nightly DB dump + `data/` archive to GCS, 08:17 AM Pacific ±10 min; dynamic user, keys as credentials, co-status dead-man check-in (#185). Install, restore and drills: [`RECOVERY.md`](RECOVERY.md) — not part of the copy block below, as it needs its key files first |
+| `wslcb-licensing-tracker-drift.service` + `.timer` | Hourly: alerts when code merged to `main` waits undeployed past 8 h, or the host's units or host configs differ from the live release (#297). Enabled by hand, after its credentials: [`DRIFT.md`](DRIFT.md) |
 
 ### Task service instances
 

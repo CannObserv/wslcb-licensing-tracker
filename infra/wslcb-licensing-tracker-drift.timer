@@ -1,0 +1,16 @@
+# infra/wslcb-licensing-tracker-drift.timer — the drift check, hourly (deploying-releases).
+# The monitor expects a check-in every hour: one missed run is absorbed, two
+# alarm. Installed by the deploy; enabled only once the monitor exists. To keep
+# a lag on purpose, disable this timer and then pause the monitor: with the timer
+# alone stopped, the monitor pages missing (deploying-releases' drift.md).
+[Unit]
+Description=wslcb-licensing-tracker drift check, hourly
+
+[Timer]
+Unit=wslcb-licensing-tracker-drift.service
+OnBootSec=5min
+OnUnitActiveSec=1h
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

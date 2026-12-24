@@ -3,7 +3,7 @@
 The tenant has one check-in key, and this host holds a copy per unit. A
 rotation that misses a copy leaves that monitor answering 401, and a rebuild
 that misses one leaves a unit failing at start or silent. These tests read
-the repo, not the host: every `LoadCredential=checkin-key:` source under
+the repo, not the host: every `LoadCredential=` of the key under
 `infra/` must appear in the section with its mode, and so must the disk GC's
 copy, which lives outside `infra/` (the installed GC layer's unit, #200).
 """
@@ -20,7 +20,8 @@ HEADING = "## Key rotation"
 # renaming the heading can't leave the docs' links aimed at a dead anchor.
 ANCHOR = "MONITORING.md#" + re.sub(r"[^\w\- ]", "", HEADING[3:].lower()).replace(" ", "-")
 DISK_GC_KEY = "/etc/cannobserv/disk-gc/checkin.key"
-CREDENTIAL_RE = re.compile(r"^LoadCredential=checkin-key:(\S+)$", re.MULTILINE)
+# The drift check's credential is `status-checkin-key` (#297), the others' `checkin-key`.
+CREDENTIAL_RE = re.compile(r"^LoadCredential=(?:status-)?checkin-key:(\S+)$", re.MULTILINE)
 
 
 def _section() -> str:
@@ -48,7 +49,7 @@ def _row(section: str, path: str) -> str:
 
 def test_infra_loads_the_key_somewhere():
     """A guard over nothing passes vacuously: the regex must still find the units."""
-    assert len(_infra_key_paths()) >= 3
+    assert len(_infra_key_paths()) >= 4
 
 
 def test_every_infra_copy_is_in_the_table_at_0400():

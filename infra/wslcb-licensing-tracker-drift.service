@@ -1,0 +1,38 @@
+# infra/wslcb-licensing-tracker-drift.service — the drift check: does live lag main in code that runs? (deploying-releases)
+# Rendered once; the repo owns it after. It runs scripts/deploy_drift.py, which
+# install.sh --drift installs, against pyproject.toml's [tool.deploying-releases.drift].
+[Unit]
+Description=wslcb-licensing-tracker drift check: does live lag main in code that runs?
+# co-status is reached by its tailnet name.
+Wants=network-online.target
+After=network-online.target tailscaled.service
+
+[Service]
+Type=oneshot
+# No account of its own: the release is world-readable, and REVISION is 444.
+DynamicUser=yes
+WorkingDirectory=/srv/wslcb-licensing-tracker/live
+# The release WorkingDirectory= resolved, never python through live (#649).
+ExecStart=/bin/sh -c 'exec "$$(pwd -P)/.venv/bin/$$0" "$$@"' python scripts/deploy_drift.py
+SyslogIdentifier=%N
+Environment=PYTHONDONTWRITEBYTECODE=1
+# The hard stop: no GitHub call starts past 60 s, each bounded at 10 s, then
+# one 10 s check-in. Killed here, it sends nothing: silence, never a false ok.
+# No Restart=: the next hour is the retry, and the monitor's grace absorbs one.
+TimeoutStartSec=90
+
+# No env file at all: only the co-status key, root 0400 in a file of its own.
+# The empty fallback runs the check when the file is missing: it says it has
+# no key and exits 1.
+LoadCredential=status-checkin-key:/etc/wslcb-licensing-tracker/status-checkin.key
+SetCredential=status-checkin-key:\n
+# auth = "token": this host shares its anonymous GitHub budget (#308). Without a
+# token the check refuses to start (exit 2) before it asks GitHub anything. The
+# file is a copy of .env's GH_TOKEN: renew both (docs/DRIFT.md).
+LoadCredential=github-token:/etc/wslcb-licensing-tracker/github-token
+SetCredential=github-token:\n
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
