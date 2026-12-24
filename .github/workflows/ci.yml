@@ -1,6 +1,6 @@
 # CI on a clean runner (#287): `gate`, `attest` and `test`, the required
-# checks on main (ruleset 29370263). A gate, not a pipeline: the VM deploys by
-# the post-merge `git pull`.
+# checks on main (ruleset 29370263). A gate, not a pipeline: the VM deploys
+# with scripts/deploy.sh, which asks GitHub whether this run passed.
 #
 # The local-gate attestation (shipping-work's references/attestation.md): a
 # commit shipped through push.sh carries the commit status gate/local =

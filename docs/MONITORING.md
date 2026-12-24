@@ -98,9 +98,10 @@ sudo systemctl start wslcb-licensing-tracker-task@scrape.service   # optional: c
 ```
 
 The run reads as `exedev`, so code running as that user can read the key's
-private copy during a run. That adds no exposure: `exedev` already owns the
-checkout and the data the backup ships. Until all three are set the run logs `scrape
-check-in not configured` (a WARNING) or `half-configured` (an ERROR). A landed
+private copy during a run. That adds no exposure: `exedev` already deploys
+the code the run executes, and owns the data the backup ships. Until all three
+are set the run logs `scrape check-in not configured` (a WARNING) or
+`half-configured` (an ERROR). A landed
 check-in shows only as httpx's `"HTTP/1.1 202 Accepted"`; the proof is the
 monitor's fresh last check-in.
 

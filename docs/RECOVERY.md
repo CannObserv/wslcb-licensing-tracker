@@ -7,7 +7,7 @@ code; where this repo departs, the reason is stated. Dated drill results go in
 
 ## What is backed up
 
-| | Database | `./data/` archive |
+| | Database | `/var/lib/wslcb-licensing-tracker/data` archive |
 |---|---|---|
 | **What** | `pg_dump --format=custom` of `wslcb` (33.4 MB, 4.8 s on 2026-09-29) | Every file under `wslcb/licensinginfo/`, `wslcb/licensinginfo-diffs/`, `wslcb/licensinginfo-internet_archive/`, `remediation-backups/` |
 | **Not** | roles (cluster state — `wslcb` and `wslcb_backup` are recreated by hand) | `licensinginfo-replay/` (derived: `wslcb ingest generate-replay-extracts`), `data/*.md` |
@@ -185,8 +185,8 @@ Its report must read `t` for `login`, `inherit`, `no_password`,
 `reads_all_data`, `can_connect`, `f` elsewhere, and `0` for `unreadable`,
 `under_row_security`, `large_objects`.
 
-**Then the venv** must hold `google-cloud-storage`: `uv sync` in the checkout
-after the merge. **Then three files**, the keys `0400 root:root`, read only by
+**Then a release**, which the unit runs and which holds
+`google-cloud-storage`. **Then three files**, the keys `0400 root:root`, read only by
 systemd; the check-in key **empty** until the monitor exists, because a missing
 `LoadCredential=` source fails the start:
 
@@ -259,7 +259,7 @@ then try to overwrite and to delete it. Both must answer **403**. (An
 answers 412 whatever the grant.) As root, the one identity that can read the key:
 
 ```bash
-sudo bash -c "GOOGLE_APPLICATION_CREDENTIALS=/etc/wslcb-licensing-tracker/co-wslcb-backup.json .venv/bin/python -" <<'PY'
+sudo bash -c "GOOGLE_APPLICATION_CREDENTIALS=/etc/wslcb-licensing-tracker/co-wslcb-backup.json $(readlink -f /srv/wslcb-licensing-tracker/live)/.venv/bin/python -" <<'PY'
 from datetime import UTC, datetime
 from google.api_core.exceptions import Forbidden
 from google.cloud import storage
@@ -281,13 +281,17 @@ undeletable by design, they stay (five bytes each).
 
 ## Restore
 
-Run as root with the key, from the checkout (`sudo -i`, then):
+Run as root with the key (`sudo -i`, then), from a release: root owns its code,
+and `exedev` can write the checkout's. A rebuilt host has no `live` yet. As
+`exedev`, once `/srv/wslcb-licensing-tracker` exists (README's `install -d`),
+`scripts/deploy.sh --build-only` builds a release without a database or an env
+file; point `W` at that `releases/<sha12>`.
 
 ```bash
-cd /home/exedev/wslcb-licensing-tracker
+W=/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb
 export GOOGLE_APPLICATION_CREDENTIALS=/etc/wslcb-licensing-tracker/co-wslcb-backup.json
 export CO_WSLCB_LICENSING_TRACKER_BACKUP_BUCKET=co-gcs-wslcb-backup CO_WSLCB_LICENSING_TRACKER_ARCHIVE_BUCKET=co-gcs-wslcb-archive
-.venv/bin/wslcb ops restore --list                           # every host's dumps, both tiers
+$W ops restore --list                           # every host's dumps, both tiers
 ```
 
 **Name the source host.** `--latest` requires `--prefix HOST` and never
@@ -305,7 +309,7 @@ carries ownership and grants, not roles:
 ```bash
 sudo -u postgres createuser --login wslcb && sudo -u postgres psql -c "\password wslcb"
 sudo -u postgres createdb -O wslcb wslcb
-.venv/bin/wslcb ops restore --latest --prefix wslcb-licensing-tracker --into wslcb --run-as postgres
+$W ops restore --latest --prefix wslcb-licensing-tracker --into wslcb --run-as postgres
 sudo -u postgres psql -d wslcb < scripts/setup-backup-role.sql
 ```
 
@@ -324,11 +328,11 @@ directory; the file is written `O_EXCL`, `0600`, sha256- and
 2. Row counts match the dump's own: `pg_restore --data-only -f - <dump> | awk
    '/^COPY /{t=$2;n=0;next} /^\\\.$/{print t, n; next} {n++}'` against
    `SELECT count(*)` per table.
-3. `wslcb db check` is clean.
+3. `$W db check` is clean.
 
 **Then recover what came after the dump.** Restore the archive (below) first,
-then `wslcb ingest backfill-snapshots` and `wslcb ingest backfill-diffs`
-re-ingest every page scraped since — idempotent, duplicates are skipped — so
+then, as `exedev`, `$W ingest backfill-snapshots` and `$W ingest
+backfill-diffs` re-ingest every page scraped since — idempotent, duplicates are skipped — so
 scraped records are lost only back to the archive's last run. Address
 validations since the dump are lost; `backfill-addresses` re-runs them at the
 usual quota cost.
@@ -336,25 +340,26 @@ usual quota cost.
 ### The archive
 
 ```bash
-.venv/bin/wslcb ops restore-archive --prefix wslcb-licensing-tracker --into /root/data-restore [--path wslcb/licensinginfo/2026]
+$W ops restore-archive --prefix wslcb-licensing-tracker --into /root/data-restore [--path wslcb/licensinginfo/2026]
 ```
 
 Files land at their `data/`-relative paths under a private directory, `0600`,
-md5-checked, never over an existing file. Move them into `data/` as `exedev`
+md5-checked, never over an existing file. Move them into
+`/var/lib/wslcb-licensing-tracker/data/` as `exedev`
 (`chown -R exedev:exedev`, `0644`/`0755`), never over a live file: the archive
 is only ever *added* to.
 
 ## Drill
 
 Quarterly, and after any change to `backup.py`, `restore.py` or the unit. Into
-a scratch database, never `wslcb`:
+a scratch database, never `wslcb`. As root, with *Restore*'s `W` and exports:
 
 ```bash
 sudo -u postgres createdb -O wslcb wslcb_drill
-.venv/bin/wslcb ops restore --latest --prefix wslcb-licensing-tracker --into wslcb_drill --run-as postgres
+$W ops restore --latest --prefix wslcb-licensing-tracker --into wslcb_drill --run-as postgres
 CO_WSLCB_LICENSING_TRACKER_DATABASE_URL="$(sed -n 's|^CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=\(.*\)/wslcb$|\1/wslcb_drill|p' /etc/wslcb-licensing-tracker/.env)" \
-    .venv/bin/wslcb db check
-.venv/bin/wslcb ops restore-archive --prefix wslcb-licensing-tracker --into /root/drill-data --path remediation-backups
+    $W db check
+$W ops restore-archive --prefix wslcb-licensing-tracker --into /root/drill-data --path remediation-backups
 sudo -u postgres dropdb wslcb_drill; rm -r /root/drill-data
 ```
 

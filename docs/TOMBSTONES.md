@@ -59,7 +59,7 @@ entities as already restored. The #214 backup is
 `data/remediation-backups/2026-11-06-214/` (`IL` 30693, `IL IL` 30694).
 
 **The #261 pass on prod.** Back up first, under
-`data/remediation-backups/<date>-261/`. Run from the deploy checkout with
+`data/remediation-backups/<date>-261/`. Run from the checkout (its `data` is a link to production's) with
 `PG*` set from the production `.env`; never put a URL on the command line.
 A full reprocess rewrites every link, so the whole table is copied:
 
@@ -70,13 +70,14 @@ psql -X -c "\copy (SELECT * FROM record_entities ORDER BY record_id, role, posit
 psql -X -c "\copy (SELECT * FROM entity_classifications WHERE entity_id = 20239 ORDER BY id) TO '$D/entity_classifications_20239.csv' CSV HEADER"
 unset PGOPTIONS
 B=data/remediation-backups/2026-11-06-214
-.venv/bin/wslcb db restore-tombstones --backup $B --dry-run | tee "$D/restore-dry-run.txt"
-.venv/bin/wslcb db restore-tombstones --backup $B | tee "$D/restore.txt"
-.venv/bin/wslcb db reclassify-entities --dry-run | tee "$D/reclassify-dry-run.txt"
-.venv/bin/wslcb db reclassify-entities | tee "$D/reclassify.txt"
-.venv/bin/wslcb db reprocess-entities | tee "$D/reprocess.txt"   # ~11 min
+W=/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb
+$W db restore-tombstones --backup $B --dry-run | tee "$D/restore-dry-run.txt"
+$W db restore-tombstones --backup $B | tee "$D/restore.txt"
+$W db reclassify-entities --dry-run | tee "$D/reclassify-dry-run.txt"
+$W db reclassify-entities | tee "$D/reclassify.txt"
+$W db reprocess-entities | tee "$D/reprocess.txt"   # ~11 min
 psql -X -c "VACUUM (ANALYZE) record_entities"
-.venv/bin/wslcb db check | tee "$D/check.txt"
+$W db check | tee "$D/check.txt"
 ```
 
 Rehearsed on a prod copy (2026-11-27):

@@ -76,12 +76,13 @@ key file first; install them from [`MONITORING.md`](MONITORING.md).
 
 ```bash
 sudo install -m 0444 infra/sudoers.d-wslcb-healthcheck /etc/sudoers.d/wslcb-healthcheck
-sudo visudo -c
+sudo visudo -cf /etc/sudoers.d/wslcb-healthcheck
 ```
 
 Grants `exedev` passwordless `sudo /usr/bin/systemctl restart wslcb-licensing-tracker-web.service`.
 `0444`, not `0440`: the deploy compares host configs as `exedev`, and sudo
-refuses only a writable file (#297).
+refuses only a writable file (#297). Name the file: a bare `visudo -c` also
+checks modes, wants `0440`, and exits 1.
 
 ## After changing service files
 
@@ -159,14 +160,16 @@ fails the ingest. Also from the weekly timer, and by hand. A run:
 - writes a `classification_runs` row.
 
 ```bash
-uv run wslcb db classify-entities --dry-run      # count + est. cost; no calls, flag ignored
-uv run wslcb db classify-entities                # the timer's run; exit 1 on any failure
-uv run wslcb db classify-entities --refresh-model M | --refresh-all | --ids-file PATH  # paid
-uv run wslcb db ignore-jev [--model M] [--undo]  # reversible rollback; never bulk-delete jev rows
+W=/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb
+$W db classify-entities --dry-run      # count + est. cost; no calls, flag ignored
+sudo systemctl start wslcb-licensing-tracker-task@classify-entities.service  # the timer's run; fails on any failure
+$W db ignore-jev [--model M] [--undo]  # reversible rollback; never bulk-delete jev rows
 ```
 
-**One-off backfill** (#210, ≈ 2,700 requests): `--limit` above the entity
-count lifts the cap. Run it as a transient unit, so it outlives ssh:
+**With flags** (`--refresh-model M`, `--refresh-all`, `--ids-file PATH`: all
+paid), run a transient unit. It has the key and the flag, which a shell lacks,
+and outlives ssh. The one-off backfill (#210, ≈ 2,700 requests; `--limit`
+above the entity count lifts the cap):
 
 ```bash
 rel=$(readlink -f /srv/wslcb-licensing-tracker/live)   # the release, never python through live
@@ -253,38 +256,51 @@ A release's `REVISION` (its sha12, written by the deploy) wins; else this variab
 
 ### Application commands
 
+Production's CLI is the live release's. In a checkout, `uv run wslcb` reaches
+the same database whenever the URL is unset (the CLI's default is this host's
+`wslcb`), with whatever code is checked out: for dev, set the URL.
+
+A shell doesn't load `/etc/wslcb-licensing-tracker/.env`. The commands below
+need only the database and `data/`. One that calls out (`scrape`,
+`backfill-addresses`, `refresh-addresses`, `renew-addresses`,
+`classify-entities`) also needs its keys, flags and contact: start its
+`wslcb-licensing-tracker-task@` unit, or with flags a transient one (the
+backfill under Entity classification, above).
+
 ```bash
+W=/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb
+
 # Integrity
-uv run wslcb db check
-uv run wslcb db check --fix
+$W db check
+$W db check --fix
 
 # Data repair
-uv run wslcb db rebuild-links
-uv run wslcb db reprocess-endorsements [--code 394] [--record-id 12345] [--dry-run]
-uv run wslcb db reprocess-entities [--record-id 12345 ...] [--dry-run]   # --record-id repeatable (#269)
-uv run wslcb db seed-couple-splits [--dry-run] [--admin-email E]  # one-off: the approved #246 couple verdicts (#269); back up first (COUPLE_SPLITS.md); rerun is a no-op
-uv run wslcb db restore-tombstones --backup DIR [--dry-run] [--admin-email E]  # one-off: recreate non-names a pre-#261 reclassify purged (IL / IL IL from #214's backup) as tombstones (TOMBSTONES.md); rerun is a no-op
-uv run wslcb db reclassify-entities [--dry-run]   # regex rows + re-resolve classifications; drop regex-noise entities, unlink tombstones (#203, #206, #261)
-uv run wslcb db relink-entities [--dry-run]       # rebuild rule-made alias rows (format key, middle names), link keys + record-link parties; idempotent (#262, #263, #265)
-uv run wslcb db strip-wac-suffixes [--dry-run]    # one-off: rename/merge entities named '… PER WAC 314-…' (#211); commits only if verified
-uv run wslcb db ignore-jev [--model ID] [--undo] [--dry-run]  # reversible Jev rollback: entities fall back to manual/regex (#206)
+$W db rebuild-links
+$W db reprocess-endorsements [--code 394] [--record-id 12345] [--dry-run]
+$W db reprocess-entities [--record-id 12345 ...] [--dry-run]   # --record-id repeatable (#269)
+$W db seed-couple-splits [--dry-run] [--admin-email E]  # one-off: the approved #246 couple verdicts (#269); back up first (COUPLE_SPLITS.md); rerun is a no-op
+$W db restore-tombstones --backup DIR [--dry-run] [--admin-email E]  # one-off: recreate non-names a pre-#261 reclassify purged (IL / IL IL from #214's backup) as tombstones (TOMBSTONES.md); rerun is a no-op
+$W db reclassify-entities [--dry-run]   # regex rows + re-resolve classifications; drop regex-noise entities, unlink tombstones (#203, #206, #261)
+$W db relink-entities [--dry-run]       # rebuild rule-made alias rows (format key, middle names), link keys + record-link parties; idempotent (#262, #263, #265)
+$W db strip-wac-suffixes [--dry-run]    # one-off: rename/merge entities named '… PER WAC 314-…' (#211); commits only if verified
+$W db ignore-jev [--model ID] [--undo] [--dry-run]  # reversible Jev rollback: entities fall back to manual/regex (#206)
 
 # Backfill
-uv run wslcb ingest backfill-snapshots
-uv run wslcb ingest backfill-diffs [--section notifications] [--limit 100] [--dry-run]
+$W ingest backfill-snapshots
+$W ingest backfill-diffs [--section notifications] [--limit 100] [--dry-run]
 # Replay-generated provenance extracts (#154). ~43 min for the full corpus
 # (chain replay dominates). Idempotent; regenerate after a #151-style
 # remediation pass or any diff_replay change that alters reconstructed state.
-uv run wslcb ingest generate-replay-extracts [--section notifications] [--dry-run]
-uv run wslcb db cleanup-redundant
+$W ingest generate-replay-extracts [--section notifications] [--dry-run]
+$W db cleanup-redundant
 
 # Admin users
-wslcb admin add-user you@example.com
-wslcb admin list-users
-wslcb admin remove-user you@example.com
+$W admin add-user you@example.com
+$W admin list-users
+$W admin remove-user you@example.com
 
 # Data stragglers: any uncompressed snapshot/diff left in data/ (the weekly
 # timer's job; #200). Tooling garbage is the disk GC's: docs/DISK_GC.md.
-uv run wslcb ingest compress-stragglers --dry-run
-uv run wslcb ingest compress-stragglers
+$W ingest compress-stragglers --dry-run
+$W ingest compress-stragglers
 ```

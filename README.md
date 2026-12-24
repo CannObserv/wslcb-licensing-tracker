@@ -303,6 +303,7 @@ wslcb-licensing-tracker/
 │   ├── test_no_channel_urls.py  # No live Mayfly channel URL in any tracked file (#181)
 │   ├── test_docs_layout.py      # Dated docs stay in docs/specs/ + docs/plans/, not docs/superpowers/ (#176)
 │   ├── test_skill_listing.py    # .claude/settings.json skillOverrides: keys name real skills; delegated + kept skills stay listed/callable (#268)
+│   ├── test_docs_production_cli.py # AGENTS.md + docs/ commands run the live release's CLI, never the checkout's (#297)
 │   ├── test_docs_checkin_keys.py # MONITORING.md § Key rotation names every co-wslcb check-in key copy, mode, recipe + check (#241)
 │   ├── test_infra_memory_pressure.py # infra/ memory-pressure configs, SocratiCode pin agreement + loopback recreate (#175, #180, #222)
 │   ├── test_infra_web_unit.py    # wslcb-licensing-tracker-web starts after Postgres, never bound to its lifetime (#184)
@@ -452,6 +453,10 @@ journalctl -u wslcb-licensing-tracker-task@scrape.service   # scraper logs
 journalctl -u wslcb-licensing-tracker-web.service       # web app logs
 ```
 
+### Commands on the production host
+
+The sections below write `wslcb` for the CLI. In a dev checkout that is `uv run wslcb`; on the production host it is the live release's, `/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb`. There, a command that calls an outside service runs as its unit, which has the keys: `sudo systemctl start wslcb-licensing-tracker-task@backfill-addresses.service` ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#application-commands)).
+
 ### Configuration
 
 | Environment Variable | Default | Description |
@@ -502,7 +507,7 @@ All `/api/v1/` responses use a consistent JSON envelope: `{"ok": bool, "message"
 Admin routes are protected by exe.dev proxy authentication (`X-ExeDev-Email` / `X-ExeDev-UserID` headers). The first admin user must be bootstrapped via CLI:
 
 ```bash
-uv run wslcb admin add-user you@example.com
+wslcb admin add-user you@example.com
 ```
 
 ## License Type Normalization
@@ -531,7 +536,7 @@ Each location is standardized via an external address validation API into struct
 Locations are validated at scrape time. When a new record references an already-known address, it reuses the existing location row and skips the API call. Un-validated locations can be backfilled:
 
 ```bash
-uv run wslcb ingest backfill-addresses
+wslcb ingest backfill-addresses
 ```
 
 The daily timer runs `renew-addresses`, which also renews early from due-date peaks within the rolling 24h budget (#195; see [`docs/ADDRESS_VALIDATION.md`](docs/ADDRESS_VALIDATION.md#renewal-ttl--pacing)).
@@ -539,7 +544,7 @@ The daily timer runs `renew-addresses`, which also renews early from due-date pe
 To re-validate all locations (e.g., after the validation service is updated):
 
 ```bash
-uv run wslcb ingest refresh-addresses
+wslcb ingest refresh-addresses
 ```
 
 address-validator allows USPS 140 calls per rolling 24h (a $25/month budget, #245), so a full refresh runs past it within minutes, gets Google answers instead, and leaves the scrape hooks no budget for a day. To work through a list of locations at a sustainable pace, pass `--location-ids FILE --budget-reserve 40` and run it daily (see [ADDRESS_VALIDATION.md](docs/ADDRESS_VALIDATION.md)).
@@ -551,7 +556,7 @@ This is safe to interrupt — progress is committed in batches and each location
 To check the database for data quality issues:
 
 ```bash
-uv run wslcb db check
+wslcb db check
 ```
 
 This reports orphaned locations, broken foreign keys, un-enriched records, endorsement anomalies, and entity duplicates.
@@ -559,7 +564,7 @@ This reports orphaned locations, broken foreign keys, un-enriched records, endor
 To auto-fix safe issues (e.g., remove orphaned locations):
 
 ```bash
-uv run wslcb db check --fix
+wslcb db check --fix
 ```
 
 The original raw address string is always preserved in `locations.raw_address`. If the validation service is unavailable, the scrape completes normally and standardized fields remain empty until a future backfill.
@@ -639,14 +644,14 @@ Provenance is displayed on record detail pages as collapsed summary badges (e.g.
 To ingest historical records and repair broken data from archived HTML snapshots:
 
 ```bash
-uv run wslcb ingest backfill-snapshots
+wslcb ingest backfill-snapshots
 ```
 
 This runs a two-phase process:
 1. **Ingest** — insert new records from all archived snapshots (duplicates are safely skipped)
 2. **Repair** — fix broken ASSUMPTION records (empty business names) and CHANGE OF LOCATION records (missing locations)
 
-Safe to re-run at any time. Address validation is deferred; run `uv run wslcb ingest backfill-addresses` afterward to validate new locations.
+Safe to re-run at any time. Address validation is deferred; run `wslcb ingest backfill-addresses` afterward to validate new locations.
 
 ## Backups
 
@@ -655,9 +660,9 @@ files under `data/` to two GCS buckets, create-only, with a co-status dead-man
 check-in (#185). Install, restore and drills: [`docs/RECOVERY.md`](docs/RECOVERY.md).
 
 ```bash
-uv run wslcb ops restore --list                                   # dumps, both tiers
-uv run wslcb ops restore --latest --prefix HOST --download-only DIR
-uv run wslcb ops restore-archive --prefix HOST --into DIR [--path SUBPATH]
+wslcb ops restore --list                                   # dumps, both tiers
+wslcb ops restore --latest --prefix HOST --download-only DIR
+wslcb ops restore-archive --prefix HOST --into DIR [--path SUBPATH]
 ```
 
 ## Testing
