@@ -24,10 +24,12 @@ CHECKOUT_CLI = re.compile(
 )
 
 # A checkout command that opens the database, anywhere in a line (a table cell
-# too): the CLI with a subcommand, or the web.
+# too): the CLI with a subcommand, or the web. `.venv/bin/` counts only as a
+# relative path; after a directory it is a release's.
 NEEDS_URL = re.compile(
-    r"uv run (?:(?:wslcb|python -m wslcb_licensing_tracker\.cli) (?!ops\b)[a-z]"
-    r"|uvicorn wslcb_licensing_tracker)"
+    r"(?:uv run |(?<![\w/}])(?:\./)?\.venv/bin/)"
+    r"(?:(?:wslcb|python -m wslcb_licensing_tracker\.cli) (?!ops\b)[a-z]"
+    r"|(?:python -m )?uvicorn wslcb_licensing_tracker)"
 )
 URL_SET = re.compile(r"\bCO_WSLCB_LICENSING_TRACKER_DATABASE_URL=\S")
 
@@ -41,6 +43,8 @@ def _commands(text: str) -> list[tuple[int, str]]:
         if not line.endswith("\\"):
             commands.append((start, " ".join(parts)))
             parts = []
+    if parts:
+        commands.append((start, " ".join(parts)))
     return commands
 
 
@@ -71,6 +75,12 @@ def test_missing_url_sees_table_cells_continuations_and_exports():
     assert _missing_url("uv run wslcb db check") == [1]
     assert _missing_url(f"export {url}\nuv run wslcb db check") == []
     assert _missing_url(f"uv run wslcb db check\nexport {url}") == [1]
+    assert _missing_url(".venv/bin/wslcb db check") == [1]
+    assert _missing_url("`./.venv/bin/uvicorn wslcb_licensing_tracker.app:app`") == [1]
+    assert _missing_url("uv run python -m uvicorn wslcb_licensing_tracker.app:app") == [1]
+    assert _missing_url("uv run wslcb db check \\") == [1]
+    assert _missing_url(f"{RELEASE_CLI} db check") == []
+    assert _missing_url('"$rel/.venv/bin/python" -m wslcb_licensing_tracker.cli db check') == []
     assert _missing_url("uv run wslcb ops user-agent; `uv run wslcb` is prose") == []
 
 
