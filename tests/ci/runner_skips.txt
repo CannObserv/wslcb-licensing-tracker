@@ -19,6 +19,8 @@ tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[
 tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-backup.service]
 tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-backup.timer]
 tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-compress-stragglers.timer]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-drift.service]
+tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-drift.timer]
 tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-entity-classification.timer]
 tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-healthcheck.service]
 tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases[wslcb-licensing-tracker-healthcheck.timer]

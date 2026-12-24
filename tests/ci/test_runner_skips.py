@@ -139,3 +139,16 @@ def test_every_pinned_test_exists(entry: str) -> None:
     path, _, name = entry.partition("::")
     function = name.split("[")[0].split("::")[-1]
     assert f"def {function}(" in (REPO / path).read_text(encoding="utf-8"), entry
+
+
+def test_every_unit_has_its_installed_copy_skip_pinned():
+    """A new unit skips one more test on a runner (#297). An attested PR never runs
+    the suite there, so without this an unpinned unit first fails on main."""
+    prefix = "tests/deploy/test_deploy_units.py::test_the_installed_unit_is_the_live_releases["
+    pinned = {n.removeprefix(prefix)[:-1] for n in read_skip_pin(PIN) if n.startswith(prefix)}
+    units = {
+        p.name
+        for p in (REPO / "infra").iterdir()
+        if p.is_file() and p.suffix in {".service", ".timer"}
+    }
+    assert pinned == units
