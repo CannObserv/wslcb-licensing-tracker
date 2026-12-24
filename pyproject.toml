@@ -99,6 +99,8 @@ ignore = [
 # unused fixture args, late imports, private member access, nested with statements
 # Installed from deploying-releases' assets/tests, kept as the skill ships them (#297).
 "tests/deploy/test_deploy_{contract,units}.py" = ["S603", "S607", "FURB167"]
+# Its CI_JOBS test sources scripts/deploy_hooks.sh in bash, as the asset ships it (#300).
+"tests/ci/test_gate_workflow.py" = ["S603", "S607"]
 "tests/**/*.py" = [
     "S101",    # assert is the whole point of tests
     "ANN",     # type annotations not needed in tests
