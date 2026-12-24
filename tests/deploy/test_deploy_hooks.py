@@ -187,6 +187,25 @@ def test_the_web_verifies_on_its_nested_build(harness):
     assert f"{HEALTH} answers on {harness.build(harness.main[-1])}" in result.stdout + result.stderr
 
 
+def test_the_deploy_asks_github_with_the_shells_gh_token(harness):
+    """CI_AUTH=token (#308): the anonymous quota is shared, and often used up."""
+    pat = "stand-in-pat"
+    result = harness.deploy(DEPLOY_GITHUB_TOKEN="", GH_TOKEN=pat)
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out
+    assert "(GitHub asked with GH_TOKEN)" in out
+    assert pat not in out + harness.log.read_text()
+
+
+def test_a_shell_with_no_token_is_refused_before_the_build(harness):
+    """Never an anonymous request instead: a bare shell's rollback says why."""
+    result = harness.deploy(DEPLOY_GITHUB_TOKEN="")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "neither DEPLOY_GITHUB_TOKEN nor GH_TOKEN is set" in result.stdout + result.stderr
+    assert not harness.release(harness.main[-1]).exists()
+    assert not [c for c in harness.calls() if "api.github.com" in c]
+
+
 def test_a_current_database_is_not_upgraded(harness):
     result = harness.deploy()
     assert result.returncode == 0, result.stdout + result.stderr
