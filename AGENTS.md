@@ -158,7 +158,7 @@ scripts/build-css.sh        # manual CSS rebuild if changing templates or tailwi
 ```bash
 uv run pytest tests/ -v                     # run tests (--no-cov to skip coverage)
 scripts/deploy.sh                           # ship merged main: build, migrate, switch, verify
-W=/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb   # prod CLI; `uv run wslcb` = same DB, checkout code
+W=/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb   # prod CLI; a checkout's refuses unless …_DATABASE_URL is set
 $W db check [--fix]                         # integrity check
 $W db reprocess-endorsements                # [--code N] [--record-id N] [--dry-run]
 $W db rebuild-links                         # also backfills previous_location_id

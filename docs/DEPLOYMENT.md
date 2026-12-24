@@ -232,7 +232,7 @@ Worker count has no effect on data freshness — safe to scale workers freely.
 - `.venv/` keeps the dev group on purpose (#224): the test gate and pre-commit run from it, and `--no-dev` wouldn't stick anyway, because `uv run` reinstalls default groups. Audit it with `uv audit --frozen` (dev included), not `--no-dev`.
 - `node_modules/` holds jsdom, for `npm test` only; `wslcb-licensing-tracker-web` never loads it. After a `package-lock.json` change, run `npm ci`, then `npm audit` (#229).
 - All persistent data under `…_DATA_DIR` (Releases, above). Unset, it is `/var/lib/wslcb-licensing-tracker/data` in a release (one with a `REVISION`) and `<repo>/data` in a checkout.
-- Every env var is prefixed `CO_WSLCB_LICENSING_TRACKER_` (#204), and `.env.example` is the canonical list. `…_<name>` below abbreviates it. The pre-#204 names (`DATABASE_URL`, `WSLCB_BACKUP_BUCKET`, …) are no longer read (#244): set alone, they leave the variable unset — the CLI then targets the localhost `wslcb` default, and `alembic` refuses (#297).
+- Every env var is prefixed `CO_WSLCB_LICENSING_TRACKER_` (#204), and `.env.example` is the canonical list. `…_<name>` below abbreviates it. The pre-#204 names (`DATABASE_URL`, `WSLCB_BACKUP_BUCKET`, …) are no longer read (#244): set alone, they leave the variable unset. Unset, the database URL means this host's `wslcb` in a release; a checkout's CLI and web refuse (#319), and `alembic` refuses everywhere (#297).
 
 ### `…_BUILD_ID`
 
@@ -251,14 +251,14 @@ A release's `REVISION` (its sha12, written by the deploy) wins; else this variab
 | Drop-in or host config change | By hand: After changing service files, above. The memory-pressure configs (a slice drop-in, a sysctl conf, an earlyoom default): [`MEMORY_PRESSURE.md`](MEMORY_PRESSURE.md)'s four apply commands |
 | CSS change | `scripts/build-css.sh` (the pre-commit hook does this); the release ships the built file |
 | DB schema change, by hand | `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=… uv run alembic upgrade head`: `alembic` refuses an unset URL (#297) |
-| Test in a worktree | `uv run uvicorn wslcb_licensing_tracker.app:app --host 0.0.0.0 --port 8001 --log-config src/wslcb_licensing_tracker/log_config.json` |
+| Test in a worktree | `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=postgresql+asyncpg://wslcb:wslcb@localhost/wslcb_test uv run uvicorn wslcb_licensing_tracker.app:app --host 0.0.0.0 --port 8001 --log-config src/wslcb_licensing_tracker/log_config.json`. With no URL it refuses (#319). The tests truncate `wslcb_test`, so expect it nearly empty. Production's URL here would let its admin pages edit production with unmerged code |
 | Stale process on port 8000 | `sudo systemctl restart wslcb-licensing-tracker-web.service` — never kill manually |
 
 ### Application commands
 
-Production's CLI is the live release's. In a checkout, `uv run wslcb` reaches
-the same database whenever the URL is unset (the CLI's default is this host's
-`wslcb`), with whatever code is checked out: for dev, set the URL.
+Production's CLI is the live release's: with the URL unset, it uses this host's
+`wslcb`. A checkout has no default (#319): `uv run wslcb` exits with one line
+unless `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL` is set.
 
 A shell doesn't load `/etc/wslcb-licensing-tracker/.env`. The commands below
 need only the database and `data/`. One that calls out (`scrape`,

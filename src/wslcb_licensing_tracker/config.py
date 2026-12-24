@@ -48,13 +48,18 @@ def release_revision(root: Path | None = None) -> str | None:
     return revision or None
 
 
+def is_release(root: Path | None = None) -> bool:
+    """Whether *root* is a deploy release: the deploy leaves a ``REVISION`` file in it."""
+    return ((root or CODE_ROOT) / "REVISION").is_file()
+
+
 def default_data_dir(root: Path | None = None) -> Path:
     """``DATA_DIR`` when ``DATA_DIR_ENV`` is unset.
 
     ``RELEASE_DATA_DIR`` in a release, else ``<root>/data`` beside a checkout's code.
     """
     root = root or CODE_ROOT
-    return RELEASE_DATA_DIR if (root / "REVISION").is_file() else root / "data"
+    return RELEASE_DATA_DIR if is_release(root) else root / "data"
 
 
 @overload
