@@ -319,7 +319,7 @@ wslcb-licensing-tracker/
 │   ├── test_pytest_basetemp.py  # pytest keeps one basetemp, only for a failed run (#200)
 │   ├── test_warning_ratchet.py  # pyproject filterwarnings fail a run on a new RuntimeWarning / PytestWarning / own DeprecationWarning; one narrow starlette ignore, live only while httpx2 is absent (#216)
 │   ├── ci/                      # Guards for .github/workflows/ci.yml (#287)
-│   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions (cohort asset)
+│   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions, no Docker Hub image, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300)
 │   │   ├── test_ci_attestation.py   # `test` skips only for an attested branch push or human same-repo PR (evaluated `if:`s)
 │   │   ├── test_ci_test_job.py      # Triggers, host versions, Postgres service, full suite + skip pin, JS harness, SHA pins
 │   │   ├── test_tailwind_hook.py    # Under CI the Tailwind hook leaves its rebuild unstaged, so stale CSS fails
