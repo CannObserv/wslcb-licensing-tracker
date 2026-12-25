@@ -179,13 +179,17 @@ async def seed() -> dict[str, int]:
                 [{"email": e, "created_by": "seed"} for e in (admin, "second@example.org")],
             )
             await fail_log(conn, await start_log(conn), RuntimeError("seeded failure"))
-            await ingest_page(
-                conn,
-                _page(),
-                await start_log(conn),
-                source_type=SOURCE_TYPE_LIVE_SCRAPE,
-                captured_at=datetime(2025, 7, 20, tzinfo=UTC),
-            )
+            # The second pass finds the same page and ends `unchanged`; the last
+            # row is still running, which is what the dashboard then shows (#330).
+            for _ in range(2):
+                await ingest_page(
+                    conn,
+                    _page(),
+                    await start_log(conn),
+                    source_type=SOURCE_TYPE_LIVE_SCRAPE,
+                    captured_at=datetime(2025, 7, 20, tzinfo=UTC),
+                )
+            await start_log(conn)
             ids = await _review_states(conn, admin)
             ids["substance"] = await _endorsement_states(conn)
             for i in range(FILLER):
