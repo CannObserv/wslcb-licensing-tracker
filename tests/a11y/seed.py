@@ -2,7 +2,7 @@
 
 Run by ``conftest.py`` in its own process, with the live server's environment::
 
-    python -m tests.a11y.seed      # prints {"record_id": …, …} for the routes
+    python -m tests.a11y.seed      # prints {"linked": 1, "entity": 7, …} for pages.py
 
 It goes through the app's own ingest and review functions, so the pages show
 what production's would: every section and badge, an outcome link, an archived
