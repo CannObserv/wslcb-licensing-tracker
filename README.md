@@ -181,6 +181,7 @@ wslcb-licensing-tracker/
 ├── pyproject.toml          # Python project metadata, dependencies, ruff + pytest + coverage config (uv)
 ├── scripts/
 │   ├── build-css.sh            # Rebuild Tailwind output (run manually or via pre-commit)
+│   ├── ci_service.sh           # Starts CI's Postgres from the first registry that serves it: the skill's copy, never edited (#324)
 │   ├── deploy.sh               # Release deploy: deploying-releases' core, never edited (#297; see docs/DEPLOYMENT.md)
 │   ├── deploy_hooks.sh         # This repo's configuration for it
 │   ├── deploy_drift.py         # Hourly drift check, installed with the core, never edited (see docs/DRIFT.md)
@@ -326,9 +327,9 @@ wslcb-licensing-tracker/
 │   ├── deploy/                  # The deploy core's harness, contract, unit and hook tests, and the drift check's (#297)
 │   │   └── test_drift_runtime_paths.py # Templates, static files and migrations count as code that runs, though no unit names them
 │   ├── ci/                      # Guards for .github/workflows/ci.yml (#287)
-│   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions, no Docker Hub image, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300)
+│   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions, no Docker Hub image (ci_service.sh's included), ci_service.sh unedited, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300, #324)
 │   │   ├── test_ci_attestation.py   # `test` skips only for an attested branch push or human same-repo PR (evaluated `if:`s)
-│   │   ├── test_ci_test_job.py      # Triggers, host versions, Postgres service, full suite + skip pin, JS harness, SHA pins
+│   │   ├── test_ci_test_job.py      # Triggers, host versions, the step that starts Postgres, full suite + skip pin, JS harness, SHA pins
 │   │   ├── test_tailwind_hook.py    # Under CI the Tailwind hook leaves its rebuild unstaged, so stale CSS fails
 │   │   ├── test_runner_skips.py     # The skip pin's behaviour and the pin file's form
 │   │   └── runner_skips.txt         # Tests the runner skips (host-only), measured on a runner
@@ -684,7 +685,7 @@ npm test                             # JS tests (Node + jsdom), incl. the htmx h
 
 The htmx harness (`tests/js/test_htmx.js`, #232) runs the vendored htmx under jsdom (there's no browser on the host) against pages rendered from the real templates. Those pages are checked in under `tests/js/fixtures/`. After a template change, regenerate them with `uv run python -m tests.htmx_fixtures`; `tests/test_htmx_fixtures.py` fails until you do.
 
-**CI** (`.github/workflows/ci.yml`, #287) runs on PRs and pushes to `main`, a manual run and a daily schedule. `gate` runs `pre-commit run --all-files`. Under CI the Tailwind hook leaves its rebuild unstaged, so stale `static/css/tailwind.css` fails. `test` runs the whole suite against a Postgres 16 service, then `npm run test:js`. It skips for a commit whose `gate/local` attestation says the local gate already ran it. On a runner the host-only tests skip, and `pytest --expect-skips tests/ci/runner_skips.txt` fails the run if that set changes.
+**CI** (`.github/workflows/ci.yml`, #287) runs on PRs and pushes to `main`, a manual run and a daily schedule. `gate` runs `pre-commit run --all-files`. Under CI the Tailwind hook leaves its rebuild unstaged, so stale `static/css/tailwind.css` fails. `test` runs the whole suite against Postgres 16, then `npm run test:js`. `scripts/ci_service.sh` starts that Postgres, from `mirror.gcr.io` or, when it refuses the pull, ECR Public (#324). It skips for a commit whose `gate/local` attestation says the local gate already ran it. On a runner the host-only tests skip, and `pytest --expect-skips tests/ci/runner_skips.txt` fails the run if that set changes.
 
 The project follows **red/green TDD**: every new feature and bug fix starts with a failing test, then the minimum code to make it pass, then refactoring.
 
