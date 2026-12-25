@@ -121,7 +121,8 @@ def test_cadence_workflow_starts_its_own_checks() -> None:
     job = jobs["start-checks"]
     # Break any link here and the job is skipped: a green run, and CI still held.
     assert job["needs"] == "measure"
-    assert job["if"] == "needs.measure.outputs.pushed != ''"
+    # `!cancelled()`: it also runs when `measure` fails after its push (skills#865).
+    assert job["if"] == "${{ !cancelled() && needs.measure.outputs.pushed != '' }}"
     assert jobs["measure"]["outputs"]["pushed"] == "${{ steps.commit.outputs.pushed }}"
     commit = [step for step in jobs["measure"]["steps"] if step.get("id") == "commit"]
     assert len(commit) == 1
