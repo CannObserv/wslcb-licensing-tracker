@@ -80,11 +80,15 @@ The target, the guards and the rules on names, headers and headings: [`ACCESSIBI
 - **Focus — interactive rows:** The `<tr>` shows its link's focus:
   `focus-within:ring-2 focus-within:ring-co-purple focus-within:ring-offset-1`.
 - **Focus — inputs:** `focus:border-co-purple focus:ring-1 focus:ring-co-purple` (existing rule, now explicit).
-- **HTMX live regions:** All primary HTMX swap targets that display search results must have
-  `aria-live="polite" aria-atomic="false"`.
+- **HTMX live regions:** Never `aria-live` on a swap target: every row is read out (#330). Put an
+  empty `<p id="x-status" role="status" class="sr-only">` before it, `data-status="x-status"` on it,
+  and `data-status-text` on the one sentence inside it ("69 records found").
+  `static/js/htmx-status.js` copies the sentence over, and shows a message above the target of any
+  htmx request that fails.
 - **Status badges:** Always pair color with a shape/symbol cue inside `aria-hidden="true"`.
-- **Muted text:** Minimum `text-gray-600` for secondary/muted UI text (never `text-gray-400`
-  or `text-gray-500` on white backgrounds for readable text). Colored text on white or a `-50`
+- **Muted text:** `text-gray-600` by default. `text-gray-500` only on white (4.83:1), `bg-gray-50`
+  (4.63:1) or the page's `bg-slate-50`: it fails on `bg-gray-100` (4.39:1) and `bg-co-purple-50`
+  (4.31:1), hover included. Never `text-gray-400` for readable text. Colored text on white or a `-50`
   tint: `text-green-700` and `text-amber-700` or darker, and `text-red-700` on `bg-red-50`.
 - **`title` attributes:** Do not use — inaccessible to keyboard and touch users. Surface
   the information in visible UI instead.
@@ -111,6 +115,8 @@ The target, the guards and the rules on names, headers and headings: [`ACCESSIBI
 
 ## Flash Banners (Admin)
 
-- All flash banner `<div>`s must have class `js-flash-banner`.
-- Include an inline `×` close button.
-- Auto-dismiss logic in `admin/base.html` fades them out after 5 seconds.
+- Use the macro `flash_banner(text, tone)` in `partials/flash_banner.html`: `green` for done,
+  `amber` for a note, `red` for an error. Never write the markup by hand.
+- A banner stays until dismissed (#330). Never fade one out: people read at different speeds.
+- `static/js/flash.js` puts the text in after load, so a screen reader reads it out, and handles
+  the `×` button.

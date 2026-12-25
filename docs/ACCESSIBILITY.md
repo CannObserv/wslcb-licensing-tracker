@@ -18,6 +18,7 @@ Read by a script (`read-contract.sh --help` in the skill gives the grammar):
 - guard: lint | commit | uv run pytest --no-cov tests/a11y/test_a11y_static.py
 - guard: render | ship | uv run pytest --no-cov tests/a11y/test_a11y_render.py
 - guard: browser | ci | A11Y_TIERS=browser uv run --group browser pytest --no-cov tests/a11y/test_a11y_axe.py
+- guard: interaction | ci | A11Y_TIERS=browser uv run --group browser pytest --no-cov tests/a11y/test_opened_states.py
 - guard: other | commit | uv run pytest --no-cov tests/a11y/test_a11y_cli.py
 - manual: docs/ACCESSIBILITY.md#manual-checks
 <!-- /a11y:contract -->
@@ -32,26 +33,29 @@ already runs the whole suite, lint, render and CLI included.
 | lint | every control in template source has a name; no `title` carries information; images have `alt` | nothing |
 | render | the same names on rendered pages and htmx fragments, and every `for` / `aria-*` id resolves | test database |
 | browser | axe 4.14.1 on every page: contrast, roles, names, headings, link and target rules | test database, Playwright's Chromium |
+| interaction | the delete dialog, the License Type filter, banners and paging by keyboard, with axe on what is open; every page at 320 px; axe on the error pages and the signed-out view (#330) | as `browser` |
 | CLI | `wslcb --help` prints no colour, piped or under `NO_COLOR=1` | nothing |
 
-- **The browser tier runs in CI's `browser` job,** on every PR and every push
-  to `main`. It isn't in the local gate, so an attested PR still runs it, and
-  a deploy waits for it. In the whole suite it skips.
+- **The browser and interaction tiers run in CI's `browser` job,** on every PR
+  and every push to `main`. They aren't in the local gate, so an attested PR
+  still runs them, and a deploy waits for them. In the whole suite they skip.
+- **`tests/js/test_accessibility.js` is in the local gate:** the filter, the
+  result status and a failed htmx request, in jsdom.
 - **The pages come from the app.** `tests/a11y/pages.py` finds every HTML GET
   route and lists the rows and query strings to show each state with. A new
   route with parameters fails until it has a row there.
 - **The data comes from `tests/a11y/seed.py`,** through the app's own ingest
   and review functions, into a scratch database (`tests/scratch_db.py`). A
   state it doesn't make is a state nothing checks: add a row with a new state.
-- **The other files in `tests/a11y/` are the skill's copies.** Never edit
+- **`test_a11y_*.py`, `a11y_html.py` and `axe_check.py` are the skill's copies.** Never edit
   them: `check-copies.sh` compares them. The floors are in `conftest.py`.
 
-To run the browser tier here, install its Chromium once (about 300 MB, in
+To run both browser tiers here, install its Chromium once (about 300 MB, in
 `~/.cache/ms-playwright`; no apt package):
 
 ```bash
 uv run --group browser playwright install --only-shell chromium
-choom -n 800 -- env A11Y_TIERS=browser uv run --group browser pytest --no-cov tests/a11y/test_a11y_axe.py
+choom -n 800 -- env A11Y_TIERS=browser uv run --group browser pytest --no-cov tests/a11y/test_a11y_axe.py tests/a11y/test_opened_states.py
 ```
 
 It needs the test database URL in the environment, like the other PostgreSQL
@@ -69,8 +73,13 @@ clickable rows, badges, muted text, `title`. These come on top:
 | Every control has a name: `<label for>`, `aria-label` or `aria-labelledby`. A placeholder isn't one | 1.3.1, 4.1.2 | lint, render |
 | A control repeated down a list names its row: `aria-label="Remove {{ e.name }} from code {{ cm.code }}"` | 2.4.6 | lint for a name; which row, manual |
 | Every `<th>` has `scope`, and no header is empty: use `sr-only` text | 1.3.1 | browser for empty; `scope`, `tests/a11y/test_rules.py` |
-| A table's scroll wrapper is `relative overflow-x-auto`: `sr-only` text in it otherwise widens the page, and `overflow-hidden` cuts columns off | 1.4.10 | manual, at 320 px |
-| Text is at least 4.5:1 on its own background | 1.4.3 | browser |
+| A table's scroll wrapper is `relative overflow-x-auto`: `sr-only` text in it otherwise widens the page, and `overflow-hidden` cuts columns off. A form opened in a row sits in the row, not over the table | 1.4.10 | interaction |
+| Text is at least 4.5:1 on its own background | 1.4.3 | browser; on hover, `tests/a11y/test_rules.py` for gray-500 and red |
+| A dialog is a native `<dialog>` opened with `showModal()`, and focus returns to its button | 2.1.2, 2.4.3, 4.1.2 | interaction |
+| A pop-up of form controls is a disclosure button (`aria-expanded`, `aria-controls`) over a named `role="group"`. Escape closes it, and so does focus leaving it | 1.3.1, 2.4.11, 4.1.2 | `tests/js/test_accessibility.js`, interaction |
+| An htmx swap announces one sentence; a failed request says so | 4.1.3 | `tests/js/test_accessibility.js` |
+| A swap that removes the pressed link moves focus to the target (`tabindex="-1"`) | 2.4.3 | interaction |
+| A banner stays until dismissed | 2.2.1, 4.1.3 | interaction |
 | A link inside a sentence is underlined, not only coloured | 1.4.1 | browser |
 | Headings don't skip a level | 1.3.1 | browser |
 | The first link on a page skips to `#main`: `<main>`, or an admin page's content past its side nav | 2.4.1 | `tests/a11y/test_rules.py` |
@@ -82,14 +91,12 @@ clickable rows, badges, muted text, `title`. These come on top:
 
 ## Not covered
 
-No tier opens anything. The source viewer, the license-type dropdown, the
-delete dialog, an open `<details>` and a swapped result list are checked only
-in the state the page loads in. Also unswept:
+Checked only in the state the page loads in: an open source viewer, and any
+`<details>` but the endorsement list's two forms. Also unswept:
 
-- the error pages: a sweep fails on any answer but 200;
-- the signed-out view: the test server signs every request in as an admin;
-- colours on hover, and the contrast of a single character such as `×`: axe
-  reads neither;
+- what a screen reader says: every tier reads markup, so the manual checks stand;
+- most colours on hover, and the contrast of a single character such as `×`:
+  axe reads neither;
 - FastAPI's own `/docs` and `/redoc`.
 
 ## Manual checks

@@ -149,6 +149,7 @@ wslcb-licensing-tracker/
 │   │   ├── users.html      # Admin user management
 │   │   └── audit_log.html  # Audit log
 │   └── partials/
+│       ├── flash_banner.html      # Admin flash banner macro (#330)
 │       ├── results.html           # Search results partial (HTMX)
 │       ├── record_table.html      # Shared record table (results + entity pages)
 │       ├── entities_results.html  # Entities results partial (HTMX)
@@ -167,6 +168,8 @@ wslcb-licensing-tracker/
 │   ├── js/
 │   │   ├── search.js       # Search page: section toggle, state→city fetch, endorsement dropdown
 │   │   ├── admin-endorsements.js  # Admin endorsements page
+│   │   ├── flash.js        # Admin banners: read out on load, kept until dismissed (#330)
+│   │   ├── htmx-status.js  # Every page: result count announced, failed htmx requests shown (#330)
 │   │   └── detail.js       # Record detail page: source viewer toggle
 │   └── images/             # Cannabis Observer brand assets (icon + wordmark SVGs)
 ├── data/                   # Persistent data (gitignored)
@@ -331,7 +334,8 @@ wslcb-licensing-tracker/
 │   │   ├── seed.py                  # Fills their scratch database through the app's own functions
 │   │   ├── conftest.py              # Their live server, floors and tags
 │   │   ├── test_pages.py            # The page list finds every router
-│   │   ├── test_rules.py            # Markup rules no copied tier holds: header scope, focus rings, skip link, aria-current, reduced motion
+│   │   ├── test_rules.py            # Markup rules no copied tier holds: header scope, focus rings, skip link, aria-current, reduced motion, hover contrast
+│   │   ├── test_opened_states.py    # Browser: dialog, filter, banners and paging by keyboard, 320 px, error + signed-out pages (#330)
 │   │   └── vendor/                  # axe-core, SHA-pinned
 │   ├── ci/                      # Guards for .github/workflows/ci.yml (#287)
 │   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions, no Docker Hub image (ci_service.sh's included), ci_service.sh unedited, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300, #324)
@@ -344,6 +348,7 @@ wslcb-licensing-tracker/
 │   ├── js/
 │   │   ├── test_detail.js       # Source viewer toggle JS tests (Node + jsdom)
 │   │   ├── htmx_harness.js      # Serves rendered fixtures + static/ to jsdom running the vendored htmx (#232)
+│   │   ├── test_accessibility.js # License Type disclosure, result status, failed htmx requests (#330)
 │   │   ├── test_htmx.js         # htmx behaviour: /entities OOB live search (#215), Back shows the URL's state (#231)
 │   │   └── fixtures/            # Pages rendered by tests/htmx_fixtures.py (regenerate, never hand-edit)
 │   └── fixtures/                # Minimal HTML fixtures for parser tests
