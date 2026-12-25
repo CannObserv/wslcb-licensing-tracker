@@ -26,7 +26,7 @@
         <div class="flex-1">
             <div class="font-semibold {{ outcome.css_text }}">{{ outcome.label }}
                 {% if outcome.confidence == 'medium' %}
-                <span class="ml-1 text-xs font-normal opacity-70">(medium confidence)</span>
+                <span class="ml-1 text-xs font-normal">(medium confidence)</span>
                 {% endif %}
             </div>
             <div class="text-sm {{ outcome.css_accent }} mt-0.5">{{ outcome.detail }}</div>
@@ -93,7 +93,7 @@
                     {% if record.std_address_line_2 %}<div>{{ record.std_address_line_2 }}</div>{% endif %}
                     <div>{{ record.std_city }}, {{ record.std_region }} {{ record.std_postal_code }}</div>
                     {% if record.business_location %}
-                    <div class="mt-1 text-xs text-gray-400">Source: {{ record.business_location }}</div>
+                    <div class="mt-1 text-xs text-gray-600">Source: {{ record.business_location }}</div>
                     {% endif %}
                     {% else %}
                     {{ record.business_location }}
@@ -110,7 +110,7 @@
                         {% endfor %}
                     </div>
                     {% else %}
-                    <span class="text-gray-400">{{ record.license_type }}</span>
+                    <span class="text-gray-600">{{ record.license_type }}</span>
                     {% endif %}
                 </dd>
             </div>
@@ -125,7 +125,7 @@
                 <dd class="mt-1">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Previous Location</div>
+                            <div class="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Previous Location</div>
                             <div class="text-sm font-medium text-gray-900">
                                 {% if record.prev_std_address_line_1 %}
                                 {{ record.prev_std_address_line_1 }}
@@ -136,7 +136,7 @@
                                 {% endif %}
                             </div>
                             {% if record.previous_business_location %}
-                            <div class="mt-2 text-xs text-gray-400">Source: {{ record.previous_business_location }}</div>
+                            <div class="mt-2 text-xs text-gray-600">Source: {{ record.previous_business_location }}</div>
                             {% endif %}
                         </div>
                         <div class="bg-co-purple-50 rounded-lg p-4 border border-co-purple-100">
@@ -151,7 +151,7 @@
                                 {% endif %}
                             </div>
                             {% if record.business_location %}
-                            <div class="mt-2 text-xs text-gray-400">Source: {{ record.business_location }}</div>
+                            <div class="mt-2 text-xs text-gray-600">Source: {{ record.business_location }}</div>
                             {% endif %}
                         </div>
                     </div>
@@ -163,13 +163,13 @@
                 <dd class="mt-1">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                            <div class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Seller (Previous)</div>
+                            <div class="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Seller (Previous)</div>
                             <div class="text-sm font-medium text-gray-900">{{ record.previous_business_name }}</div>
                             {% if record.entities.previous_applicant %}
                             <div class="text-sm text-gray-600 mt-1">{{ entity_links(record.entities.previous_applicant) }}</div>
                             {% endif %}
                             {% if record.has_additional_names %}
-                            <p class="mt-1 text-xs text-gray-400 italic">+ WSLCB source signaled additional entities may be on file</p>
+                            <p class="mt-1 text-xs text-gray-600 italic">+ WSLCB source signaled additional entities may be on file</p>
                             {% endif %}
                         </div>
                         <div class="bg-co-purple-50 rounded-lg p-4 border border-co-purple-100">
@@ -179,7 +179,7 @@
                             <div class="text-sm text-gray-600 mt-1">{{ entity_links(record.entities.applicant) }}</div>
                             {% endif %}
                             {% if record.has_additional_names %}
-                            <p class="mt-1 text-xs text-gray-400 italic">+ WSLCB source signaled additional entities may be on file</p>
+                            <p class="mt-1 text-xs text-gray-600 italic">+ WSLCB source signaled additional entities may be on file</p>
                             {% endif %}
                         </div>
                     </div>
@@ -191,7 +191,7 @@
                 <dd class="mt-1 text-sm text-gray-900">
                     {{ entity_links(record.entities.applicant) }}
                     {% if record.has_additional_names %}
-                    <p class="mt-1 text-xs text-gray-400 italic">+ WSLCB source signaled additional entities may be on file</p>
+                    <p class="mt-1 text-xs text-gray-600 italic">+ WSLCB source signaled additional entities may be on file</p>
                     {% endif %}
                 </dd>
             </div>
@@ -199,13 +199,13 @@
             <div class="md:col-span-2">
                 <dt class="text-sm font-medium text-gray-500">Applicant(s)</dt>
                 <dd class="mt-1 text-sm text-gray-900">
-                    <p class="text-xs text-gray-400 italic">+ WSLCB source signaled additional entities may be on file</p>
+                    <p class="text-xs text-gray-600 italic">+ WSLCB source signaled additional entities may be on file</p>
                 </dd>
             </div>
             {% endif %}
             <div>
                 <dt class="text-sm font-medium text-gray-500">First Scraped</dt>
-                <dd class="mt-1 text-sm text-gray-400">{{ record.scraped_at.strftime('%Y-%m-%dT%H:%M:%S') if record.scraped_at else '' }}</dd>
+                <dd class="mt-1 text-sm text-gray-600">{{ record.scraped_at.strftime('%Y-%m-%dT%H:%M:%S') if record.scraped_at else '' }}</dd>
             </div>
             {% if provenance and provenance.total > 0 %}
             <div class="md:col-span-2">
@@ -232,7 +232,7 @@
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-sky-50 text-sky-700 border border-sky-200"><span aria-hidden="true">🔧</span> Repaired</span>
                         {% endif %}
                         {% if provenance.first_date and provenance.last_date %}
-                        <span class="text-[11px] text-gray-400 ml-1">{% if provenance.first_date == provenance.last_date %}{{ provenance.first_date }}{% else %}{{ provenance.first_date }} – {{ provenance.last_date }}{% endif %}</span>
+                        <span class="text-[11px] text-gray-600 ml-1">{% if provenance.first_date == provenance.last_date %}{{ provenance.first_date }}{% else %}{{ provenance.first_date }} – {{ provenance.last_date }}{% endif %}</span>
                         {% endif %}
                     </div>
                     {% if provenance.total > 3 %}
@@ -303,7 +303,7 @@
                     <td class="px-4 py-3 text-sm">
                         <a href="/record/{{ r.id }}" class="hover:underline focus:outline-none" onclick="event.stopPropagation()">{{ r.record_date }}<span class="sr-only"> — {{ r.business_name }}, {{ r.section_type | section_label }}</span></a>
                         {% if outcome and outcome.linked_record_id == r.id %}
-                        <div class="text-xs text-green-600 font-medium mt-0.5">→ {{ outcome.label }} for this application</div>
+                        <div class="text-xs text-green-700 font-medium mt-0.5">→ {{ outcome.label }} for this application</div>
                         {% elif reverse_link and reverse_link.new_app_id == r.id %}
                         <div class="text-xs text-blue-600 font-medium mt-0.5">→ Original application</div>
                         {% endif %}
@@ -321,11 +321,11 @@
                             <span class="inline-block bg-gray-100 text-gray-700 rounded px-1.5 py-0.5 text-xs">{{ e }}</span>
                             {% endfor %}
                             {% if r.endorsements | length > 3 %}
-                            <span class="inline-block bg-gray-200 text-gray-500 rounded px-1.5 py-0.5 text-xs">+{{ r.endorsements | length - 3 }}</span>
+                            <span class="inline-block bg-gray-200 text-gray-600 rounded px-1.5 py-0.5 text-xs">+{{ r.endorsements | length - 3 }}</span>
                             {% endif %}
                         </div>
                         {% else %}
-                        <span class="text-gray-400">{{ r.license_type }}</span>
+                        <span class="text-gray-600">{{ r.license_type }}</span>
                         {% endif %}
                     </td>
                 </tr>

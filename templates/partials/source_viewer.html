@@ -11,16 +11,16 @@
         {{ source.source_label }}
       </span>
       {% if source.captured_at %}
-      <span class="text-gray-400">captured {{ source.captured_at.strftime('%Y-%m-%d') }}</span>
+      <span class="text-gray-600">captured {{ source.captured_at.strftime('%Y-%m-%d') }}</span>
       {% endif %}
       {% if source.snapshot_path %}
-      <span class="text-gray-400 break-all">{{ source.snapshot_path }}</span>
+      <span class="text-gray-600 break-all">{{ source.snapshot_path }}</span>
       {% endif %}
     </div>
     <button
       type="button"
       onclick="closeSourceViewer()"
-      class="flex-shrink-0 text-gray-400 hover:text-gray-700 font-medium leading-none"
+      class="flex-shrink-0 text-gray-600 hover:text-gray-700 font-medium leading-none"
       aria-label="Close source viewer"
     >✕</button>
   </div>

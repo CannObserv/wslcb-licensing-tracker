@@ -19,21 +19,21 @@ OUTCOME_STYLES: dict[str, dict[str, str]] = {
         "css_bg": "bg-green-50",
         "css_border": "border-green-200",
         "css_text": "text-green-800",
-        "css_accent": "text-green-600",
+        "css_accent": "text-green-700",
     },
     "discontinued": {
         "icon": "🚫",
         "css_bg": "bg-red-50",
         "css_border": "border-red-200",
         "css_text": "text-red-800",
-        "css_accent": "text-red-600",
+        "css_accent": "text-red-700",
     },
     "pending": {
         "icon": "⏳",
         "css_bg": "bg-amber-50",
         "css_border": "border-amber-200",
         "css_text": "text-amber-800",
-        "css_accent": "text-amber-600",
+        "css_accent": "text-amber-700",
     },
     "data_gap": {
         "icon": "📁",
@@ -47,7 +47,7 @@ OUTCOME_STYLES: dict[str, dict[str, str]] = {
         "css_bg": "bg-gray-50",
         "css_border": "border-gray-200",
         "css_text": "text-gray-600",
-        "css_accent": "text-gray-400",
+        "css_accent": "text-gray-600",
     },
 }
 

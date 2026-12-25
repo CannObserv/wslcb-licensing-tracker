@@ -175,12 +175,12 @@
                 <span class="text-xs text-gray-600 font-mono">{{ c.last_success_at.strftime('%Y-%m-%d %H:%M') ~ ' UTC' if c.last_success_at else '—' }}</span>
             </div>
             <div class="flex items-center justify-between px-4 py-2.5">
-                <span class="text-gray-700">Failures (7 d) <span class="text-xs text-gray-400">failed batches + errored runs</span></span>
+                <span class="text-gray-700">Failures (7 d) <span class="text-xs text-gray-600">failed batches + errored runs</span></span>
                 <span class="text-xs text-gray-600">{{ c.failures_7d }}</span>
             </div>
             {% if c.unfinished_runs %}
             <div class="flex items-center justify-between px-4 py-2.5">
-                <span class="text-gray-700">Unfinished runs <span class="text-xs text-gray-400">still running, or died</span></span>
+                <span class="text-gray-700">Unfinished runs <span class="text-xs text-gray-600">still running, or died</span></span>
                 <span class="text-xs font-medium text-amber-700">{{ c.unfinished_runs }}</span>
             </div>
             {% endif %}

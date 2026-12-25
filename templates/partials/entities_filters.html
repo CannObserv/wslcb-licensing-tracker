@@ -26,7 +26,7 @@
 
 {% macro sort_toggle(oob=false) %}
 <div class="flex gap-1 items-center" id="entities-sort"{% if oob %} hx-swap-oob="true"{% endif %}>
-    <span class="text-xs text-gray-400 mr-1">Sort:</span>
+    <span class="text-xs text-gray-600 mr-1">Sort:</span>
     <a href="/entities?{{ {"q": q, "type": entity_type, "subtype": subtype, "sort": "count"} | build_qs }}"
        class="px-3 py-1.5 rounded text-sm border transition
               {% if sort != 'name' %}bg-co-purple text-white border-co-purple{% else %}bg-white text-gray-600 border-gray-300 hover:border-co-purple hover:text-co-purple{% endif %}">
@@ -46,7 +46,7 @@
 <div id="entities-kinds"{% if oob %} hx-swap-oob="true"{% endif %}>
     {% if entity_type == 'organization' or subtype %}
     <div class="flex gap-1 items-center flex-wrap mt-3" role="group" aria-label="Organization kind">
-        <span class="text-xs text-gray-400 mr-1">Kind:</span>
+        <span class="text-xs text-gray-600 mr-1">Kind:</span>
         {% for val, label in [("", "All kinds")] + subtype_labels.items() | list %}
         {% set active = (subtype == val) %}
         <a href="/entities?{{ {"q": q, "sort": sort, "type": "organization", "subtype": val} | build_qs }}"

@@ -54,7 +54,7 @@
             {% set k = d.known[value] %}
             <span class="text-xs text-gray-500">exists: <a href="/entity/{{ k.id }}?stay=1" class="text-co-purple underline">#{{ k.id }}</a>{% if k.licences %}, licence {{ k.licences | join(', ') }}{% else %}, no printed records{% endif %}</span>
             {% elif value %}
-            <span class="text-xs text-gray-400">new entity</span>
+            <span class="text-xs text-gray-600">new entity</span>
             {% endif %}
         </div>
         {% endfor %}
