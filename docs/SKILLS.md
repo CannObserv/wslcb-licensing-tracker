@@ -15,6 +15,7 @@ Invoke a skill by name when the trigger phrase matches — the skill provides st
 | `deploying-releases` | "install the deploy core", "deploy hooks" (#297) |
 | `dispatching-parallel-agents` | 2+ independent tasks with no shared state |
 | `enforcing-architecture` | "add a fitness function", "enforce this contract", "lock this rule" (also invoked by `reviewing-architecture` on a `fitness` directive) |
+| `ensuring-accessibility` | "a11y", "WCAG", "a11y audit" — contract in [`ACCESSIBILITY.md`](ACCESSIBILITY.md) (#306) |
 | `init-socraticode` | "init socraticode", "set up code search", "index this project" — installs/enables the SocratiCode plugin + Qdrant and runs a full index |
 | `maintaining-host-disk` | "disk GC", "root disk is full", "install the disk GC", "retire disk hygiene" — the cohort's canonical disk GC + headroom sensor (#200) |
 | `managing-skills` | Add/update/remove skill repos (submodule + symlink) |
@@ -40,7 +41,7 @@ Every session pays for each listed skill's name + description; the body loads on
   - repo: `auditing-ci-cost`, `init-socraticode`, `maintaining-host-disk`, `orchestrating-issue-backlog`
   - built-in: `code-review`, `dataviz`, `fewer-permission-prompts`, `keybindings-help`, `ship-local` (`/ship`), `steward`
 - `name-only` — description dropped; Claude can still call it:
-  - repo: `coordinating-epics`, `deploying-releases`, `dispatching-parallel-agents`, `enforcing-architecture` (delegated to by `reviewing-architecture`), `managing-skills`, `subagent-driven-development`, `using-mayfly-chat`, `writing-skills`
+  - repo: `coordinating-epics`, `deploying-releases`, `dispatching-parallel-agents`, `enforcing-architecture` (delegated to by `reviewing-architecture`), `ensuring-accessibility` (by `writing-plans`, `coordinating-epics`), `managing-skills`, `subagent-driven-development`, `using-mayfly-chat`, `writing-skills`
   - built-in: `claude-api`, `run`, `simplify`, `workflow-authoring` (the Workflow tool loads it)
 - Everything else stays fully listed — on purpose for `loop`, `schedule`, `update-config` (triggered by the user's wording) and `curating-context` (weekly run).
 
@@ -50,7 +51,7 @@ Hiding drops a skill's phrases in Quick reference and its **Trigger** line, so t
 
 Audits a repository's GitHub Actions spend by measuring its cost shape first: a per-job billed-minute census computed from job timestamps, platform-incident days separated from the structural baseline, then a prescription that branches on whether the spend is job **count** or job **duration** — the levers for one are actively wrong for the other. Emits severity-tiered findings with a measured-or-estimated confidence label per finding, a path-filter replay gated on zero false skips, and a required non-levers section, then hands an accepted filter to `enforcing-architecture`. Needs an authenticated `gh` and `jq`.
 
-This project's workflows are `ci.yml` (#287: `gate`, `attest` and `test` on PRs and pushes to `main`, a manual run and a daily schedule) and the weekly `context-cadence.yml` measurement (#171). The scheduled work in `infra/` is host-side systemd timers (scrape, healthcheck, straggler compression), which Actions billing never sees. The repo is public, so standard runners bill nothing; the skill stays hidden from the listing (`/auditing-ci-cost`).
+This project's workflows are `ci.yml` (#287: `gate`, `attest`, `test` and `browser` on PRs and pushes to `main`, a manual run and a daily schedule) and the weekly `context-cadence.yml` measurement (#171). The scheduled work in `infra/` is host-side systemd timers (scrape, healthcheck, straggler compression), which Actions billing never sees. The repo is public, so standard runners bill nothing; the skill stays hidden from the listing (`/auditing-ci-cost`).
 
 **Trigger:** "audit CI", "CI cost", "Actions spend", "optimize CI", "why is CI so expensive".
 
@@ -64,7 +65,7 @@ Explores user intent, requirements, and design before any implementation. Produc
 
 One coordinator thread holds one epic; the operator implements each child in its own thread and returns to report. Each check-in verifies the child from evidence (merged, CI by job on the final SHA, live on the host), edits the epic body only through the skill's guarded editor, carries contract changes and notes to later children, re-scans for issues filed since the last check-in, re-checks blockers and gates, and posts a brief on the next child. Also creates an epic (from a design doc, a backlog plus a rule, or an audit) and closes or parks it. The coordinator never writes code. Needs an authenticated `gh` (PAT from repo-root `.env`) and python3 ≥ 3.9. Serial counterpart to `orchestrating-issue-backlog`.
 
-The CI leg reads `gate`, `attest` and `test` (`ci.yml`, #287) by job: on an attested PR head `test` reads `skipped`, and the merge commit's push run is the full one. "Live on the host" means deployed: `/api/v1/health`'s `data.build` is the merge commit's sha12, or a later one's.
+The CI leg reads `gate`, `attest`, `test` and `browser` (`ci.yml`, #287, #306) by job: on an attested PR head `test` reads `skipped`, and the merge commit's push run is the full one. "Live on the host" means deployed: `/api/v1/health`'s `data.build` is the merge commit's sha12, or a later one's.
 
 **Trigger:** "coordinate the epic", "burn down", "check-in", "I finished #N", "next issue", "what's next on the epic".
 
@@ -93,6 +94,12 @@ Routes 2+ independent tasks to parallel subagents using the Agent tool. Handles 
 Graduates an accepted architecture-review finding into an executable fitness function — picks the stack's tool (import-linter, dependency-cruiser, deptrac, module-size gate, or an OpenAPI drift guard), encodes the specific rule the finding fixed, adds the dev dependency, documents the contract in AGENTS.md, and wires it into the project's check surface as a reviewable diff. `reviewing-architecture` delegates here when a finding is accepted with a `fix + fitness` or bare `fitness` directive.
 
 **Trigger:** "add a fitness function", "enforce this contract", "lock this rule".
+
+## ensuring-accessibility
+
+Keeps the a11y contract in [`ACCESSIBILITY.md`](ACCESSIBILITY.md) and the tiers in `tests/a11y/` (#306). Four modes: `style` (contract + gaps), `audit`, `guard` (install tiers), `design-review` (done-when lines for a plan or issue). After a skills bump, run its `check-copies.sh`.
+
+**Trigger:** "a11y", "accessibility", "WCAG", "a11y audit" (hidden phrases: type `/ensuring-accessibility`).
 
 ## init-socraticode
 

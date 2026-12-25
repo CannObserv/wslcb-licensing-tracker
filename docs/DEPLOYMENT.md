@@ -20,6 +20,8 @@ configures it. For a commit on `origin/main` whose CI passed, it:
   scripts/deploy.sh <older-sha>    # roll back
   ```
 
+  A commit merged before #306 has no `browser` job, so CI reads as incomplete: roll back to it with `scripts/deploy.sh --skip-ci <older-sha>`.
+
 - **Its GitHub token (#308):** the deploy asks GitHub whether CI passed, with that PAT (`CI_AUTH=token`). A shell without `GH_TOKEN` is refused before anything is built, a rollback included. So is an expired PAT, and the message says so: replace it in `.env`. A shipping shell needs the same export, since the ship runs the deploy. The hooks never see the token. Anonymous requests aren't used: other hosts share this one's address, and often use up its 60 an hour. A narrower token (Actions: read on this repo alone), exported as `DEPLOY_GITHUB_TOKEN`, is used first.
 - **Its journal:** `journalctl -t wslcb-licensing-tracker-deploy`. Unit history from before the cutover stays under the old names (`journalctl -u wslcb-web`).
 - **Data:** `/var/lib/wslcb-licensing-tracker/data`. The checkout's `data` is a link to it (`.gitignore`'s `/data`).

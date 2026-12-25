@@ -43,7 +43,7 @@ Fixed hex values (not Tailwind classes) — visually distinct from brand accent.
 **Semantic — do NOT change to brand colors.**
 
 - **New Applications**: `border-blue-200`, `text-blue-600`/`text-blue-700`
-- **Approved**: `border-green-200`, `text-green-600`/`text-green-700`
+- **Approved**: `border-green-200`, `text-green-700`
 - **Discontinued**: `border-red-200`, `text-red-600`/`text-red-700`
 - **Neutral** (Total Records, Unique Businesses, etc.): `border-gray-200`, `text-gray-900`
 
@@ -61,7 +61,7 @@ Fixed hex values (not Tailwind classes) — visually distinct from brand accent.
   - CO Archive / CO Diff Archive: `bg-co-purple-50 text-co-purple border-co-purple-100`
   - Internet Archive: `bg-amber-50 text-amber-700 border-amber-200`
   - Repaired: `bg-sky-50 text-sky-700 border-sky-200`
-- **Entity classification badges** (#209): macro `badge(entity)` in `partials/classification_badge.html`, built by `display.classification_badge`. Pill shape and colours reuse the source chips: **Rules** (regex) = Manual's gray, **AI · NN%** (Jev; NN = person/organization confidence) = CO Archive purple, **Reviewed** (manual) = Live Scrape green. The `title` explains the source and flags a Jev type whose subtype came from the rules. Public wording stays vendor-neutral: no vendor or model id in text, `title` or `data-*`. Org subtype sits inside the type chip: `Organization · Trust`. Classes come from Python, which Tailwind doesn't scan, so keep them to classes already used in a template.
+- **Entity classification badges** (#209): macro `badge(entity)` in `partials/classification_badge.html`, built by `display.classification_badge`. Pill shape and colours reuse the source chips: **Rules** (regex) = Manual's gray, **AI · NN%** (Jev; NN = person/organization confidence) = CO Archive purple, **Reviewed** (manual) = Live Scrape green. The explanation (`title` in the dict, never the attribute) is visible on the entity page and `sr-only` in lists; it flags a Jev type whose subtype came from the rules. Public wording stays vendor-neutral: no vendor or model id in text or `data-*`. Org subtype sits inside the type chip: `Organization · Trust`. Classes come from Python, which Tailwind doesn't scan, so keep them to classes already used in a template.
 - **Provenance display**: collapsed badges with count + date range; `<details>` expands when >3 sources
 - **Search filter grid**: `grid-cols-1 md:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]`
 - **Search button**: always bottom-right of filter card (alongside "Clear filters" at bottom-left)
@@ -70,18 +70,22 @@ Fixed hex values (not Tailwind classes) — visually distinct from brand accent.
 
 ## Accessibility Rules
 
+The target, the guards and the rules on names, headers and headings: [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
+
 - **Emoji:** All decorative emojis must be wrapped in `<span aria-hidden="true">emoji</span>`.
   Never use bare emojis in template output. Exception: emoji in `aria-label` text is acceptable.
-- **Focus — interactive rows:** Rows with `tabindex="0" role="link"` must include
+- **Clickable rows:** The row holds a real `<a href>` (the business name, or the date) with
+  `onclick="event.stopPropagation()"`; the `<tr>`'s own `onclick` is for the mouse only. Never
+  `role="link"`, `tabindex` or `aria-label` on a `<tr>`: they hide the cells from a screen reader (#306).
+- **Focus — interactive rows:** The `<tr>` shows its link's focus:
   `focus-within:ring-2 focus-within:ring-co-purple focus-within:ring-offset-1`.
 - **Focus — inputs:** `focus:border-co-purple focus:ring-1 focus:ring-co-purple` (existing rule, now explicit).
 - **HTMX live regions:** All primary HTMX swap targets that display search results must have
   `aria-live="polite" aria-atomic="false"`.
-- **Row aria-label:** Clickable rows must have `aria-label="View record: [business name], [date]"`
-  (not just record ID).
 - **Status badges:** Always pair color with a shape/symbol cue inside `aria-hidden="true"`.
 - **Muted text:** Minimum `text-gray-600` for secondary/muted UI text (never `text-gray-400`
-  or `text-gray-500` on white backgrounds for readable text).
+  or `text-gray-500` on white backgrounds for readable text). Colored text on white or a `-50`
+  tint: `text-green-700` and `text-amber-700` or darker, and `text-red-700` on `bg-red-50`.
 - **`title` attributes:** Do not use — inaccessible to keyboard and touch users. Surface
   the information in visible UI instead.
 

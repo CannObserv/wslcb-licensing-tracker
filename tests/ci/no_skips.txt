@@ -1,0 +1,2 @@
+# CI's `browser` job passes this to --expect-skips (#306): no test may skip there.
+# Keep it empty. A skip means the axe tier didn't run.

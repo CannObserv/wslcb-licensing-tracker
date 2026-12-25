@@ -1,0 +1,111 @@
+# Accessibility
+
+What this repo puts in front of people, the standard it meets, the rules its
+templates follow, and the guard that holds each rule (#306). The
+`ensuring-accessibility` skill's `style` mode keeps it current; `audit` reads
+the contract below.
+
+## Contract
+
+Read by a script (`read-contract.sh --help` in the skill gives the grammar):
+`- key: value` lines only.
+
+<!-- a11y:contract -->
+- target: WCAG 2.2 AA
+- surface: jinja
+- surface: htmx
+- surface: cli
+- guard: lint | commit | uv run pytest --no-cov tests/a11y/test_a11y_static.py
+- guard: render | ship | uv run pytest --no-cov tests/a11y/test_a11y_render.py
+- guard: browser | ci | A11Y_TIERS=browser uv run --group browser pytest --no-cov tests/a11y/test_a11y_axe.py
+- guard: other | commit | uv run pytest --no-cov tests/a11y/test_a11y_cli.py
+- manual: docs/ACCESSIBILITY.md#manual-checks
+<!-- /a11y:contract -->
+
+There are no `trigger:` rows and no `a11y-gate.sh`: `scripts/pre-ship.sh`
+already runs the whole suite, lint, render and CLI included.
+
+## Guards
+
+| Tier | Holds | Needs |
+|---|---|---|
+| lint | every control in template source has a name; no `title` carries information; images have `alt` | nothing |
+| render | the same names on rendered pages and htmx fragments, and every `for` / `aria-*` id resolves | test database |
+| browser | axe 4.14.1 on every page: contrast, roles, names, headings, link and target rules | test database, Playwright's Chromium |
+| CLI | `wslcb --help` prints no colour, piped or under `NO_COLOR=1` | nothing |
+
+- **The browser tier runs in CI's `browser` job,** on every PR and every push
+  to `main`. It isn't in the local gate, so an attested PR still runs it, and
+  a deploy waits for it. In the whole suite it skips.
+- **The pages come from the app.** `tests/a11y/pages.py` finds every HTML GET
+  route and lists the rows and query strings to show each state with. A new
+  route with parameters fails until it has a row there.
+- **The data comes from `tests/a11y/seed.py`,** through the app's own ingest
+  and review functions, into a scratch database (`tests/scratch_db.py`). A
+  state it doesn't make is a state nothing checks: add a row with a new state.
+- **The other files in `tests/a11y/` are the skill's copies.** Never edit
+  them: `check-copies.sh` compares them. The floors are in `conftest.py`.
+
+To run the browser tier here, install its Chromium once (about 300 MB, in
+`~/.cache/ms-playwright`; no apt package):
+
+```bash
+uv run --group browser playwright install --only-shell chromium
+choom -n 800 -- env A11Y_TIERS=browser uv run --group browser pytest --no-cov tests/a11y/test_a11y_axe.py
+```
+
+It needs the test database URL in the environment, like the other PostgreSQL
+tests. `choom` makes Chromium the first thing an out-of-memory kill takes: this
+host has no swap and serves production.
+
+## Rules
+
+The visual and markup rules are in
+[`STYLE.md` § Accessibility Rules](STYLE.md#accessibility-rules): emoji, focus,
+clickable rows, badges, muted text, `title`. These come on top:
+
+| Rule | Criterion | Held by |
+|---|---|---|
+| Every control has a name: `<label for>`, `aria-label` or `aria-labelledby`. A placeholder isn't one | 1.3.1, 4.1.2 | lint, render |
+| A control repeated down a list names its row: `aria-label="Remove {{ e.name }} from code {{ cm.code }}"` | 2.4.6 | lint for a name; which row, manual |
+| Every `<th>` has `scope`, and no header is empty: use `sr-only` text | 1.3.1 | browser for empty; `scope`, `tests/a11y/test_rules.py` |
+| A table's scroll wrapper is `relative overflow-x-auto`: `sr-only` text in it otherwise widens the page, and `overflow-hidden` cuts columns off | 1.4.10 | manual, at 320 px |
+| Text is at least 4.5:1 on its own background | 1.4.3 | browser |
+| A link inside a sentence is underlined, not only coloured | 1.4.1 | browser |
+| Headings don't skip a level | 1.3.1 | browser |
+| The first link on a page skips to `#main`: `<main>`, or an admin page's content past its side nav | 2.4.1 | `tests/a11y/test_rules.py` |
+| `focus:outline-none` comes with a ring, on the control or its row | 2.4.7 | `tests/a11y/test_rules.py` |
+| The admin side nav marks its page with `aria-current` | 1.3.1 | `tests/a11y/test_rules.py` |
+| `animate-*` comes with `motion-reduce:animate-none` | none at AA; ours | `tests/a11y/test_rules.py` |
+| An `<iframe>` has a `title` saying what it holds | 4.1.2 | manual |
+| Back never restores a stale page: htmx keeps no history cache (#231) | 3.2.3 | `tests/js/test_htmx.js` |
+
+## Not covered
+
+No tier opens anything. The source viewer, the license-type dropdown, the
+delete dialog, an open `<details>` and a swapped result list are checked only
+in the state the page loads in. Also unswept:
+
+- the error pages: a sweep fails on any answer but 200;
+- the signed-out view: the test server signs every request in as an admin;
+- colours on hover, and the contrast of a single character such as `×`: axe
+  reads neither;
+- FastAPI's own `/docs` and `/redoc`.
+
+## Manual checks
+
+Owed by a change that adds or restructures one of these, and reported as **not
+done** until someone does them:
+
+| Change | Check |
+|---|---|
+| form, field, message | keyboard and screen reader on that form |
+| table, clickable row, row action | screen reader on the table; keyboard on the actions |
+| dialog, menu, disclosure | keyboard: focus moves in, Escape closes, focus returns |
+| badge, status, icon with meaning | screen reader speaks the state as a word |
+| live region, htmx swap | screen reader: one sentence, focus stays put |
+| long or tabular CLI output | screen reader in a terminal: the summary can be found |
+| layout | 320 px wide: no sideways scroll outside a table's own wrapper |
+
+A change to copy or colour alone owes none. Free pairs: VoiceOver with Safari,
+NVDA with Firefox.

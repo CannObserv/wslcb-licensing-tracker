@@ -165,6 +165,12 @@ class TestName:
     def test_defaults_to_this_process(self) -> None:
         assert scratch_db.name() == scratch_db.name(pid=os.getpid(), ns=scratch_db.pid_namespace())
 
+    def test_each_kind_has_a_name_the_sweep_knows(self):
+        names = {scratch_db.name(kind=k, pid=PID, ns=NS) for k in scratch_db.KINDS}
+        assert len(names) == len(scratch_db.KINDS)
+        swept = scratch_db.stale(sorted(names), ns=NS, own_pid=1, alive=lambda _: False)
+        assert swept == sorted(names)
+
     def test_the_namespace_is_this_processs_pid_namespace(self) -> None:
         assert scratch_db.pid_namespace() == Path("/proc/self/ns/pid").stat().st_ino
 

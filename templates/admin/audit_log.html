@@ -65,11 +65,11 @@
         <table class="w-full text-sm">
             <thead class="bg-gray-50 border-b border-gray-200">
                 <tr>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap">Timestamp</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Admin</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Action</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Target</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Details</th>
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap">Timestamp</th>
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Admin</th>
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Action</th>
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Target</th>
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Details</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
@@ -78,8 +78,7 @@
                     <td class="px-4 py-3 text-gray-500 whitespace-nowrap font-mono text-xs">
                         {{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') if row.created_at else '' }}
                     </td>
-                    <td class="px-4 py-3 text-gray-700 max-w-[12rem] truncate"
-                        title="{{ row.admin_email }}">{{ row.admin_email }}</td>
+                    <td class="px-4 py-3 text-gray-700 max-w-[12rem] break-all">{{ row.admin_email }}</td>
                     <td class="px-4 py-3">
                         <span class="inline-block bg-co-purple-50 text-co-purple text-xs font-mono
                                      px-2 py-0.5 rounded">
@@ -89,7 +88,7 @@
                     <td class="px-4 py-3 text-gray-600">
                         {{ row.target_type }}
                         {% if row.target_id is not none %}
-                        <span class="text-gray-400">#{{ row.target_id }}</span>
+                        <span class="text-gray-600">#{{ row.target_id }}</span>
                         {% endif %}
                     </td>
                     <td class="px-4 py-3 text-gray-600">
@@ -102,7 +101,7 @@
                                         overflow-x-auto whitespace-pre-wrap break-all">{{ row.details_parsed | tojson(indent=2) }}</pre>
                         </details>
                         {% else %}
-                        <span class="text-gray-300">—</span>
+                        <span class="text-gray-600">—</span>
                         {% endif %}
                     </td>
                 </tr>
@@ -119,8 +118,6 @@
            class="px-3 py-1.5 border border-gray-300 rounded text-gray-600 hover:bg-gray-50">
             &lsaquo; Prev
         </a>
-        {% else %}
-        <span class="px-3 py-1.5 border border-gray-200 rounded text-gray-300 cursor-default">&lsaquo; Prev</span>
         {% endif %}
 
         {% set start_page = [1, page - 2] | max %}
@@ -128,7 +125,7 @@
         {% if start_page > 1 %}
         <a href="{{ page_url(1) }}" class="px-3 py-1.5 border border-gray-300 rounded text-gray-600 hover:bg-gray-50">1</a>
         {% if start_page > 2 %}
-        <span class="px-2 text-gray-400">…</span>
+        <span class="px-2 text-gray-600">…</span>
         {% endif %}
         {% endif %}
 
@@ -142,7 +139,7 @@
 
         {% if end_page < total_pages %}
         {% if end_page < total_pages - 1 %}
-        <span class="px-2 text-gray-400">…</span>
+        <span class="px-2 text-gray-600">…</span>
         {% endif %}
         <a href="{{ page_url(total_pages) }}" class="px-3 py-1.5 border border-gray-300 rounded text-gray-600 hover:bg-gray-50">{{ total_pages }}</a>
         {% endif %}
@@ -152,14 +149,12 @@
            class="px-3 py-1.5 border border-gray-300 rounded text-gray-600 hover:bg-gray-50">
             Next &rsaquo;
         </a>
-        {% else %}
-        <span class="px-3 py-1.5 border border-gray-200 rounded text-gray-300 cursor-default">Next &rsaquo;</span>
         {% endif %}
     </nav>
     {% endif %}
 
     {% else %}
-    <div class="bg-white border border-gray-200 rounded-lg px-6 py-10 text-center text-gray-400 text-sm">
+    <div class="bg-white border border-gray-200 rounded-lg px-6 py-10 text-center text-gray-600 text-sm">
         {% if filter_action or filter_target_type or filter_admin_email or filter_date_from or filter_date_to %}
         No audit log entries match the current filters.
         {% else %}

@@ -28,13 +28,14 @@ UNITS_DIR=infra
 # Asked with the deploying shell's GH_TOKEN (or DEPLOY_GITHUB_TOKEN, used
 # first): other hosts share this one's address, and so its anonymous 60 requests
 # an hour (#308). A shell with neither is refused. Every main commit is a PR
-# merge commit, whose push run has gate, attest and test (test runs in full: a
-# merge commit is never attested, #287).
+# merge commit, whose push run has gate, attest, test and browser (test runs in
+# full: a merge commit is never attested, #287). `browser` is #306's: a commit
+# merged before it has no such job, so rolling back past it needs --skip-ci.
 CI=github
 CI_AUTH=token
 CI_WORKFLOW=ci.yml
 GITHUB_REPO="CannObserv/wslcb-licensing-tracker"
-CI_JOBS=(gate attest test)
+CI_JOBS=(gate attest test browser)
 
 PYTHON=/usr/bin/python3.12
 UV_WRAPPER=

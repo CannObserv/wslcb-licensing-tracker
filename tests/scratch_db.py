@@ -1,4 +1,6 @@
-"""The backup/restore rehearsal's scratch database: named, dropped, swept (#202).
+"""Scratch databases for the restore rehearsal (#202) and the a11y tiers (#306).
+
+Each is named, dropped and swept here.
 
 Ported from watcher's ``tests/ops/scratch_db.py`` (CannObserv/watcher#383) —
 the logic, not the transport. watcher drives asyncpg; this module, like the
@@ -38,7 +40,9 @@ from pathlib import Path
 
 from wslcb_licensing_tracker.backup import libpq_target
 
-SHAPE = re.compile(r"wslcb_test_restore_(?P<ns>\d+)_(?P<pid>\d+)")
+# One name per kind, so one pytest process can hold both at once.
+KINDS = ("restore", "a11y")
+SHAPE = re.compile(rf"wslcb_test_(?:{'|'.join(KINDS)})_(?P<ns>\d+)_(?P<pid>\d+)")
 
 INSUFFICIENT_PRIVILEGE = "42501"
 OBJECT_IN_USE = "55006"
@@ -52,7 +56,7 @@ HOLDERS = (
 )
 OWN_SCRATCH = (
     "SELECT datname FROM pg_database "
-    r"WHERE datname LIKE 'wslcb\_test\_restore\_%' AND pg_has_role(datdba, 'USAGE')"
+    rf"WHERE datname ~ '^wslcb_test_({'|'.join(KINDS)})_' AND pg_has_role(datdba, 'USAGE')"
 )
 
 _SQLSTATE = re.compile(r"^ERROR:\s+([0-9A-Z]{5}):", re.MULTILINE)
@@ -115,11 +119,11 @@ def pid_namespace() -> int:
     return Path("/proc/self/ns/pid").stat().st_ino
 
 
-def name(*, pid: int | None = None, ns: int | None = None) -> str:
-    """The scratch database name for one run."""
+def name(*, kind: str = "restore", pid: int | None = None, ns: int | None = None) -> str:
+    """The scratch database name for one run of one of ``KINDS``."""
     pid = os.getpid() if pid is None else pid
     ns = pid_namespace() if ns is None else ns
-    return f"wslcb_test_restore_{ns}_{pid}"
+    return f"wslcb_test_{kind}_{ns}_{pid}"
 
 
 def is_alive(pid: int) -> bool:

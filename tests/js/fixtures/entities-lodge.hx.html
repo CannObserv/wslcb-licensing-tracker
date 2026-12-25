@@ -38,7 +38,7 @@
 
 
 <div class="flex gap-1 items-center" id="entities-sort" hx-swap-oob="true">
-    <span class="text-xs text-gray-400 mr-1">Sort:</span>
+    <span class="text-xs text-gray-600 mr-1">Sort:</span>
     <a href="/entities?q=lodge&amp;type=organization&amp;subtype=tribe&amp;sort=count"
        class="px-3 py-1.5 rounded text-sm border transition
               bg-white text-gray-600 border-gray-300 hover:border-co-purple hover:text-co-purple">
@@ -55,7 +55,7 @@
 <div id="entities-kinds" hx-swap-oob="true">
     
     <div class="flex gap-1 items-center flex-wrap mt-3" role="group" aria-label="Organization kind">
-        <span class="text-xs text-gray-400 mr-1">Kind:</span>
+        <span class="text-xs text-gray-600 mr-1">Kind:</span>
         
         
         <a href="/entities?q=lodge&amp;sort=name&amp;type=organization"
@@ -131,7 +131,7 @@
         1 entity
     
     
-        <a href="/entities" class="ml-2 text-co-purple hover:text-co-purple-700">Clear filters</a>
+        <a href="/entities" class="ml-2 text-co-purple underline hover:text-co-purple-700">Clear filters</a>
     
 </div>
 
@@ -141,9 +141,9 @@
         <table class="min-w-full divide-y divide-gray-200 text-sm">
         <thead class="bg-gray-50">
             <tr>
-                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider w-full">Name</th>
-                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Type</th>
-                <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Records</th>
+                <th scope="col" class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider w-full">Name</th>
+                <th scope="col" class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Type</th>
+                <th scope="col" class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Records</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">

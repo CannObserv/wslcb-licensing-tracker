@@ -24,4 +24,5 @@ docs/MONITORING.md: co-status check-ins, the scrape drop-in + monitor fields (in
 docs/DRIFT.md: the drift table, credentials, pause + test alert (pyproject.toml, scripts/deploy_drift.py, infra/wslcb-licensing-tracker-drift.*)
 docs/RELAY.md: relay import + Mac install (relay.py, scripts/relay/, infra/wslcb-licensing-tracker-task@import-relayed.service.d/)
 docs/SKILLS.md: skill descriptions and trigger phrases (skills/)
+docs/ACCESSIBILITY.md: a11y contract, guards, rules (templates/, tests/a11y/, .github/workflows/ci.yml)
 docs/STYLE.md: brand colors and CSS conventions (static/, templates/)

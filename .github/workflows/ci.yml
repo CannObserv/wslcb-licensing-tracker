@@ -1,5 +1,5 @@
 # CI on a clean runner (#287): `gate`, `attest` and `test`, the required
-# checks on main (ruleset 29370263). A gate, not a pipeline: the VM deploys
+# checks on main (ruleset 29370263), and `browser` (#306). A gate, not a pipeline: the VM deploys
 # with scripts/deploy.sh, which asks GitHub whether this run passed.
 #
 # The local-gate attestation (shipping-work's references/attestation.md): a
@@ -9,7 +9,8 @@
 # JS harness), so `test` skips for that commit on a branch push or a human,
 # same-repo PR, and runs for everything else: every merge commit on main,
 # Dependabot's PRs, the cadence PR, a manual run and the daily schedule.
-# `gate` always runs. Guarded by tests/ci/.
+# `gate` always runs, and so does `browser`: the local gate has no browser.
+# Guarded by tests/ci/.
 name: CI
 
 on:
@@ -137,6 +138,40 @@ jobs:
         run: uv run alembic upgrade head
       - run: uv run pytest -rs --expect-skips tests/ci/runner_skips.txt
       - run: npm run test:js
+      - name: Postgres's log
+        if: ${{ failure() && steps.postgres.outcome == 'success' }}
+        run: docker logs postgres
+
+  # axe in headless Chromium over every page, on a seeded scratch database
+  # (docs/ACCESSIBILITY.md, #306). Never skipped for an attested commit: the
+  # VM's gate doesn't run it, so gate/local says nothing about it. Playwright is
+  # its own dependency group, and the empty skip pin makes a skip a failure.
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CO_WSLCB_LICENSING_TRACKER_TEST_DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/wslcb_test
+      CO_WSLCB_LICENSING_TRACKER_REQUIRE_PG_TESTS: "1"
+      A11Y_TIERS: browser
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --dev --group browser
+      - run: uv run --group browser playwright install --with-deps --only-shell chromium
+      - name: start Postgres
+        id: postgres
+        run: >-
+          bash "$GITHUB_WORKSPACE/scripts/ci_service.sh" --image postgres:16 --name postgres
+          --publish 5432:5432
+          --env POSTGRES_USER=ci --env POSTGRES_PASSWORD=ci
+          --env POSTGRES_DB=wslcb_test
+          --health-cmd "pg_isready -h 127.0.0.1 -U ci -d wslcb_test"
+      - run: >-
+          uv run --group browser pytest -rs --no-cov --expect-skips tests/ci/no_skips.txt
+          tests/a11y/test_a11y_axe.py
       - name: Postgres's log
         if: ${{ failure() && steps.postgres.outcome == 'success' }}
         run: docker logs postgres

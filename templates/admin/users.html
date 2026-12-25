@@ -8,7 +8,7 @@
     {% if error %}
     <div class="js-flash-banner bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-800">
         <span aria-hidden="true">⚠️</span> {{ error }}
-        <button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-red-600 hover:text-red-900 font-bold leading-none" aria-label="Dismiss">&times;</button>
+        <button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-red-700 hover:text-red-900 font-bold leading-none" aria-label="Dismiss">&times;</button>
     </div>
     {% endif %}
 
@@ -19,6 +19,7 @@
             <input
                 type="email"
                 name="email"
+                aria-label="Email of the new admin user"
                 required
                 placeholder="user@example.com"
                 class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm
@@ -33,15 +34,15 @@
     </div>
 
     {# ── User table ───────────────────────────────────────────────── #}
-    <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+    <div class="relative bg-white border border-gray-200 rounded-lg overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-gray-50 border-b border-gray-200">
                 <tr>
-                    <th class="text-left px-4 py-3 font-medium text-gray-600">Email</th>
-                    <th class="text-left px-4 py-3 font-medium text-gray-600">Role</th>
-                    <th class="text-left px-4 py-3 font-medium text-gray-600">Added</th>
-                    <th class="text-left px-4 py-3 font-medium text-gray-600">Added By</th>
-                    <th class="px-4 py-3"></th>
+                    <th scope="col" class="text-left px-4 py-3 font-medium text-gray-600">Email</th>
+                    <th scope="col" class="text-left px-4 py-3 font-medium text-gray-600">Role</th>
+                    <th scope="col" class="text-left px-4 py-3 font-medium text-gray-600">Added</th>
+                    <th scope="col" class="text-left px-4 py-3 font-medium text-gray-600">Added By</th>
+                    <th scope="col" class="px-4 py-3"><span class="sr-only">Actions</span></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
@@ -70,13 +71,13 @@
                             </button>
                         </form>
                         {% else %}
-                        <span class="text-xs text-gray-400 italic">you</span>
+                        <span class="text-xs text-gray-600 italic">you</span>
                         {% endif %}
                     </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="5" class="px-4 py-6 text-center text-gray-400 text-sm">
+                    <td colspan="5" class="px-4 py-6 text-center text-gray-600 text-sm">
                         No admin users found.
                     </td>
                 </tr>

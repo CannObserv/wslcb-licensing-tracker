@@ -31,11 +31,11 @@
         <div class="mt-1 text-3xl font-bold text-blue-700">{{ "{:,}".format(stats.new_application_count) }}</div>
     </a>
     <a href="/search?section_type=approved" class="block bg-white rounded-lg shadow-sm border border-green-200 p-5 hover:bg-green-50 transition">
-        <div class="text-sm font-medium text-green-600">Approved</div>
+        <div class="text-sm font-medium text-green-700">Approved</div>
         <div class="mt-1 text-3xl font-bold text-green-700">{{ "{:,}".format(stats.approved_count) }}</div>
     </a>
     <a href="/search?section_type=discontinued" class="block bg-white rounded-lg shadow-sm border border-red-200 p-5 hover:bg-red-50 transition">
-        <div class="text-sm font-medium text-red-600">Discontinued</div>
+        <div class="text-sm font-medium text-red-700">Discontinued</div>
         <div class="mt-1 text-3xl font-bold text-red-700">{{ "{:,}".format(stats.discontinued_count) }}</div>
     </a>
 </div>
@@ -59,7 +59,7 @@
         {% if stats.date_range and stats.date_range[0] %}
         <div class="mt-1 text-lg font-semibold text-gray-900">{{ stats.date_range[0] }} — {{ stats.date_range[1] }}</div>
         {% else %}
-        <div class="mt-1 text-lg text-gray-400">No data yet</div>
+        <div class="mt-1 text-lg text-gray-600">No data yet</div>
         {% endif %}
     </div>
 </div>
@@ -76,14 +76,14 @@
             <div class="text-xl font-bold text-gray-900">{{ "{:,}".format(p.total) }}</div>
         </a>
         <a href="/search?section_type=new_application&outcome_status=approved" class="block rounded-lg border border-green-200 p-3 hover:bg-green-50 transition">
-            <div class="text-xs font-medium text-green-600"><span aria-hidden="true">✅</span> Approved</div>
+            <div class="text-xs font-medium text-green-700"><span aria-hidden="true">✅</span> Approved</div>
             <div class="text-xl font-bold text-green-700">{{ "{:,}".format(p.approved) }}</div>
-            <div class="text-xs text-green-600">{{ "%.0f" | format(p.approved / p.total * 100) }}%</div>
+            <div class="text-xs text-green-700">{{ "%.0f" | format(p.approved / p.total * 100) }}%</div>
         </a>
         <a href="/search?section_type=new_application&outcome_status=pending" class="block rounded-lg border border-amber-200 p-3 hover:bg-amber-50 transition">
-            <div class="text-xs font-medium text-amber-600"><span aria-hidden="true">⏳</span> Pending</div>
+            <div class="text-xs font-medium text-amber-700"><span aria-hidden="true">⏳</span> Pending</div>
             <div class="text-xl font-bold text-amber-700">{{ "{:,}".format(p.pending) }}</div>
-            <div class="text-xs text-amber-600">{{ "%.0f" | format(p.pending / p.total * 100) }}%</div>
+            <div class="text-xs text-amber-700">{{ "%.0f" | format(p.pending / p.total * 100) }}%</div>
         </a>
         <a href="/search?section_type=new_application&outcome_status=unknown" class="block rounded-lg border border-gray-200 p-3 hover:bg-gray-50 transition">
             <div class="text-xs font-medium text-gray-500"><span aria-hidden="true">❓</span> Unknown</div>
@@ -91,9 +91,9 @@
             <div class="text-xs text-gray-500">{{ "%.0f" | format(p.unknown / p.total * 100) }}%</div>
         </a>
         <a href="/search?section_type=new_application&outcome_status=discontinued" class="block rounded-lg border border-red-200 p-3 hover:bg-red-50 transition">
-            <div class="text-xs font-medium text-red-600"><span aria-hidden="true">🚫</span> Discontinued</div>
+            <div class="text-xs font-medium text-red-700"><span aria-hidden="true">🚫</span> Discontinued</div>
             <div class="text-xl font-bold text-red-700">{{ "{:,}".format(p.discontinued) }}</div>
-            <div class="text-xs text-red-600">{{ "%.0f" | format(p.discontinued / p.total * 100) }}%</div>
+            <div class="text-xs text-red-700">{{ "%.0f" | format(p.discontinued / p.total * 100) }}%</div>
         </a>
         <a href="/search?section_type=new_application&outcome_status=data_gap" class="block rounded-lg border border-slate-200 p-3 hover:bg-slate-50 transition">
             <div class="text-xs font-medium text-slate-500"><span aria-hidden="true">📁</span> Data Gap</div>
@@ -101,7 +101,7 @@
             <div class="text-xs text-slate-500">{{ "%.0f" | format(p.data_gap / p.total * 100) }}%</div>
         </a>
     </div>
-    <p class="text-[11px] text-gray-400 mt-3">Note: Post-May 2025 NEW APPLICATION approvals not published by WSLCB due to a data transfer issue.</p>
+    <p class="text-[11px] text-gray-600 mt-3">Note: Post-May 2025 NEW APPLICATION approvals not published by WSLCB due to a data transfer issue.</p>
 </div>
 {% endif %}
 
@@ -113,7 +113,7 @@
         <div>
             <span class="text-gray-500">Status:</span>
             {% if stats.last_scrape['status'] == 'success' %}
-            <span class="ml-1 text-green-600 font-medium"><span aria-hidden="true">✓</span> Success</span>
+            <span class="ml-1 text-green-700 font-medium"><span aria-hidden="true">✓</span> Success</span>
             {% elif stats.last_scrape['status'] == 'error' %}
             <span class="ml-1 text-red-600 font-medium"><span aria-hidden="true">✗</span> Error</span>
             {% else %}

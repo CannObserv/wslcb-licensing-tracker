@@ -62,7 +62,7 @@
                     <a href="/entity/{{ item.entity_id }}" class="font-medium text-co-purple hover:text-co-purple-700 hover:underline">{{ item.name }}</a>
                     <div class="text-xs text-gray-500 mt-0.5">
                         Now: {{ f.answer_label(item.entity_type, item.entity_subtype) }}
-                        <span class="text-gray-400">({{ item.classification_source }})</span>
+                        <span class="text-gray-600">({{ item.classification_source }})</span>
                     </div>
                 </div>
                 <div class="flex flex-wrap gap-1">
@@ -78,7 +78,7 @@
             {% if item.flags %}
             <ul class="text-xs text-gray-700 space-y-0.5 list-none">
                 {% for flag in item.flags %}
-                <li><span class="font-medium">Flag:</span> {{ flag.reason }} <span class="text-gray-400">— {{ flag.flagged_by }}, {{ flag.created_at.strftime('%Y-%m-%d') if flag.created_at else '' }}</span></li>
+                <li><span class="font-medium">Flag:</span> {{ flag.reason }} <span class="text-gray-600">— {{ flag.flagged_by }}, {{ flag.created_at.strftime('%Y-%m-%d') if flag.created_at else '' }}</span></li>
                 {% endfor %}
             </ul>
             {% endif %}
@@ -90,7 +90,7 @@
                         {% if item.jev %}
                         {{ f.answer_label(item.jev.entity_type, item.jev.entity_subtype) }}
                         {% if item.jev.confidence is not none %}· {{ '%.0f' | format(item.jev.confidence * 100) }}%{% endif %}
-                        <span class="font-mono text-gray-400">{{ item.jev.model }}</span>
+                        <span class="font-mono text-gray-600">{{ item.jev.model }}</span>
                         {% else %}—{% endif %}
                     </dd>
                 </div>

@@ -16,6 +16,8 @@
     <script src="/static/js/htmx.min.js?v={{ build_id }}"></script>
 </head>
 <body class="h-full bg-gray-50">
+    <a href="#main"
+       class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:left-4 focus:top-3 focus:px-4 focus:py-2 focus:bg-white focus:rounded focus:text-sm focus:text-co-purple focus:outline-none focus:ring-2 focus:ring-co-purple">Skip to main content</a>
     <nav aria-label="Main navigation" class="bg-white border-b border-gray-200 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16 items-center">
@@ -32,7 +34,7 @@
                     {% if current_user %}
                     <a href="/entities" class="text-sm text-gray-600 hover:text-co-purple-700">Entities</a>
                     <a href="/admin/" class="text-sm text-co-purple hover:text-co-purple-700 font-medium">Admin</a>
-                    <span class="text-xs text-gray-400 font-mono hidden sm:inline">{{ current_user.email }}</span>
+                    <span class="text-xs text-gray-600 font-mono hidden sm:inline">{{ current_user.email }}</span>
                     {% endif %}
                 </div>
                 {# Mobile hamburger button #}
@@ -54,12 +56,12 @@
             {% if current_user %}
             <a href="/entities" class="block py-2 text-sm text-gray-600 hover:text-co-purple-700">Entities</a>
             <a href="/admin/" class="block py-2 text-sm text-co-purple hover:text-co-purple-700 font-medium">Admin</a>
-            <div class="py-1 text-xs text-gray-400 font-mono">{{ current_user.email }}</div>
+            <div class="py-1 text-xs text-gray-600 font-mono">{{ current_user.email }}</div>
             {% endif %}
         </div>
     </div>
     </nav>
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <main {% block main_target %}id="main" tabindex="-1"{% endblock %} class="focus:outline-none max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {% block content %}{% endblock %}
     </main>
     <footer class="border-t border-gray-200 mt-12">
@@ -72,12 +74,12 @@
                 </a>
                 <span aria-hidden="true">🌱🏛️🔍</span>
             </div>
-            <p class="text-xs text-gray-400 text-center">
+            <p class="text-xs text-gray-600 text-center">
                 Data sourced from the
                 <a href="https://licensinginfo.lcb.wa.gov/EntireStateWeb.asp" class="underline" target="_blank" rel="noopener noreferrer">WA State Liquor &amp; Cannabis Board</a>.
                 This is an unofficial tracker. Updated twice daily.
             </p>
-            <p class="text-[10px] text-gray-300 text-center font-mono">{{ build_id }}</p>
+            <p class="text-[10px] text-gray-600 text-center font-mono">{{ build_id }}</p>
         </div>
     </footer>
 <script>
