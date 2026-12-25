@@ -330,7 +330,8 @@ wslcb-licensing-tracker/
 │   │   ├── pages.py                 # Which pages the render and browser tiers sweep, from the app's routes
 │   │   ├── seed.py                  # Fills their scratch database through the app's own functions
 │   │   ├── conftest.py              # Their live server, floors and tags
-│   │   ├── test_pages.py            # The page list finds every router; every <th> has a scope
+│   │   ├── test_pages.py            # The page list finds every router
+│   │   ├── test_rules.py            # Markup rules no copied tier holds: header scope, focus rings, skip link, aria-current, reduced motion
 │   │   └── vendor/                  # axe-core, SHA-pinned
 │   ├── ci/                      # Guards for .github/workflows/ci.yml (#287)
 │   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions, no Docker Hub image (ci_service.sh's included), ci_service.sh unedited, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300, #324)
