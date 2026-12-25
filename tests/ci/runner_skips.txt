@@ -52,3 +52,6 @@ tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDR
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/etc/wslcb-licensing-tracker/.env]
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.claude/settings.local.json]
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.env]
+
+# The axe tier needs a browser: CI's `browser` job runs it, not `test` (#306).
+tests/a11y/test_a11y_axe.py::test_pages_have_no_axe_violations

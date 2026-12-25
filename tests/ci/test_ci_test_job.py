@@ -6,6 +6,8 @@
   harness (#232) see what the host sees.
 - `test` runs the whole suite against Postgres with REQUIRE_PG_TESTS=1 (a
   missing URL fails the session) and the runner's skip pin, then the JS harness.
+- `browser` runs axe over the pages in Chromium (#306), attested or not: the
+  local gate has no browser, so its attestation says nothing about this tier.
 - Every action is a commit SHA with its release tag in a comment.
 """
 
@@ -26,6 +28,10 @@ NODE = "26"
 # ECR Public, never Docker Hub (#324; held by test_gate_workflow.py).
 POSTGRES = "postgres:16"
 PYTEST = "uv run pytest -rs --expect-skips tests/ci/runner_skips.txt"
+AXE = (
+    "uv run --group browser pytest -rs --no-cov --expect-skips tests/ci/no_skips.txt "
+    "tests/a11y/test_a11y_axe.py"
+)
 PIN = re.compile(r"^[ \t]+(?:- )?uses: ([^@\s]+)@([0-9a-f]{40}) # v\d+\.\d+\.\d+$", re.MULTILINE)
 USES = re.compile(r"^[ \t]+(?:- )?uses:", re.MULTILINE)
 
@@ -58,8 +64,9 @@ def test_triggers(ci: dict) -> None:
 
 def test_the_required_contexts_are_the_job_ids(ci: dict) -> None:
     """Ruleset 29370263 requires `gate`, `attest` and `test` by check-run name,
-    which is the job id while no `name:` overrides it."""
-    assert set(ci["jobs"]) == {"gate", "attest", "test"}
+    which is the job id while no `name:` overrides it. `browser` isn't required
+    there; pr-merge.sh and deploy.sh read every job, so it holds both."""
+    assert set(ci["jobs"]) == {"gate", "attest", "test", "browser"}
     assert not [job for job in ci["jobs"].values() if "name" in job]
 
 
@@ -67,7 +74,7 @@ def test_every_job_runs_on_the_hosts_release(ci: dict) -> None:
     assert {job["runs-on"] for job in ci["jobs"].values()} == {RUNNER}
 
 
-@pytest.mark.parametrize("job", ["gate", "test"])
+@pytest.mark.parametrize("job", ["gate", "test", "browser"])
 def test_python_is_the_hosts_minor(ci: dict, job: str) -> None:
     (setup,) = _uses(ci, job, "astral-sh/setup-uv")
     assert setup["with"]["python-version"] == PYTHON
@@ -78,10 +85,10 @@ def test_node_is_the_hosts_major(ci: dict) -> None:
     assert str(setup["with"]["node-version"]) == NODE
 
 
-def _postgres_step(ci: dict) -> tuple[int, dict[str, list[str]]]:
-    """Where `test` starts Postgres, and the options it gives ci_service.sh."""
+def _postgres_step(ci: dict, job: str = "test") -> tuple[int, dict[str, list[str]]]:
+    """Where *job* starts Postgres, and the options it gives ci_service.sh."""
     ((at, step),) = [
-        (i, s) for i, s in enumerate(_steps(ci, "test")) if "ci_service.sh" in str(s.get("run"))
+        (i, s) for i, s in enumerate(_steps(ci, job)) if "ci_service.sh" in str(s.get("run"))
     ]
     assert step["id"] == "postgres"
     assert "if" not in step
@@ -123,8 +130,8 @@ def test_postgres_is_up_before_the_migration_and_its_log_outlives_a_failure(ci: 
 
 
 # Names the app never reads: gh's token and the steps' own, and the deploy
-# harness's switch (deploying-releases, #297).
-NOT_THE_APPS = frozenset({"GH_TOKEN", "REPO", "HEAD", "GNUBIN_REQUIRED"})
+# harness's switch (deploying-releases, #297) and the a11y tiers' (#306).
+NOT_THE_APPS = frozenset({"GH_TOKEN", "REPO", "HEAD", "GNUBIN_REQUIRED", "A11Y_TIERS"})
 
 
 def test_no_unprefixed_env_name(ci: dict) -> None:
@@ -170,6 +177,28 @@ def test_test_checks_out_the_skill_submodules(ci: dict) -> None:
     """The wrapper execs the vendored gate, and the knob tests read vendored skills."""
     (checkout,) = _uses(ci, "test", "actions/checkout")
     assert checkout["with"]["submodules"] == "recursive"
+
+
+def test_the_browser_job_runs_axe_and_may_not_skip(ci: dict) -> None:
+    """Every way the tier can skip (no switch, no Playwright, no database) is a
+    failure here: nothing else runs it (#306)."""
+    job = ci["jobs"]["browser"]
+    assert "if" not in job
+    assert "needs" not in job
+    assert job["env"]["A11Y_TIERS"] == "browser"
+    assert str(job["env"][f"{PREFIX}REQUIRE_PG_TESTS"]) == "1"
+    runs = _runs(ci, "browser")
+    install = "uv run --group browser playwright install --with-deps --only-shell chromium"
+    assert runs[-1] == AXE
+    assert runs.index("uv sync --dev --group browser") < runs.index(install) < runs.index(AXE)
+    pin = (REPO / "tests/ci/no_skips.txt").read_text(encoding="utf-8").splitlines()
+    assert not [line for line in pin if line.strip() and not line.startswith("#")]
+
+
+def test_the_browser_job_has_tests_postgres(ci: dict) -> None:
+    assert _postgres_step(ci, "browser")[1] == _postgres_step(ci, "test")[1]
+    url = f"{PREFIX}TEST_DATABASE_URL"
+    assert ci["jobs"]["browser"]["env"][url] == ci["jobs"]["test"]["env"][url]
 
 
 def test_every_action_is_a_sha_with_its_tag() -> None:
