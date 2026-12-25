@@ -250,7 +250,7 @@
                                 hx-on::before-request="if(!toggleSourceViewer(this,'{{ s.id }}'))event.preventDefault();"
                                 data-source-id="{{ s.id }}"
                                 aria-pressed="false"
-                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium {{ sd.get('css_bg', 'bg-gray-50') }} {{ sd.get('css_text', 'text-gray-600') }} border {{ sd.get('css_border', 'border-gray-200') }} cursor-pointer hover:ring-1 hover:ring-current focus:outline-none"
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium {{ sd.get('css_bg', 'bg-gray-50') }} {{ sd.get('css_text', 'text-gray-600') }} border {{ sd.get('css_border', 'border-gray-200') }} cursor-pointer hover:ring-1 hover:ring-current focus:outline-none focus:ring-2 focus:ring-current"
                             >{{ s.source_label }}{% if s.captured_at %} {{ s.captured_at.strftime('%Y-%m-%d') }}{% endif %}{% if s.role == 'repaired' %} <span aria-hidden="true">🔧</span>{% endif %}</button>
                             {% else %}
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium {{ sd.get('css_bg', 'bg-gray-50') }} {{ sd.get('css_text', 'text-gray-600') }} border {{ sd.get('css_border', 'border-gray-200') }}">
@@ -265,7 +265,7 @@
                        hx-indicator="#source-viewer-spinner" on each button makes it visible
                        while the request is in flight. #}
                     <div id="source-viewer-spinner" class="htmx-indicator flex items-center gap-2 px-3 py-2 text-sm text-gray-500 mt-3">
-                        <svg class="animate-spin h-4 w-4 text-co-purple" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <svg class="animate-spin motion-reduce:animate-none h-4 w-4 text-co-purple" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                         </svg>

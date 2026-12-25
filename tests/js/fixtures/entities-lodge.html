@@ -11,6 +11,8 @@
     <script src="/static/js/htmx.min.js?v=fixture"></script>
 </head>
 <body class="h-full bg-gray-50">
+    <a href="#main"
+       class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:left-4 focus:top-3 focus:px-4 focus:py-2 focus:bg-white focus:rounded focus:text-sm focus:text-co-purple focus:outline-none focus:ring-2 focus:ring-co-purple">Skip to main content</a>
     <nav aria-label="Main navigation" class="bg-white border-b border-gray-200 shadow-sm">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between h-16 items-center">
@@ -46,7 +48,7 @@
         </div>
     </div>
     </nav>
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <main id="main" tabindex="-1" class="focus:outline-none max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
 
 <div class="mb-6 flex items-center justify-between">

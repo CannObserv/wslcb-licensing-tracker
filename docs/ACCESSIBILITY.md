@@ -73,6 +73,10 @@ clickable rows, badges, muted text, `title`. These come on top:
 | Text is at least 4.5:1 on its own background | 1.4.3 | browser |
 | A link inside a sentence is underlined, not only coloured | 1.4.1 | browser |
 | Headings don't skip a level | 1.3.1 | browser |
+| The first link on a page skips to `<main id="main">` | 2.4.1 | `tests/a11y/test_pages.py` |
+| `focus:outline-none` comes with a ring, on the control or its row | 2.4.7 | `tests/a11y/test_pages.py` |
+| The admin side nav marks its page with `aria-current` | 1.3.1 | `tests/a11y/test_pages.py` |
+| `animate-*` comes with `motion-reduce:animate-none` | none at AA; ours | `tests/a11y/test_pages.py` |
 | An `<iframe>` has a `title` saying what it holds | 4.1.2 | manual |
 | Back never restores a stale page: htmx keeps no history cache (#231) | 3.2.3 | `tests/js/test_htmx.js` |
 

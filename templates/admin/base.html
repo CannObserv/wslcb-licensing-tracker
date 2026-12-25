@@ -10,31 +10,31 @@
             </div>
             <ul class="py-1 list-none">
                 <li>
-                    <a href="/admin/"
+                    <a href="/admin/" {% if active_section == 'dashboard' %}aria-current="page"{% endif %}
                        class="block px-4 py-2 text-sm text-gray-700 hover:bg-co-purple-50 hover:text-co-purple {% if active_section == 'dashboard' %}bg-co-purple-50 text-co-purple font-medium{% endif %}">
                         Dashboard
                     </a>
                 </li>
                 <li>
-                    <a href="/admin/endorsements"
+                    <a href="/admin/endorsements" {% if active_section == 'endorsements' %}aria-current="page"{% endif %}
                        class="block px-4 py-2 text-sm text-gray-700 hover:bg-co-purple-50 hover:text-co-purple {% if active_section == 'endorsements' %}bg-co-purple-50 text-co-purple font-medium{% endif %}">
                         Endorsements
                     </a>
                 </li>
                 <li>
-                    <a href="/admin/entities/review"
+                    <a href="/admin/entities/review" {% if active_section == 'entity-review' %}aria-current="page"{% endif %}
                        class="block px-4 py-2 text-sm text-gray-700 hover:bg-co-purple-50 hover:text-co-purple {% if active_section == 'entity-review' %}bg-co-purple-50 text-co-purple font-medium{% endif %}">
                         Entity review
                     </a>
                 </li>
                 <li>
-                    <a href="/admin/audit-log"
+                    <a href="/admin/audit-log" {% if active_section == 'audit-log' %}aria-current="page"{% endif %}
                        class="block px-4 py-2 text-sm text-gray-700 hover:bg-co-purple-50 hover:text-co-purple {% if active_section == 'audit-log' %}bg-co-purple-50 text-co-purple font-medium{% endif %}">
                         Audit Log
                     </a>
                 </li>
                 <li>
-                    <a href="/admin/users"
+                    <a href="/admin/users" {% if active_section == 'users' %}aria-current="page"{% endif %}
                        class="block px-4 py-2 text-sm text-gray-700 hover:bg-co-purple-50 hover:text-co-purple {% if active_section == 'users' %}bg-co-purple-50 text-co-purple font-medium{% endif %}">
                         Users
                     </a>
