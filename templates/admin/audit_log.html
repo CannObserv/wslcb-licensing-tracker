@@ -118,8 +118,6 @@
            class="px-3 py-1.5 border border-gray-300 rounded text-gray-600 hover:bg-gray-50">
             &lsaquo; Prev
         </a>
-        {% else %}
-        <span class="px-3 py-1.5 border border-gray-200 rounded text-gray-600 cursor-default">&lsaquo; Prev</span>
         {% endif %}
 
         {% set start_page = [1, page - 2] | max %}
@@ -151,8 +149,6 @@
            class="px-3 py-1.5 border border-gray-300 rounded text-gray-600 hover:bg-gray-50">
             Next &rsaquo;
         </a>
-        {% else %}
-        <span class="px-3 py-1.5 border border-gray-200 rounded text-gray-600 cursor-default">Next &rsaquo;</span>
         {% endif %}
     </nav>
     {% endif %}

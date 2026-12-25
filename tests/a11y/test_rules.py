@@ -81,3 +81,12 @@ def test_red_text_stays_readable_on_a_red_tint_and_on_hover():
         bad += [path.name for block in tint.finditer(html) if "text-red-600" in block.group()]
         bad += [path.name for _ in re.finditer(r"text-red-500\b", html)]
     assert not bad
+
+
+def test_a_page_that_is_not_there_is_not_offered(a11y_request):
+    """A dead Prev or Next can't be told from a live one by its colour."""
+    for page, dead, live in ((1, "Prev", "Next"), (2, "Next", "Prev")):
+        _, html = a11y_request(f"/admin/audit-log?page={page}")
+        links = " ".join(re.findall(r"<a [^>]*>([^<]*)</a>", html))
+        assert live in links
+        assert dead not in html
