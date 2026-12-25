@@ -223,9 +223,9 @@
                             data-source-id="{{ group.primary_source_id }}"
                             aria-pressed="false"
                             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium {{ group.css_bg }} {{ group.css_text }} border {{ group.css_border }} cursor-pointer hover:ring-2 hover:ring-current focus:outline-none focus:ring-2 focus:ring-current transition-shadow"
-                        ><span aria-hidden="true">{{ group.icon }}</span> {{ group.label }} <span>×{{ group.count }}</span></button>
+                        ><span aria-hidden="true">{{ group.icon }}</span> {{ group.label }} ×{{ group.count }}</button>
                         {% else %}
-                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium {{ group.css_bg }} {{ group.css_text }} border {{ group.css_border }}"><span aria-hidden="true">{{ group.icon }}</span> {{ group.label }} <span>×{{ group.count }}</span></span>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium {{ group.css_bg }} {{ group.css_text }} border {{ group.css_border }}"><span aria-hidden="true">{{ group.icon }}</span> {{ group.label }} ×{{ group.count }}</span>
                         {% endif %}
                         {% endfor %}
                         {% if provenance.repaired %}
