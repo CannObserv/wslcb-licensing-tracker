@@ -51,6 +51,11 @@
       "description": "Brand colors, CSS conventions, and Tailwind usage patterns. Check before modifying templates or adding new UI components."
     },
     {
+      "name": "accessibility",
+      "path": "docs/ACCESSIBILITY.md",
+      "description": "Accessibility contract: WCAG target, guard tiers and where each runs, markup rules, manual checks. Check before adding a page, form, table or htmx swap."
+    },
+    {
       "name": "infra",
       "path": "infra/",
       "description": "Host configuration: systemd units and timers for all services (web, scraper, address validation, healthcheck), plus the memory-pressure configs that keep the web service alive under exhaustion on this swapless VM (service + parent-slice MemoryLow, OOMScoreAdjust, vm.min_free_kbytes, earlyoom). Consult when modifying service configuration, adding scheduled tasks, or touching OOM/memory behaviour."

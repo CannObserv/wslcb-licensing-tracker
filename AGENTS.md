@@ -197,5 +197,6 @@ Dated analyses go under `docs/research/`, `docs/plans/`, or `docs/specs/`, which
 - [`docs/MIGRATIONS.md`](docs/MIGRATIONS.md) — Alembic chain, revision history, adding a migration
 - [`docs/SOURCE_PAGE.md`](docs/SOURCE_PAGE.md) — WSLCB source page structure and field label quirks (needed when touching `parser.py`)
 - [`docs/STYLE.md`](docs/STYLE.md) — brand colors and CSS conventions
+- [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md) — a11y contract, rules, guards (`tests/a11y/`)
 - [`docs/SKILLS.md`](docs/SKILLS.md) — project skill descriptions and trigger phrases
 - [`docs/SOCRATICODE.md`](docs/SOCRATICODE.md) — full code-exploration tool table, prefetch query, graph-health notes

@@ -294,7 +294,7 @@ wslcb-licensing-tracker/
 │   ├── test_restore.py          # --latest across tiers, suspect names, verified fetch (#185)
 │   ├── test_cli_backup.py       # `wslcb ops backup|restore|restore-archive` (#185)
 │   ├── test_backup_restore_rehearsal.py  # Real pg_dump → fake bucket → pg_restore round trip (#185)
-│   ├── scratch_db.py            # Rehearsal scratch DB: pid-namespaced name, drop past autovacuum, leak sweep (#202)
+│   ├── scratch_db.py            # Rehearsal + a11y scratch DBs: pid-namespaced name, drop past autovacuum, leak sweep (#202)
 │   ├── test_scratch_db.py       # scratch_db drop fallback/retry/leak warning; real stray-session drop + sweep (#202)
 │   ├── test_infra_backup_units.py  # wslcb-licensing-tracker-backup unit sandbox + timer pins (#185)
 │   ├── test_infra_scrape_unit.py   # scrape check-in drop-in + monitor timing pins (#196)
@@ -326,12 +326,19 @@ wslcb-licensing-tracker/
 │   ├── test_warning_ratchet.py  # pyproject filterwarnings fail a run on a new RuntimeWarning / PytestWarning / own DeprecationWarning; one narrow starlette ignore, live only while httpx2 is absent (#216)
 │   ├── deploy/                  # The deploy core's harness, contract, unit and hook tests, and the drift check's (#297)
 │   │   └── test_drift_runtime_paths.py # Templates, static files and migrations count as code that runs, though no unit names them
+│   ├── a11y/                    # Accessibility tiers (#306, docs/ACCESSIBILITY.md); a11y_html.py, axe_check.py + test_a11y_*.py are the skill's, never edited
+│   │   ├── pages.py                 # Which pages the render and browser tiers sweep, from the app's routes
+│   │   ├── seed.py                  # Fills their scratch database through the app's own functions
+│   │   ├── conftest.py              # Their live server, floors and tags
+│   │   ├── test_pages.py            # The page list finds every router; every <th> has a scope
+│   │   └── vendor/                  # axe-core, SHA-pinned
 │   ├── ci/                      # Guards for .github/workflows/ci.yml (#287)
 │   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions, no Docker Hub image (ci_service.sh's included), ci_service.sh unedited, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300, #324)
 │   │   ├── test_ci_attestation.py   # `test` skips only for an attested branch push or human same-repo PR (evaluated `if:`s)
 │   │   ├── test_ci_test_job.py      # Triggers, host versions, the step that starts Postgres, full suite + skip pin, JS harness, SHA pins
 │   │   ├── test_tailwind_hook.py    # Under CI the Tailwind hook leaves its rebuild unstaged, so stale CSS fails
 │   │   ├── test_runner_skips.py     # The skip pin's behaviour and the pin file's form
+│   │   ├── no_skips.txt             # The `browser` job's empty skip pin (#306)
 │   │   └── runner_skips.txt         # Tests the runner skips (host-only), measured on a runner
 │   ├── js/
 │   │   ├── test_detail.js       # Source viewer toggle JS tests (Node + jsdom)
@@ -340,6 +347,7 @@ wslcb-licensing-tracker/
 │   │   └── fixtures/            # Pages rendered by tests/htmx_fixtures.py (regenerate, never hand-edit)
 │   └── fixtures/                # Minimal HTML fixtures for parser tests
 └── docs/                   # Operations and architecture documentation
+    ├── ACCESSIBILITY.md     # WCAG target, a11y guards + rules (#306)
     ├── ADDRESS_VALIDATION.md # address-validator client: key + flags, renewal TTL + pacing (#195), address commands
     ├── COUPLE_SPLITS.md     # Couple verdicts: split/keep/trust, member links, seed (#269)
     ├── DEPLOYMENT.md        # systemd setup, service lifecycle, ops reference
@@ -685,7 +693,7 @@ npm test                             # JS tests (Node + jsdom), incl. the htmx h
 
 The htmx harness (`tests/js/test_htmx.js`, #232) runs the vendored htmx under jsdom (there's no browser on the host) against pages rendered from the real templates. Those pages are checked in under `tests/js/fixtures/`. After a template change, regenerate them with `uv run python -m tests.htmx_fixtures`; `tests/test_htmx_fixtures.py` fails until you do.
 
-**CI** (`.github/workflows/ci.yml`, #287) runs on PRs and pushes to `main`, a manual run and a daily schedule. `gate` runs `pre-commit run --all-files`. Under CI the Tailwind hook leaves its rebuild unstaged, so stale `static/css/tailwind.css` fails. `test` runs the whole suite against Postgres 16, then `npm run test:js`. `scripts/ci_service.sh` starts that Postgres, from `mirror.gcr.io` or, when it refuses the pull, ECR Public (#324). The script is a copy of the vendored skill's: a hand edit fails the suite, but an outdated copy only warns, so after a skills bump read pytest's warnings summary and run the `cp` it names. `test` skips for a commit whose `gate/local` attestation says the local gate already ran it. On a runner the host-only tests skip, and `pytest --expect-skips tests/ci/runner_skips.txt` fails the run if that set changes.
+**CI** (`.github/workflows/ci.yml`, #287) runs on PRs and pushes to `main`, a manual run and a daily schedule. `gate` runs `pre-commit run --all-files`. Under CI the Tailwind hook leaves its rebuild unstaged, so stale `static/css/tailwind.css` fails. `test` runs the whole suite against Postgres 16, then `npm run test:js`. `scripts/ci_service.sh` starts that Postgres, from `mirror.gcr.io` or, when it refuses the pull, ECR Public (#324). The script is a copy of the vendored skill's: a hand edit fails the suite, but an outdated copy only warns, so after a skills bump read pytest's warnings summary and run the `cp` it names. `test` skips for a commit whose `gate/local` attestation says the local gate already ran it. `browser` runs axe over every page in headless Chromium and never skips ([`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md), #306). On a runner the host-only tests skip, and `pytest --expect-skips tests/ci/runner_skips.txt` fails the run if that set changes.
 
 The project follows **red/green TDD**: every new feature and bug fix starts with a failing test, then the minimum code to make it pass, then refactoring.
 
