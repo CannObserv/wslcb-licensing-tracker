@@ -73,7 +73,7 @@ clickable rows, badges, muted text, `title`. These come on top:
 | Text is at least 4.5:1 on its own background | 1.4.3 | browser |
 | A link inside a sentence is underlined, not only coloured | 1.4.1 | browser |
 | Headings don't skip a level | 1.3.1 | browser |
-| The first link on a page skips to `<main id="main">` | 2.4.1 | `tests/a11y/test_rules.py` |
+| The first link on a page skips to `#main`: `<main>`, or an admin page's content past its side nav | 2.4.1 | `tests/a11y/test_rules.py` |
 | `focus:outline-none` comes with a ring, on the control or its row | 2.4.7 | `tests/a11y/test_rules.py` |
 | The admin side nav marks its page with `aria-current` | 1.3.1 | `tests/a11y/test_rules.py` |
 | `animate-*` comes with `motion-reduce:animate-none` | none at AA; ours | `tests/a11y/test_rules.py` |

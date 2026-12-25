@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 
+{# The skip link lands past the side nav, not above it. #}
+{% block main_target %}{% endblock %}
+
 {% block content %}
 <div class="flex flex-col md:flex-row gap-6">
     {# Admin side nav #}
@@ -44,7 +47,7 @@
     </aside>
 
     {# Main admin content area #}
-    <div class="flex-1 min-w-0">
+    <div id="main" tabindex="-1" class="flex-1 min-w-0 focus:outline-none">
         {% block admin_content %}{% endblock %}
     </div>
 </div>

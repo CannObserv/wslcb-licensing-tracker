@@ -90,3 +90,9 @@ def test_a_page_that_is_not_there_is_not_offered(a11y_request):
         links = " ".join(re.findall(r"<a [^>]*>([^<]*)</a>", html))
         assert live in links
         assert dead not in html
+
+
+def test_the_skip_link_passes_the_admin_nav_too(a11y_request):
+    _, html = a11y_request("/admin/users")
+    assert html.count('id="main"') == 1
+    assert html.index('aria-label="Admin navigation"') < html.index('id="main"')
