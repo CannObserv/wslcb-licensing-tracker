@@ -100,7 +100,8 @@ ignore = [
 # Installed from deploying-releases' assets/tests, kept as the skill ships them (#297).
 "tests/deploy/test_deploy_{contract,units,drift}.py" = ["S603", "S607", "FURB167"]
 "tests/deploy/test_deploy_drift.py" = ["C901"]
-# Its CI_JOBS test sources scripts/deploy_hooks.sh in bash, as the asset ships it (#300).
+# As the asset ships them, its CI_JOBS test sources scripts/deploy_hooks.sh in
+# bash (#300) and its Docker Hub test runs scripts/ci_service.sh (#324).
 "tests/ci/test_gate_workflow.py" = ["S603", "S607"]
 "tests/**/*.py" = [
     "S101",    # assert is the whole point of tests
