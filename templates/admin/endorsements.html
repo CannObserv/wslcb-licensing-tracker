@@ -525,7 +525,7 @@
               <input type="hidden" name="endorsement_id" value="{{ e.id }}">
               <button type="submit"
                       onclick="return confirm('Remove {{ e.name }} from code {{ cm.code }}? This will reprocess affected records.')"
-                      class="text-xs text-gray-600 hover:text-red-500" aria-label="Remove {{ e.name }} from code {{ cm.code }}">✕</button>
+                      class="text-xs text-gray-600 hover:text-red-600" aria-label="Remove {{ e.name }} from code {{ cm.code }}">✕</button>
             </form>
           </li>
           {% endfor %}

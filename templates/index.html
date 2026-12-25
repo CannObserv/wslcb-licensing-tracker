@@ -35,7 +35,7 @@
         <div class="mt-1 text-3xl font-bold text-green-700">{{ "{:,}".format(stats.approved_count) }}</div>
     </a>
     <a href="/search?section_type=discontinued" class="block bg-white rounded-lg shadow-sm border border-red-200 p-5 hover:bg-red-50 transition">
-        <div class="text-sm font-medium text-red-600">Discontinued</div>
+        <div class="text-sm font-medium text-red-700">Discontinued</div>
         <div class="mt-1 text-3xl font-bold text-red-700">{{ "{:,}".format(stats.discontinued_count) }}</div>
     </a>
 </div>
@@ -91,9 +91,9 @@
             <div class="text-xs text-gray-500">{{ "%.0f" | format(p.unknown / p.total * 100) }}%</div>
         </a>
         <a href="/search?section_type=new_application&outcome_status=discontinued" class="block rounded-lg border border-red-200 p-3 hover:bg-red-50 transition">
-            <div class="text-xs font-medium text-red-600"><span aria-hidden="true">🚫</span> Discontinued</div>
+            <div class="text-xs font-medium text-red-700"><span aria-hidden="true">🚫</span> Discontinued</div>
             <div class="text-xl font-bold text-red-700">{{ "{:,}".format(p.discontinued) }}</div>
-            <div class="text-xs text-red-600">{{ "%.0f" | format(p.discontinued / p.total * 100) }}%</div>
+            <div class="text-xs text-red-700">{{ "%.0f" | format(p.discontinued / p.total * 100) }}%</div>
         </a>
         <a href="/search?section_type=new_application&outcome_status=data_gap" class="block rounded-lg border border-slate-200 p-3 hover:bg-slate-50 transition">
             <div class="text-xs font-medium text-slate-500"><span aria-hidden="true">📁</span> Data Gap</div>

@@ -66,3 +66,18 @@ def test_the_admin_nav_marks_the_current_page(a11y_request, url):
     nav = html[html.index('aria-label="Admin navigation"') :]
     nav = nav[: nav.index("</nav>")]
     assert re.findall(r'<a href="([^"]+)"[^>]*aria-current="page"', nav) == [url]
+
+
+def test_red_text_stays_readable_on_a_red_tint_and_on_hover():
+    """axe never hovers, and skips a single character such as the banner's cross.
+
+    red-600 is 4.41:1 on red-50, and red-500 is 3.76:1 on white. The tint may be
+    on an element above the text, so a file is read up to the tint's closing tag.
+    """
+    tint = re.compile(r"<(a|div)\b[^>]*\bbg-red-50\b[^>]*>.*?</\1>", re.DOTALL)
+    bad = []
+    for path in _templates():
+        html = path.read_text(encoding="utf-8")
+        bad += [path.name for block in tint.finditer(html) if "text-red-600" in block.group()]
+        bad += [path.name for _ in re.finditer(r"text-red-500\b", html)]
+    assert not bad
