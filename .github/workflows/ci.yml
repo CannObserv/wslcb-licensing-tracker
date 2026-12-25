@@ -1,6 +1,6 @@
-# CI on a clean runner (#287): `gate`, `attest` and `test`, the required
-# checks on main (ruleset 29370263), and `browser` (#306). A gate, not a pipeline: the VM deploys
-# with scripts/deploy.sh, which asks GitHub whether this run passed.
+# CI on a clean runner (#287): `gate`, `attest`, `test` and `browser` (#306),
+# the required checks on main (ruleset 29370263, #332). A gate, not a pipeline:
+# the VM deploys with scripts/deploy.sh, which asks GitHub whether this run passed.
 #
 # The local-gate attestation (shipping-work's references/attestation.md): a
 # commit shipped through push.sh carries the commit status gate/local =
@@ -171,7 +171,7 @@ jobs:
           --health-cmd "pg_isready -h 127.0.0.1 -U ci -d wslcb_test"
       - run: >-
           uv run --group browser pytest -rs --no-cov --expect-skips tests/ci/no_skips.txt
-          tests/a11y/test_a11y_axe.py
+          tests/a11y/test_a11y_axe.py tests/a11y/test_opened_states.py
       - name: Postgres's log
         if: ${{ failure() && steps.postgres.outcome == 'success' }}
         run: docker logs postgres

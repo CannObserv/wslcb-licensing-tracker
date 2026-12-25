@@ -53,5 +53,25 @@ tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOC
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.claude/settings.local.json]
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.env]
 
-# The axe tier needs a browser: CI's `browser` job runs it, not `test` (#306).
+# The browser tier needs a browser: CI's `browser` job runs it, not `test` (#306, #330).
 tests/a11y/test_a11y_axe.py::test_pages_have_no_axe_violations
+tests/a11y/test_opened_states.py::test_the_dialog_opens_named_and_focused
+tests/a11y/test_opened_states.py::test_tab_never_reaches_the_page_behind_the_dialog
+tests/a11y/test_opened_states.py::test_closing_the_dialog_returns_focus_to_its_button[Escape]
+tests/a11y/test_opened_states.py::test_closing_the_dialog_returns_focus_to_its_button[Cancel]
+tests/a11y/test_opened_states.py::test_delete_waits_for_the_name
+tests/a11y/test_opened_states.py::test_the_license_type_filter_open
+tests/a11y/test_opened_states.py::test_paging_keeps_the_keyboard_at_the_results
+tests/a11y/test_opened_states.py::test_a_failed_source_view_says_so_and_can_be_retried
+tests/a11y/test_opened_states.py::test_a_banner_is_put_in_after_load_and_stays[done]
+tests/a11y/test_opened_states.py::test_a_banner_is_put_in_after_load_and_stays[error]
+tests/a11y/test_opened_states.py::test_a_banner_is_put_in_after_load_and_stays[users]
+tests/a11y/test_opened_states.py::test_no_page_scrolls_sideways_at_320_px
+tests/a11y/test_opened_states.py::test_an_open_endorsement_form_is_whole[rename-320]
+tests/a11y/test_opened_states.py::test_an_open_endorsement_form_is_whole[rename-1280]
+tests/a11y/test_opened_states.py::test_an_open_endorsement_form_is_whole[unalias-320]
+tests/a11y/test_opened_states.py::test_an_open_endorsement_form_is_whole[unalias-1280]
+tests/a11y/test_opened_states.py::test_the_error_pages_have_no_axe_violations[no-page]
+tests/a11y/test_opened_states.py::test_the_error_pages_have_no_axe_violations[bad-id]
+tests/a11y/test_opened_states.py::test_the_error_pages_have_no_axe_violations[not-an-admin]
+tests/a11y/test_opened_states.py::test_the_signed_out_pages_have_no_axe_violations
