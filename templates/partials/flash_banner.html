@@ -1,0 +1,10 @@
+{# Admin flash banner (#330): stays until dismissed.  static/js/flash.js puts the
+   text in again after load, so its live region is read out, and handles Dismiss.
+   ``tone``: green (done), amber (note) or red (error). #}
+{% macro flash_banner(text, tone='green') -%}
+{% set box = {'green': 'bg-green-50 border-green-200 text-green-800', 'amber': 'bg-amber-50 border-amber-200 text-amber-800', 'red': 'bg-red-50 border-red-200 text-red-800'}[tone] %}
+<div class="js-flash-banner flex items-start justify-between gap-3 rounded-md border px-4 py-3 text-sm {{ box }}">
+    <p role="{{ 'alert' if tone == 'red' else 'status' }}">{{ text }}</p>
+    <button type="button" aria-label="Dismiss message" class="flex-shrink-0 w-6 h-6 font-bold leading-none hover:text-gray-900">&times;</button>
+</div>
+{%- endmacro %}

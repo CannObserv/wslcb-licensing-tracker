@@ -39,3 +39,11 @@ function closeSourceViewer() {
         b.setAttribute('aria-pressed', 'false');
     });
 }
+
+// A request that failed opened nothing: un-press its badge, so pressing it again
+// retries instead of closing (#330). htmx-status.js shows the message.
+['htmx:responseError', 'htmx:sendError'].forEach(function (name) {
+    document.addEventListener(name, function (e) {
+        if (e.detail.target.id === 'source-viewer') closeSourceViewer();
+    });
+});

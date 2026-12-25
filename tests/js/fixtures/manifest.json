@@ -60,6 +60,12 @@
     "content_type": "text/html; charset=utf-8"
   },
   {
+    "url": "/search?q=&section_type=&application_type=&state=&outcome_status=&city=&date_from=&date_to=",
+    "hx": true,
+    "file": "search-empty.hx.html",
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
     "url": "/api/v1/cities?state=WA",
     "hx": false,
     "file": "cities-wa.json",

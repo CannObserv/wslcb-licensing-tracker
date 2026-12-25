@@ -28,7 +28,7 @@
                 hx-push-url="true"
                 hx-indicator="#entities-spinner"
             />
-            <span id="entities-spinner" class="htmx-indicator absolute right-2 top-2 text-gray-600">⟳</span>
+            <span id="entities-spinner" aria-hidden="true" class="htmx-indicator absolute right-2 top-2 text-gray-600">⟳</span>
         </div>
 
         {# Type filter buttons #}
@@ -42,7 +42,8 @@
 </div>
 
 {# Results — HTMX target #}
-<div id="entities-results" aria-live="polite" aria-atomic="false">
+<p id="entities-status" role="status" class="sr-only"></p>
+<div id="entities-results" data-status="entities-status">
     {% include "partials/entities_results.html" %}
 </div>
 {% endblock %}

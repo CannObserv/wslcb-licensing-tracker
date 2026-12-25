@@ -29,7 +29,9 @@ function routeKey(pathname, search, hx) {
 
 /**
  * Serve the fixtures and static/. Unknown routes answer 404 and are listed in
- * `misses`, so a test that wanders off the rendered set fails loudly.
+ * `misses`, so a test that wanders off the rendered set fails loudly. While
+ * `control.failWith` holds a status, every htmx request is answered with it, or
+ * with a dropped connection for `'drop'` (#330).
  */
 async function startServer() {
   const manifest = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'manifest.json'), 'utf-8'));
@@ -39,6 +41,7 @@ async function startServer() {
   }));
   const requests = [];
   const misses = [];
+  const control = { failWith: null };
 
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://fixture');
@@ -55,6 +58,14 @@ async function startServer() {
     }
     const key = routeKey(u.pathname, u.search, req.headers['hx-request'] === 'true');
     requests.push(key);
+    if (control.failWith && req.headers['hx-request'] === 'true') {
+      if (control.failWith === 'drop') {
+        req.socket.destroy();
+        return;
+      }
+      res.writeHead(control.failWith, { 'content-type': 'text/plain' }).end('failed on purpose');
+      return;
+    }
     const m = routes.get(key);
     if (!m) {
       misses.push(key);
@@ -70,6 +81,7 @@ async function startServer() {
     base: `http://127.0.0.1:${server.address().port}`,
     requests,
     misses,
+    control,
     routeKey,
     close() {
       server.closeAllConnections();

@@ -24,7 +24,7 @@
     </div>
 
     {# ── Tabs ─────────────────────────────────────────────────────────── #}
-    <nav aria-label="Review tabs" class="flex gap-1 border-b border-gray-200">
+    <nav aria-label="Review tabs" class="flex flex-wrap gap-1 border-b border-gray-200">
         {% for key, label in [('main', 'Review queue'), ('unknown', 'Subtype unknown'), ('links', 'Links'), ('couples', 'Couples')] %}
         <a href="/admin/entities/review?tab={{ key }}"
            {% if tab == key %}aria-current="page"{% endif %}
