@@ -63,8 +63,9 @@ def test_triggers(ci: dict) -> None:
 
 
 def test_the_required_contexts_are_the_job_ids(ci: dict) -> None:
-    """Ruleset 29370263 requires all four by check-run name (`browser` since
-    #332), which is the job id while no `name:` overrides it."""
+    """Ruleset 29370263 requires checks by check-run name, which is the job id
+    while no `name:` overrides it. Which of the four it requires is set there
+    (#332); pr-merge.sh and deploy.sh wait for them all."""
     assert set(ci["jobs"]) == {"gate", "attest", "test", "browser"}
     assert not [job for job in ci["jobs"].values() if "name" in job]
 

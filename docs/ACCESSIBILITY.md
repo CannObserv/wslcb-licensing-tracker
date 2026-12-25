@@ -94,7 +94,8 @@ clickable rows, badges, muted text, `title`. These come on top:
 Checked only in the state the page loads in: an open source viewer, and any
 `<details>` but the endorsement list's two forms. Also unswept:
 
-- what a screen reader says: every tier reads markup, so the manual checks stand;
+- what a screen reader says: every tier reads markup, so the manual checks stand
+  ([descoped](#descoped) for now);
 - most colours on hover, and the contrast of a single character such as `×`:
   axe reads neither;
 - FastAPI's own `/docs` and `/redoc`.
@@ -116,3 +117,13 @@ done** until someone does them:
 
 A change to copy or colour alone owes none. Free pairs: VoiceOver with Safari,
 NVDA with Firefox.
+
+### Descoped
+
+The screen-reader checks owed by #330 were **not done**. The operator descoped
+them on 2026-12-25 until
+[skills#888](https://github.com/gregoryfoster/skills/issues/888) finds a way to
+automate them; the list is in a comment there. They cover the delete dialog, the
+License Type filter, the search and entity result lines, the failed-request
+message, the admin banners, and the Rename and Remove alias forms. Their
+keyboard half is held by the interaction tier.
