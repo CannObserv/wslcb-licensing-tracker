@@ -30,7 +30,7 @@ POSTGRES = "postgres:16"
 PYTEST = "uv run pytest -rs --expect-skips tests/ci/runner_skips.txt"
 AXE = (
     "uv run --group browser pytest -rs --no-cov --expect-skips tests/ci/no_skips.txt "
-    "tests/a11y/test_a11y_axe.py"
+    "tests/a11y/test_a11y_axe.py tests/a11y/test_opened_states.py"
 )
 PIN = re.compile(r"^[ \t]+(?:- )?uses: ([^@\s]+)@([0-9a-f]{40}) # v\d+\.\d+\.\d+$", re.MULTILINE)
 USES = re.compile(r"^[ \t]+(?:- )?uses:", re.MULTILINE)
@@ -63,9 +63,9 @@ def test_triggers(ci: dict) -> None:
 
 
 def test_the_required_contexts_are_the_job_ids(ci: dict) -> None:
-    """Ruleset 29370263 requires `gate`, `attest` and `test` by check-run name,
-    which is the job id while no `name:` overrides it. `browser` isn't required
-    there; pr-merge.sh and deploy.sh read every job, so it holds both."""
+    """Ruleset 29370263 requires checks by check-run name, which is the job id
+    while no `name:` overrides it. Which of the four it requires is set there
+    (#332); pr-merge.sh and deploy.sh wait for them all."""
     assert set(ci["jobs"]) == {"gate", "attest", "test", "browser"}
     assert not [job for job in ci["jobs"].values() if "name" in job]
 

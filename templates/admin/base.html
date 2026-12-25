@@ -51,15 +51,5 @@
         {% block admin_content %}{% endblock %}
     </div>
 </div>
-<script>
-(function () {
-    document.querySelectorAll('.js-flash-banner').forEach(function (el) {
-        setTimeout(function () {
-            el.style.transition = 'opacity 0.5s';
-            el.style.opacity = '0';
-            setTimeout(function () { el.remove(); }, 500);
-        }, 5000);
-    });
-}());
-</script>
+<script src="/static/js/flash.js?v={{ build_id }}"></script>
 {% endblock %}

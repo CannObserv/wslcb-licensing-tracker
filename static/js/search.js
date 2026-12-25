@@ -80,20 +80,34 @@ document.getElementById('state').addEventListener('change', async function() {
         substanceSelect.value = matched;
     }
 
-    // Toggle panel open/closed.
-    toggle.addEventListener('click', function (e) {
-        e.stopPropagation();
-        const open = !panel.classList.contains('hidden');
-        panel.classList.toggle('hidden', open);
-        toggle.setAttribute('aria-expanded', String(!open));
-        if (!open) search.focus();
+    const filter = document.getElementById('endorsement-filter');
+
+    function isOpen() {
+        return !panel.classList.contains('hidden');
+    }
+
+    function setOpen(open) {
+        panel.classList.toggle('hidden', !open);
+        toggle.setAttribute('aria-expanded', String(open));
+    }
+
+    toggle.addEventListener('click', function () {
+        setOpen(!isOpen());
+        if (isOpen()) search.focus();
     });
 
-    // Close when clicking outside.
+    // Close on a click outside, or when focus moves on: the panel covers the
+    // controls after it (#330).
     document.addEventListener('click', function (e) {
-        if (!document.getElementById('endorsement-filter').contains(e.target)) {
-            panel.classList.add('hidden');
-            toggle.setAttribute('aria-expanded', 'false');
+        if (!filter.contains(e.target)) setOpen(false);
+    });
+    filter.addEventListener('focusout', function (e) {
+        if (e.relatedTarget && !filter.contains(e.relatedTarget)) setOpen(false);
+    });
+    filter.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && isOpen()) {
+            setOpen(false);
+            toggle.focus();
         }
     });
 

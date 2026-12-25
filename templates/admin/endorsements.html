@@ -1,4 +1,5 @@
 {% extends "admin/base.html" %}
+{% import "partials/flash_banner.html" as fb %}
 {% block title %}Endorsements — WSLCB Licensing Tracker{% endblock %}
 
 {% block admin_content %}
@@ -15,27 +16,19 @@
   </div>
 
   {# Flash banner #}
-  {% if flash == 'aliased' %}
-  <div class="js-flash-banner rounded-md bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">Alias saved.<button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-green-700 hover:text-green-900 font-bold leading-none" aria-label="Dismiss">&times;</button></div>
-  {% elif flash == 'unaliased' %}
-  <div class="js-flash-banner rounded-md bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">Alias removed — endorsement is now standalone.<button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-green-700 hover:text-green-900 font-bold leading-none" aria-label="Dismiss">&times;</button></div>
-  {% elif flash == 'renamed' %}
-  <div class="js-flash-banner rounded-md bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">Endorsement renamed.<button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-green-700 hover:text-green-900 font-bold leading-none" aria-label="Dismiss">&times;</button></div>
-  {% elif flash == 'dismissed' %}
-  <div class="js-flash-banner rounded-md bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">Suggestion dismissed.<button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-amber-700 hover:text-amber-900 font-bold leading-none" aria-label="Dismiss">&times;</button></div>
-  {% elif flash == 'code_updated' %}
-  <div class="js-flash-banner rounded-md bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">Code mapping updated and records reprocessed.<button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-green-700 hover:text-green-900 font-bold leading-none" aria-label="Dismiss">&times;</button></div>
-  {% elif flash == 'code_created' %}
-  <div class="js-flash-banner rounded-md bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">New code created and records reprocessed.<button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-green-700 hover:text-green-900 font-bold leading-none" aria-label="Dismiss">&times;</button></div>
-  {% elif flash == 'substance_added' %}
-  <div class="js-flash-banner rounded-md bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">Regulated substance added.<button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-green-700 hover:text-green-900 font-bold leading-none" aria-label="Dismiss">&times;</button></div>
-  {% elif flash == 'substance_removed' %}
-  <div class="js-flash-banner rounded-md bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">Regulated substance deleted.<button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-green-700 hover:text-green-900 font-bold leading-none" aria-label="Dismiss">&times;</button></div>
-  {% elif flash == 'substance_updated' %}
-  <div class="js-flash-banner rounded-md bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-800">Endorsement assignments saved.<button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-green-700 hover:text-green-900 font-bold leading-none" aria-label="Dismiss">&times;</button></div>
-  {% elif flash == 'substance_name_required' %}
-  <div class="js-flash-banner rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">Substance name is required.<button type="button" onclick="this.closest('.js-flash-banner').remove()" class="float-right text-red-700 hover:text-red-900 font-bold leading-none" aria-label="Dismiss">&times;</button></div>
-  {% endif %}
+  {% set flashes = {
+    'aliased': ('Alias saved.', 'green'),
+    'unaliased': ('Alias removed — endorsement is now standalone.', 'green'),
+    'renamed': ('Endorsement renamed.', 'green'),
+    'dismissed': ('Suggestion dismissed.', 'amber'),
+    'code_updated': ('Code mapping updated and records reprocessed.', 'green'),
+    'code_created': ('New code created and records reprocessed.', 'green'),
+    'substance_added': ('Regulated substance added.', 'green'),
+    'substance_removed': ('Regulated substance deleted.', 'green'),
+    'substance_updated': ('Endorsement assignments saved.', 'green'),
+    'substance_name_required': ('Substance name is required.', 'red'),
+  } %}
+  {% if flash in flashes %}{{ fb.flash_banner(*flashes[flash]) }}{% endif %}
 
   {# Tab bar #}
   <div class="border-b border-gray-200" x-data="{}">
@@ -87,15 +80,13 @@
           <div class="text-xs text-gray-500 mt-0.5">{{ s.endorsements | length }} endorsement{{ '' if s.endorsements | length == 1 else 's' }}</div>
         </div>
         <div class="flex gap-2 flex-shrink-0">
-          <a href="?section=substances&selected={{ s.id }}"
+          <a href="?section=substances&selected={{ s.id }}" aria-label="Edit {{ s.name }}"
              class="text-xs bg-co-purple text-white px-2.5 py-1 rounded hover:bg-co-purple-700">Edit</a>
           <button type="button"
+                  aria-label="Delete {{ s.name }}"
                   data-substance-id="{{ s.id }}"
                   data-substance-name="{{ s.name }}"
-                  onclick="openSubstanceDeleteModal(
-                    parseInt(this.dataset.substanceId),
-                    this.dataset.substanceName
-                  )"
+                  onclick="openSubstanceDeleteModal(this)"
                   class="text-xs bg-red-600 text-white px-2.5 py-1 rounded hover:bg-red-700">Delete</button>
         </div>
       </div>
@@ -146,42 +137,27 @@
     </div>
   </div>
 
-  {# Delete confirmation modal #}
-  <div id="substance-delete-modal"
-       class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-    <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-md mx-4">
-      <h2 class="text-lg font-semibold text-gray-900 mb-2">Delete Regulated Substance</h2>
+  {# Delete confirmation. showModal() keeps Tab inside and closes on Escape (#330). #}
+  <dialog id="substance-delete-modal" aria-labelledby="modal-title" aria-describedby="modal-warning"
+          class="!m-auto w-[calc(100%-2rem)] max-w-md rounded-lg shadow-xl p-6 backdrop:bg-black/40">
+    <h2 id="modal-title" class="text-lg font-semibold text-gray-900 mb-2">Delete Regulated Substance</h2>
+    <div id="modal-warning">
       <p class="text-sm text-gray-600 mb-1">This will permanently delete the substance and remove all its endorsement associations.</p>
       <p class="text-sm text-gray-600 mb-4">Type <strong id="modal-substance-name"></strong> to confirm.</p>
-      <input type="text" id="modal-confirm-input" aria-label="Type the substance name to confirm" placeholder="Type substance name here…"
-             class="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-4 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600">
-      <form method="post" action="/admin/endorsements/substances/remove" id="modal-delete-form">
-        <input type="hidden" name="substance_id" id="modal-substance-id">
-        <div class="flex justify-end gap-3">
-          <button type="button" onclick="closeSubstanceDeleteModal()"
-                  class="text-sm text-gray-600 hover:text-gray-800 px-4 py-2">Cancel</button>
-          <button type="submit" id="modal-confirm-btn" disabled
-                  class="bg-red-600 text-white text-sm px-5 py-2 rounded hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed">Delete</button>
-        </div>
-      </form>
     </div>
-  </div>
+    <input type="text" id="modal-confirm-input" aria-label="Type the substance name to confirm" placeholder="Type substance name here…" autofocus
+           class="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-4 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600">
+    <form method="post" action="/admin/endorsements/substances/remove">
+      <input type="hidden" name="substance_id" id="modal-substance-id">
+      <div class="flex justify-end gap-3">
+        <button type="button" onclick="this.closest('dialog').close()"
+                class="text-sm text-gray-600 hover:text-gray-800 px-4 py-2">Cancel</button>
+        <button type="submit" id="modal-confirm-btn" disabled
+                class="bg-red-600 text-white text-sm px-5 py-2 rounded hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed">Delete</button>
+      </div>
+    </form>
+  </dialog>
   <script>
-  function openSubstanceDeleteModal(id, name) {
-    document.getElementById('modal-substance-name').textContent = name;
-    document.getElementById('modal-substance-id').value = id;
-    document.getElementById('modal-confirm-input').value = '';
-    document.getElementById('modal-confirm-btn').disabled = true;
-    document.getElementById('substance-delete-modal').classList.remove('hidden');
-    document.getElementById('modal-confirm-input').focus();
-  }
-  function closeSubstanceDeleteModal() {
-    document.getElementById('substance-delete-modal').classList.add('hidden');
-  }
-  document.getElementById('modal-confirm-input').addEventListener('input', function () {
-    const expected = document.getElementById('modal-substance-name').textContent;
-    document.getElementById('modal-confirm-btn').disabled = (this.value !== expected);
-  });
   // Endorsement filter search
   const substEndSearch = document.getElementById('substance-endorsement-search');
   if (substEndSearch) {
@@ -249,7 +225,8 @@
     </div>
 
     {# Endorsement table #}
-    <div class="bg-white border border-gray-200 rounded-lg overflow-visible">
+    {# A form opened in a row takes up room in it: the wrapper would cut off one laid over the table. #}
+    <div class="relative bg-white border border-gray-200 rounded-lg overflow-x-auto">
       <table class="min-w-full text-sm" id="endo-table">
         <thead class="bg-gray-50 border-b border-gray-200">
           <tr>
@@ -299,9 +276,9 @@
             <td class="px-4 py-2">
               <div class="flex flex-col items-start gap-1">
                 {# Rename action — inline form in a popover-style details element #}
-                <details class="relative group/rename">
+                <details>
                   <summary class="text-xs text-co-purple hover:underline cursor-pointer list-none">Rename</summary>
-                  <div class="absolute z-10 left-0 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-3">
+                  <div class="mt-1 w-64 bg-white border border-gray-200 rounded-lg p-3">
                     <form method="post" action="/admin/endorsements/rename" class="space-y-2">
                       <input type="hidden" name="endorsement_id" value="{{ e.id }}">
                       <label for="rename-{{ e.id }}" class="block text-xs font-medium text-gray-700">New name for <em>{{ e.name }}</em></label>
@@ -315,9 +292,9 @@
                 </details>
                 {# Remove alias action — only shown for variant endorsements #}
                 {% if e.is_variant %}
-                <details class="relative group/unalias">
+                <details>
                   <summary class="text-xs text-red-600 hover:underline cursor-pointer list-none">Remove alias</summary>
-                  <div class="absolute z-10 right-0 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-3">
+                  <div class="mt-1 w-64 bg-white border border-gray-200 rounded-lg p-3">
                     <form method="post" action="/admin/endorsements/unalias" class="space-y-2">
                       <input type="hidden" name="endorsement_id" value="{{ e.id }}">
                       <p class="text-xs text-gray-700">Remove alias for <em>{{ e.name }}</em>? It will become a standalone endorsement.</p>

@@ -4,7 +4,9 @@ Covers non-route concerns such as static asset caching and Jinja2 globals
 that are set up at module load time in app.py.
 """
 
+import re
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -58,8 +60,8 @@ def _make_async_db_ctx(mock_conn: AsyncMock):
     return _ctx
 
 
-def test_index_returns_200():
-    """Index route must return 200 when DB returns empty stats."""
+def _index_page(last_scrape):
+    """GET / with *last_scrape* as the newest scrape_log row, all counts zero."""
     mock_stats = {
         "total_records": 0,
         "new_application_count": 0,
@@ -69,7 +71,7 @@ def test_index_returns_200():
         "unique_businesses": 0,
         "unique_licenses": 0,
         "unique_entities": 0,
-        "last_scrape": None,
+        "last_scrape": last_scrape,
         "pipeline": {
             "total": 0,
             "pending": 0,
@@ -98,8 +100,30 @@ def test_index_returns_200():
         patch("wslcb_licensing_tracker.app.get_stats", new=mock_get_stats),
     ):
         with TestClient(app) as client:
-            resp = client.get("/")
-    assert resp.status_code == 200
+            return client.get("/")
+
+
+def test_index_returns_200():
+    """Index route must return 200 when DB returns empty stats."""
+    assert _index_page(None).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("status", "label"),
+    [
+        ("success", "Success"),
+        ("error", "Error"),
+        ("unchanged", "Unchanged"),
+        ("running", "Running"),
+        ("paused", "paused"),  # one the template doesn't know is shown, not called Running
+    ],
+)
+def test_index_names_the_last_scrapes_status(status, label):
+    """A scrape that ends `unchanged` read "Running" until the next one (#330)."""
+    page = _index_page({"status": status, "started_at": datetime(2026, 12, 24, 14, 40, tzinfo=UTC)})
+    box = page.text[page.text.index("Status:") : page.text.index("Started:")]
+    words = re.sub(r'<span aria-hidden="true">.*?</span>|<[^>]*>', "", box).split()
+    assert words == ["Status:", label]
 
 
 class TestBuildId:

@@ -69,6 +69,10 @@ SEARCH_2 = (
     "&endorsement=BEER%2FWINE+GIFT+DELIVERY&state=OR&outcome_status=&city=PORTLAND"
     "&date_from=2026-02-01&date_to="
 )
+# /search submitted with nothing set.
+SEARCH_EMPTY = (
+    "/search?q=&section_type=&application_type=&state=&outcome_status=&city=&date_from=&date_to="
+)
 
 # (file stem, url, sent as an htmx request?) — every response the harness may be asked for.
 CASES = [
@@ -82,6 +86,7 @@ CASES = [
     ("search-2", SEARCH_2, False),
     ("search-1", SEARCH_1, True),
     ("search-2", SEARCH_2, True),
+    ("search-empty", SEARCH_EMPTY, True),
     ("cities-wa", "/api/v1/cities?state=WA", False),
     ("cities-or", "/api/v1/cities?state=OR", False),
 ]

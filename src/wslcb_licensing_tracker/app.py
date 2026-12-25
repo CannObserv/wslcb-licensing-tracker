@@ -220,9 +220,10 @@ async def http_exception_handler(
         return await _tpl(request, "404.html", {"request": request}, status_code=_HTTP_404)
     # For other HTTP errors, return a simple styled page
     return HTMLResponse(
-        f"<html><body style='font-family:sans-serif;padding:2rem'>"
+        f"<!DOCTYPE html><html lang='en'><head><title>Error {exc.status_code}</title></head>"
+        f"<body style='font-family:sans-serif;padding:2rem'><main>"
         f"<h1>Error {exc.status_code}</h1><p>{html.escape(str(exc.detail))}</p>"
-        f"<a href='/'>Back to Dashboard</a></body></html>",
+        f"<a href='/'>Back to Dashboard</a></main></body></html>",
         status_code=exc.status_code,
         headers=exc.headers,
     )

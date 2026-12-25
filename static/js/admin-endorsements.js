@@ -1,3 +1,19 @@
+// ── Delete-substance dialog ────────────────────────────────────────────────
+function openSubstanceDeleteModal(btn) {
+  const dialog = document.getElementById('substance-delete-modal');
+  const input = document.getElementById('modal-confirm-input');
+  const confirmBtn = document.getElementById('modal-confirm-btn');
+  const name = btn.dataset.substanceName;
+  document.getElementById('modal-substance-name').textContent = name;
+  document.getElementById('modal-substance-id').value = btn.dataset.substanceId;
+  input.value = '';
+  confirmBtn.disabled = true;
+  input.oninput = () => { confirmBtn.disabled = (input.value !== name); };
+  // Safari doesn't focus a clicked button, so the browser can't return to it.
+  dialog.addEventListener('close', () => btn.focus(), { once: true });
+  dialog.showModal();
+}
+
 // ── Endorsement list filter ────────────────────────────────────────────────
 function filterEndorsements() {
   const q = document.getElementById('endo-search').value.toLowerCase();

@@ -8,6 +8,7 @@
 {{ ef.kind_row(oob=true) }}
 {% endif %}
 <div class="text-sm text-gray-500 mb-3">
+    <span data-status-text>
     {% if total == 0 %}
         No entities found.
     {% elif total == 1 %}
@@ -15,6 +16,7 @@
     {% else %}
         {{ "{:,}".format(total) }} entities
     {% endif %}
+    </span>
     {% if q or entity_type or subtype %}
         <a href="/entities" class="ml-2 text-co-purple underline hover:text-co-purple-700">Clear filters</a>
     {% endif %}

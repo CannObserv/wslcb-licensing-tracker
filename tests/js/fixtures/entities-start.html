@@ -77,7 +77,7 @@
                 hx-push-url="true"
                 hx-indicator="#entities-spinner"
             />
-            <span id="entities-spinner" class="htmx-indicator absolute right-2 top-2 text-gray-600">⟳</span>
+            <span id="entities-spinner" aria-hidden="true" class="htmx-indicator absolute right-2 top-2 text-gray-600">⟳</span>
         </div>
 
         
@@ -210,14 +210,17 @@
 </div>
 
 
-<div id="entities-results" aria-live="polite" aria-atomic="false">
+<p id="entities-status" role="status" class="sr-only"></p>
+<div id="entities-results" data-status="entities-status">
     
 
 
 <div class="text-sm text-gray-500 mb-3">
+    <span data-status-text>
     
         4 entities
     
+    </span>
     
         <a href="/entities" class="ml-2 text-co-purple underline hover:text-co-purple-700">Clear filters</a>
     
@@ -314,6 +317,11 @@
             <p class="text-[10px] text-gray-600 text-center font-mono">fixture</p>
         </div>
     </footer>
+
+<template id="request-error">
+    <p role="alert" class="js-request-error mb-3 rounded-md bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">That request failed, so nothing was updated. Try again.</p>
+</template>
+<script src="/static/js/htmx-status.js?v=fixture"></script>
 <script>
 (function () {
     const btn = document.getElementById('nav-toggle');

@@ -83,6 +83,22 @@ def test_red_text_stays_readable_on_a_red_tint_and_on_hover():
     assert not bad
 
 
+def test_gray_500_is_not_on_a_ground_that_darkens_on_hover():
+    """gray-500 is 4.31:1 on co-purple-50 and 4.39:1 on gray-100; axe never hovers."""
+    ground = re.compile(
+        r"<(a|button|tr|li)\b[^>]*\bhover:bg-(?:co-purple-50|gray-100)(?![/\d])[^>]*>.*?</\1>",
+        re.DOTALL,
+    )
+    blocks = [
+        (path.name, block.group())
+        for path in _templates()
+        for block in ground.finditer(path.read_text(encoding="utf-8"))
+    ]
+    assert blocks, "no such ground found: an empty scan is not a pass"
+    # An icon needs 3:1, not 4.5:1.
+    assert not [b for b in blocks if "text-gray-500" in b[1] and "<svg" not in b[1]]
+
+
 def test_a_page_that_is_not_there_is_not_offered(a11y_request):
     """A dead Prev or Next can't be told from a live one by its colour."""
     for page, dead, live in ((1, "Prev", "Next"), (2, "Next", "Prev")):

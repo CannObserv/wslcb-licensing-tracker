@@ -116,8 +116,12 @@
             <span class="ml-1 text-green-700 font-medium"><span aria-hidden="true">✓</span> Success</span>
             {% elif stats.last_scrape['status'] == 'error' %}
             <span class="ml-1 text-red-600 font-medium"><span aria-hidden="true">✗</span> Error</span>
+            {% elif stats.last_scrape['status'] == 'unchanged' %}
+            <span class="ml-1 text-gray-600 font-medium"><span aria-hidden="true">—</span> Unchanged</span>
+            {% elif stats.last_scrape['status'] == 'running' %}
+            <span class="ml-1 text-amber-700 font-medium"><span aria-hidden="true">⟳</span> Running</span>
             {% else %}
-            <span class="ml-1 text-yellow-600 font-medium"><span aria-hidden="true">⟳</span> Running</span>
+            <span class="ml-1 text-gray-600 font-medium">{{ stats.last_scrape['status'] }}</span>
             {% endif %}
         </div>
         <div>
