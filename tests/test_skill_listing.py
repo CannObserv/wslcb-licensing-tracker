@@ -62,6 +62,7 @@ KEEP_ON = KEEP_ON_BUILTIN | {
 # skill -> what invokes it via the Skill tool, so it must stay model-callable.
 DELEGATED_TO = {
     "enforcing-architecture": "reviewing-architecture and auditing-ci-cost",
+    "ensuring-accessibility": "writing-plans and coordinating-epics",
     "writing-plans": "brainstorming",
     "test-driven-development": "systematic-debugging",
     "verification-before-completion": "systematic-debugging",
