@@ -10,6 +10,7 @@
 """
 
 import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -21,9 +22,9 @@ PREFIX = "CO_WSLCB_LICENSING_TRACKER_"
 RUNNER = "ubuntu-24.04"  # the host's release; ubuntu-latest moves (processor#81)
 PYTHON = "3.12"
 NODE = "26"
-# Google's mirror of the official image: anonymous Docker Hub pulls fail on
-# shared runners (CannObserv/processor#43).
-POSTGRES = "mirror.gcr.io/library/postgres:16"
+# The host's major. scripts/ci_service.sh picks the registry: mirror.gcr.io, then
+# ECR Public, never Docker Hub (#324; held by test_gate_workflow.py).
+POSTGRES = "postgres:16"
 PYTEST = "uv run pytest -rs --expect-skips tests/ci/runner_skips.txt"
 PIN = re.compile(r"^[ \t]+(?:- )?uses: ([^@\s]+)@([0-9a-f]{40}) # v\d+\.\d+\.\d+$", re.MULTILINE)
 USES = re.compile(r"^[ \t]+(?:- )?uses:", re.MULTILINE)
@@ -77,17 +78,48 @@ def test_node_is_the_hosts_major(ci: dict) -> None:
     assert str(setup["with"]["node-version"]) == NODE
 
 
+def _postgres_step(ci: dict) -> tuple[int, dict[str, list[str]]]:
+    """Where `test` starts Postgres, and the options it gives ci_service.sh."""
+    ((at, step),) = [
+        (i, s) for i, s in enumerate(_steps(ci, "test")) if "ci_service.sh" in str(s.get("run"))
+    ]
+    assert step["id"] == "postgres"
+    assert "if" not in step
+    bash, script, *words = shlex.split(step["run"])
+    assert (bash, script) == ("bash", "$GITHUB_WORKSPACE/scripts/ci_service.sh")
+    options: dict[str, list[str]] = {}
+    for name, value in zip(words[::2], words[1::2], strict=True):
+        options.setdefault(name, []).append(value)
+    return at, options
+
+
 def test_postgres_service(ci: dict) -> None:
+    """A step, not `services:`, which takes one image: its registry refusing the
+    pull failed the job before any step ran (#324)."""
     job = ci["jobs"]["test"]
-    pg = job["services"]["postgres"]
-    assert pg["image"] == POSTGRES
-    assert "5432:5432" in pg["ports"]
-    assert "pg_isready" in pg["options"]
-    db, user, password = (pg["env"][f"POSTGRES_{k}"] for k in ("DB", "USER", "PASSWORD"))
+    assert not [name for name, j in ci["jobs"].items() if "services" in j]
+    _, options = _postgres_step(ci)
+    assert options["--image"] == [POSTGRES]
+    assert options["--name"] == ["postgres"]
+    assert options["--publish"] == ["5432:5432"]
+    env = dict(pair.split("=", 1) for pair in options["--env"])
+    db, user, password = (env[f"POSTGRES_{k}"] for k in ("DB", "USER", "PASSWORD"))
+    # -h: the image's first start listens on the socket only, then restarts.
+    assert options["--health-cmd"] == [f"pg_isready -h 127.0.0.1 -U {user} -d {db}"]
     assert job["env"][f"{PREFIX}TEST_DATABASE_URL"] == (
         f"postgresql+asyncpg://{user}:{password}@localhost:5432/{db}"
     )
     assert str(job["env"][f"{PREFIX}REQUIRE_PG_TESTS"]) == "1"
+
+
+def test_postgres_is_up_before_the_migration_and_its_log_outlives_a_failure(ci: dict) -> None:
+    """`services:` printed the server's log when the job ended; a step doesn't."""
+    steps = _steps(ci, "test")
+    at, options = _postgres_step(ci)
+    (migrate,) = [i for i, s in enumerate(steps) if "alembic" in str(s.get("run", ""))]
+    assert at < migrate
+    assert steps[-1]["run"] == f"docker logs {options['--name'][0]}"
+    assert steps[-1]["if"] == "${{ failure() && steps.postgres.outcome == 'success' }}"
 
 
 # Names the app never reads: gh's token and the steps' own, and the deploy

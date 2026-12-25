@@ -10,22 +10,31 @@ still shows green. Derived from the repo, so these fail when the two drift:
 - a second gate command, a check run beside it, or a `SKIP=`;
 - a job that lets uv re-resolve a stale uv.lock;
 - a job with no timeout, or a grant beyond `attest`'s `statuses: read`;
-- an image pulled from Docker Hub (skills#793);
+- an image pulled from Docker Hub (skills#793), whether the workflow names it
+  or scripts/ci_service.sh would pull it (skills#854);
+- a scripts/ci_service.sh edited by hand. One older than the vendored skill's
+  only warns, with the `cp` that updates it: read a run's warnings summary
+  after a skills bump;
 - job names that differ from scripts/deploy_hooks.sh's CI_JOBS (#300). An extra
   name there makes deploy.sh refuse every deploy with "<name> (not in the
   run)"; a missing one lets a run without that job pass.
 
-The last two are from the asset's sibling, `assets/test-ci-workflow.py`
+The last three are from the asset's sibling, `assets/test-ci-workflow.py`
 (skills#797 split the asset in two; here it stays one file).
 
 Adapted here: the permissions check allows the `attest` job's one grant, and
 the asset's tested-tree test is left out: it reads a step-level attestation,
-and `attest` is its own job, so it would only ever skip.
+and `attest` is its own job, so it would only ever skip. The copied-script test
+holds ci_service.sh alone, since there is no ci_tested.sh here, and fails where
+the asset skips: `test` can't start Postgres without the script.
 """
 
+import hashlib
 import re
 import shlex
 import subprocess
+import warnings
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -35,6 +44,11 @@ REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 PRE_COMMIT = REPO / ".pre-commit-config.yaml"
 HOOKS = REPO / "scripts" / "deploy_hooks.sh"
+# Starts a job's service container from a second registry when the first
+# refuses the pull (skills#854).
+SERVICE = REPO / "scripts" / "ci_service.sh"
+SERVICE_MARK = "# init-project-fastapi-ci-service"
+VENDORED = "skills-vendor/*/skills/init-project-fastapi/assets/ci_service.sh"
 
 GATE = "uv run pre-commit run --all-files --show-diff-on-failure"
 # A local hook's first entry word -> the step that puts it on the runner's PATH.
@@ -106,6 +120,23 @@ def _images() -> list[tuple[str, str]]:
                 found.append((f"{job_id}.uses", uses.removeprefix("docker://")))
     # GitHub starts no service, and pulls nothing, for an empty image.
     return [(where, str(image)) for where, image in found if image]
+
+
+def _asked_images() -> list[tuple[str, str]]:
+    """Every `--image` a step gives ci_service.sh, as (where, image). An
+    expression reads as `$EXPR`, which the script takes in a tag only. An image
+    in a step's own `docker run` or `docker pull` isn't read."""
+    found = []
+    for job_id, job in _jobs().items():
+        for step in job.get("steps", []):
+            run = str(step.get("run", ""))
+            if SERVICE.name not in run:
+                continue
+            run = re.sub(r"\$\{\{.*?\}\}", "$EXPR", run).replace("\\\n", " ")
+            words = shlex.split(run, comments=True)
+            images = [b for a, b in pairwise(words) if a == "--image"]
+            found += [(f"{job_id}.{SERVICE.name}", image) for image in images or [""]]
+    return found
 
 
 def _run(step: dict) -> str:
@@ -204,12 +235,56 @@ def _from_docker_hub(image: str) -> bool:
 
 
 def test_no_image_is_pulled_from_docker_hub() -> None:
+    pulled, refused = _images(), []
+    for where, image in _asked_images():
+        # The repo's own script says what it would pull, so an edit to its
+        # registries is read too.
+        asked = subprocess.run(
+            ["bash", str(SERVICE), "--refs", image],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        pulled += [(where, ref) for ref in asked.stdout.split()]
+        if asked.returncode != 0:
+            refused.append(f"{where}: {asked.stderr.strip()}")
+    assert not refused, "; ".join(refused)
+    assert pulled, "guard the guard: `test` pulls Postgres, so an empty list was misread"
     hub = []
-    for where, image in _images():
+    for where, image in pulled:
         if _from_docker_hub(image):
             unread = " (can't tell from the file)" if _unreadable(image) else ""
             hub.append(f"{where}: {image}{unread}")
     assert not hub, f"{HUB_ADVICE}: {'; '.join(hub)}"
+
+
+def _service_version(text: str) -> int:
+    found = re.search(rf"(?m)^{SERVICE_MARK}: version (\d+)$", text)
+    return int(found[1]) if found else 0
+
+
+def test_ci_service_is_the_skills_own_and_current() -> None:
+    """The copy is never edited here: the next one would drop the edit. A lag
+    only warns, so a submodule bump's own pull request stays green, and it's
+    seen only where skills-vendor/ is checked out."""
+    text = SERVICE.read_text(encoding="utf-8")
+    line = re.compile(rf"(?m)^({SERVICE_MARK}-sha256: )(.*)$")
+    recorded = line.search(text)
+    zeroed = line.sub(rf"\g<1>{'0' * 64}", text)
+    digest = hashlib.sha256(zeroed.encode()).hexdigest()
+    assert recorded and recorded[2] == digest, (
+        f"{SERVICE.name} was edited by hand: restore it from {VENDORED}, and raise "
+        "the change on gregoryfoster/skills"
+    )
+    mine = _service_version(text)
+    for path in sorted(REPO.glob(VENDORED)):
+        theirs = _service_version(path.read_text(encoding="utf-8"))
+        if theirs > mine:
+            warnings.warn(
+                f"scripts/{SERVICE.name} is version {mine}, the vendored skill's is "
+                f"version {theirs}: cp {path.relative_to(REPO)} scripts/{SERVICE.name}",
+                stacklevel=1,
+            )
 
 
 def test_job_names_are_the_deploy_gates_ci_jobs() -> None:

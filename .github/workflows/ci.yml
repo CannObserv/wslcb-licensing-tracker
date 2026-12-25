@@ -91,8 +91,11 @@ jobs:
   # failed or was skipped. One line: a folded block keeps the newlines of
   # more-indented lines.
   #
-  # Postgres 16 (prod 16.15); the migrations create pg_trgm as the service's
-  # superuser. `alembic check` is left out: it reports nine false drifts on
+  # Postgres 16 (prod 16.15), started by a step, not `services:`, which takes
+  # one image: when its registry refused the pull, the job failed before any
+  # step ran (#324). scripts/ci_service.sh tries mirror.gcr.io, then ECR Public,
+  # and is the vendored skill's: never edit it. The migrations create pg_trgm as
+  # its superuser. `alembic check` is left out: it reports nine false drifts on
   # this schema (an expression index, trigram/GIN and tsvector indexes, unique
   # indexes read as constraints; #287). The skip pin fails the run if the
   # runner's skips (host-only tests) change: tests/ci/runner_skips.txt.
@@ -101,17 +104,6 @@ jobs:
     if: ${{ !cancelled() && (needs.attest.outputs.attested != 'yes' || (github.event_name != 'push' && github.event_name != 'pull_request') || startsWith(github.ref, 'refs/tags/') || (github.event_name == 'pull_request' && (github.event.pull_request.user.type == 'Bot' || github.event.pull_request.head.repo.full_name != github.repository))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    services:
-      postgres:
-        image: mirror.gcr.io/library/postgres:16
-        env:
-          POSTGRES_USER: ci
-          POSTGRES_PASSWORD: ci
-          POSTGRES_DB: wslcb_test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U ci -d wslcb_test"
-          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       CO_WSLCB_LICENSING_TRACKER_TEST_DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/wslcb_test
       CO_WSLCB_LICENSING_TRACKER_REQUIRE_PG_TESTS: "1"
@@ -131,9 +123,20 @@ jobs:
           cache: npm
       - run: uv sync --dev
       - run: npm ci
+      - name: start Postgres
+        id: postgres
+        run: >-
+          bash "$GITHUB_WORKSPACE/scripts/ci_service.sh" --image postgres:16 --name postgres
+          --publish 5432:5432
+          --env POSTGRES_USER=ci --env POSTGRES_PASSWORD=ci
+          --env POSTGRES_DB=wslcb_test
+          --health-cmd "pg_isready -h 127.0.0.1 -U ci -d wslcb_test"
       - name: Migrate an empty database
         env:
           CO_WSLCB_LICENSING_TRACKER_DATABASE_URL: ${{ env.CO_WSLCB_LICENSING_TRACKER_TEST_DATABASE_URL }}
         run: uv run alembic upgrade head
       - run: uv run pytest -rs --expect-skips tests/ci/runner_skips.txt
       - run: npm run test:js
+      - name: Postgres's log
+        if: ${{ failure() && steps.postgres.outcome == 'success' }}
+        run: docker logs postgres
