@@ -119,12 +119,17 @@ def test_postgres_service(ci: dict) -> None:
     assert str(job["env"][f"{PREFIX}REQUIRE_PG_TESTS"]) == "1"
 
 
-def test_postgres_is_up_before_the_migration_and_its_log_outlives_a_failure(ci: dict) -> None:
-    """`services:` printed the server's log when the job ended; a step doesn't."""
-    steps = _steps(ci, "test")
-    at, options = _postgres_step(ci)
-    (migrate,) = [i for i, s in enumerate(steps) if "alembic" in str(s.get("run", ""))]
+def test_postgres_is_up_before_the_migration(ci: dict) -> None:
+    at, _ = _postgres_step(ci)
+    (migrate,) = [i for i, s in enumerate(_steps(ci, "test")) if "alembic" in str(s.get("run", ""))]
     assert at < migrate
+
+
+@pytest.mark.parametrize("job", ["test", "browser"])
+def test_postgres_log_outlives_a_failure(ci: dict, job: str) -> None:
+    """`services:` printed the server's log when the job ended; a step doesn't."""
+    steps = _steps(ci, job)
+    _, options = _postgres_step(ci, job)
     assert steps[-1]["run"] == f"docker logs {options['--name'][0]}"
     assert steps[-1]["if"] == "${{ failure() && steps.postgres.outcome == 'success' }}"
 
@@ -189,7 +194,7 @@ def test_the_browser_job_runs_axe_and_may_not_skip(ci: dict) -> None:
     assert str(job["env"][f"{PREFIX}REQUIRE_PG_TESTS"]) == "1"
     runs = _runs(ci, "browser")
     install = "uv run --group browser playwright install --with-deps --only-shell chromium"
-    assert runs[-1] == AXE
+    assert runs[-2:] == [AXE, "docker logs postgres"]
     assert runs.index("uv sync --dev --group browser") < runs.index(install) < runs.index(AXE)
     pin = (REPO / "tests/ci/no_skips.txt").read_text(encoding="utf-8").splitlines()
     assert not [line for line in pin if line.strip() and not line.startswith("#")]
