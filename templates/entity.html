@@ -12,7 +12,7 @@
             <h1 class="text-xl font-bold text-gray-900">{{ entity.name }}</h1>
             <p class="text-sm text-gray-500 mt-1 flex items-center gap-1">
                 {{ cb.type_chip(entity) }}
-                {{ cb.badge(entity) }}
+                {{ cb.badge(entity, explain=true) }}
             </p>
             {% if variant_of %}
             {# An admin staying on a global variant's page (#264); visitors are redirected. #}

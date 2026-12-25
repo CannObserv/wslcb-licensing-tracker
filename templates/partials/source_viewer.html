@@ -14,7 +14,7 @@
       <span class="text-gray-400">captured {{ source.captured_at.strftime('%Y-%m-%d') }}</span>
       {% endif %}
       {% if source.snapshot_path %}
-      <span class="text-gray-400 truncate max-w-xs" title="{{ source.snapshot_path }}">{{ source.snapshot_path }}</span>
+      <span class="text-gray-400 break-all">{{ source.snapshot_path }}</span>
       {% endif %}
     </div>
     <button
@@ -30,6 +30,7 @@
   <div class="bg-white p-0">
     <iframe
       id="source-viewer-iframe"
+      title="Archived WSLCB source for {{ record.business_name }}"
       sandbox="allow-same-origin"
       class="w-full border-0 block min-h-[80px] max-h-[60vh] overflow-y-auto"
       srcdoc="{{ srcdoc_attr | safe }}"

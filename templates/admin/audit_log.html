@@ -65,11 +65,11 @@
         <table class="w-full text-sm">
             <thead class="bg-gray-50 border-b border-gray-200">
                 <tr>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap">Timestamp</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Admin</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Action</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Target</th>
-                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Details</th>
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap">Timestamp</th>
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Admin</th>
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Action</th>
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Target</th>
+                    <th scope="col" class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">Details</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
@@ -78,8 +78,7 @@
                     <td class="px-4 py-3 text-gray-500 whitespace-nowrap font-mono text-xs">
                         {{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') if row.created_at else '' }}
                     </td>
-                    <td class="px-4 py-3 text-gray-700 max-w-[12rem] truncate"
-                        title="{{ row.admin_email }}">{{ row.admin_email }}</td>
+                    <td class="px-4 py-3 text-gray-700 max-w-[12rem] break-all">{{ row.admin_email }}</td>
                     <td class="px-4 py-3">
                         <span class="inline-block bg-co-purple-50 text-co-purple text-xs font-mono
                                      px-2 py-0.5 rounded">

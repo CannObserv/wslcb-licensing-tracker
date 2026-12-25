@@ -45,9 +45,10 @@
             </div>
             <!-- License Type — multi-select dropdown -->
             <div class="relative" id="endorsement-filter">
-                <label class="block text-xs font-medium text-gray-500 mb-1">License Type</label>
+                <span id="endorsement-caption" class="block text-xs font-medium text-gray-500 mb-1">License Type</span>
                 <button type="button" id="endorsement-toggle"
                         class="w-full text-left rounded-md border border-gray-300 shadow-sm text-sm px-3 py-1.5 bg-white flex items-center justify-between"
+                        aria-labelledby="endorsement-caption endorsement-label"
                         aria-haspopup="listbox" aria-expanded="false">
                     <span id="endorsement-label" class="truncate">All</span>
                     <svg class="w-4 h-4 text-gray-400 flex-shrink-0 ml-1" fill="none" viewBox="0 0 20 20"><path stroke="currentColor" stroke-width="1.5" d="M6 8l4 4 4-4"/></svg>
@@ -55,7 +56,7 @@
                 <div id="endorsement-panel"
                      class="hidden absolute left-0 z-20 mt-1 w-64 bg-white border border-gray-200 rounded-md shadow-lg">
                     <div class="p-2 border-b border-gray-100">
-                        <input type="text" id="endorsement-search" placeholder="Filter…"
+                        <input type="text" id="endorsement-search" aria-label="Filter license types" placeholder="Filter…"
                                class="w-full text-sm border border-gray-200 rounded px-2 py-1 focus:outline-none focus:border-co-purple">
                     </div>
                     <div class="overflow-y-auto max-h-60" role="listbox" aria-multiselectable="true">

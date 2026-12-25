@@ -19,6 +19,7 @@
             <input
                 type="email"
                 name="email"
+                aria-label="Email of the new admin user"
                 required
                 placeholder="user@example.com"
                 class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm
@@ -33,15 +34,15 @@
     </div>
 
     {# ── User table ───────────────────────────────────────────────── #}
-    <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+    <div class="relative bg-white border border-gray-200 rounded-lg overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-gray-50 border-b border-gray-200">
                 <tr>
-                    <th class="text-left px-4 py-3 font-medium text-gray-600">Email</th>
-                    <th class="text-left px-4 py-3 font-medium text-gray-600">Role</th>
-                    <th class="text-left px-4 py-3 font-medium text-gray-600">Added</th>
-                    <th class="text-left px-4 py-3 font-medium text-gray-600">Added By</th>
-                    <th class="px-4 py-3"></th>
+                    <th scope="col" class="text-left px-4 py-3 font-medium text-gray-600">Email</th>
+                    <th scope="col" class="text-left px-4 py-3 font-medium text-gray-600">Role</th>
+                    <th scope="col" class="text-left px-4 py-3 font-medium text-gray-600">Added</th>
+                    <th scope="col" class="text-left px-4 py-3 font-medium text-gray-600">Added By</th>
+                    <th scope="col" class="px-4 py-3"><span class="sr-only">Actions</span></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">

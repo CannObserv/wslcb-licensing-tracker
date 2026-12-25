@@ -19,7 +19,8 @@
         <span class="text-xs text-gray-500">No verdict yet.</span>
         {% endif %}
         {% if d.truncated %}
-        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800" title="The printed part is at WSLCB's 30-character cut: its last word may be cut off">Possibly cut off</span>
+        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800">Possibly cut off</span>
+        <span class="text-xs text-gray-600">The printed part is at WSLCB's 30-character cut: its last word may be cut off.</span>
         {% endif %}
         {% if d.entity_type != 'person' %}
         <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-red-700">Resolves to {{ d.entity_type }}</span>
@@ -30,7 +31,7 @@
         <summary class="cursor-pointer text-gray-600">Printed on {{ d.records | length }} record{{ 's' if d.records | length != 1 }}</summary>
         <ul class="mt-1 space-y-0.5 list-none">
             {% for r in d.records %}
-            <li><a href="/record/{{ r.id }}" class="text-co-purple hover:text-co-purple-700 hover:underline">{{ r.record_date }}</a>
+            <li><a href="/record/{{ r.id }}" class="text-co-purple underline hover:text-co-purple-700">{{ r.record_date }}</a>
                 · licence <span class="font-mono">{{ r.license_number }}</span> · {{ r.role | replace('_', ' ') }}
                 <div class="text-gray-500 font-mono break-words">{{ r.source }}</div></li>
             {% endfor %}
@@ -51,7 +52,7 @@
                    placeholder="{{ 'Person ' ~ (i + 1) ~ (' (optional)' if i > 1 else '') }}" class="{{ input }} w-80">
             {% if value and d.known.get(value) %}
             {% set k = d.known[value] %}
-            <span class="text-xs text-gray-500">exists: <a href="/entity/{{ k.id }}?stay=1" class="text-co-purple hover:underline">#{{ k.id }}</a>{% if k.licences %}, licence {{ k.licences | join(', ') }}{% else %}, no printed records{% endif %}</span>
+            <span class="text-xs text-gray-500">exists: <a href="/entity/{{ k.id }}?stay=1" class="text-co-purple underline">#{{ k.id }}</a>{% if k.licences %}, licence {{ k.licences | join(', ') }}{% else %}, no printed records{% endif %}</span>
             {% elif value %}
             <span class="text-xs text-gray-400">new entity</span>
             {% endif %}

@@ -74,22 +74,22 @@
         <table class="w-full text-sm">
             <thead class="bg-gray-50 border-b border-gray-200">
                 <tr>
-                    {% for h in ['Entity', 'Scope', 'Source / by', 'When', 'Note', ''] %}
-                    <th class="text-left px-4 py-2 font-medium text-gray-600 whitespace-nowrap">{{ h }}</th>
+                    {% for h in ['Entity', 'Scope', 'Source / by', 'When', 'Note', 'Actions'] %}
+                    <th scope="col" class="text-left px-4 py-2 font-medium text-gray-600 whitespace-nowrap">{{ h }}</th>
                     {% endfor %}
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
                 {% if links.outgoing %}
-                <tr><th colspan="6" class="text-left px-4 py-1.5 text-xs font-semibold text-gray-700 bg-gray-50">Listed under (this entity → party)</th></tr>
+                <tr><th scope="col" colspan="6" class="text-left px-4 py-1.5 text-xs font-semibold text-gray-700 bg-gray-50">Listed under (this entity → party)</th></tr>
                 {{ alias_rows(links.outgoing, "→", here, btn_danger) }}
                 {% endif %}
                 {% if links.incoming %}
-                <tr><th colspan="6" class="text-left px-4 py-1.5 text-xs font-semibold text-gray-700 bg-gray-50">Linked here (spelling → this entity)</th></tr>
+                <tr><th scope="col" colspan="6" class="text-left px-4 py-1.5 text-xs font-semibold text-gray-700 bg-gray-50">Linked here (spelling → this entity)</th></tr>
                 {{ alias_rows(links.incoming, "←", here, btn_danger) }}
                 {% endif %}
                 {% if links.dismissals %}
-                <tr><th colspan="6" class="text-left px-4 py-1.5 text-xs font-semibold text-gray-700 bg-gray-50">Dismissed (not one party)</th></tr>
+                <tr><th scope="col" colspan="6" class="text-left px-4 py-1.5 text-xs font-semibold text-gray-700 bg-gray-50">Dismissed (not one party)</th></tr>
                 {% for d in links.dismissals %}
                 <tr>
                     <td class="px-4 py-2">≠ <a href="/entity/{{ d.other_id }}?stay=1" class="text-co-purple hover:text-co-purple-700 hover:underline">{{ d.other_name }}</a> <span class="text-xs text-gray-400">#{{ d.other_id }}</span></td>

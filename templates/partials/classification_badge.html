@@ -1,9 +1,12 @@
 {# Public provenance badge for an entity's resolved classification (#209).
-   Vendor-neutral: "Rules" / "AI · NN%" / "Reviewed"; see display.classification_badge. #}
-{% macro badge(entity) -%}
+   Vendor-neutral: "Rules" / "AI · NN%" / "Reviewed"; see display.classification_badge.
+   What the label means is visible text with explain=true (the entity page), and
+   for screen readers only in a list. #}
+{% macro badge(entity, explain=false) -%}
 {%- set b = entity | classification_badge -%}
 {%- if b.label -%}
-<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border {{ b.css_bg }} {{ b.css_text }} {{ b.css_border }}" title="{{ b.title }}">{{ b.label }}<span class="sr-only">: {{ b.title }}</span></span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border {{ b.css_bg }} {{ b.css_text }} {{ b.css_border }}">{{ b.label }}{% if not explain %}<span class="sr-only">: {{ b.title }}</span>{% endif %}</span>
+{%- if explain %} <span class="text-xs text-gray-600">{{ b.title }}</span>{% endif -%}
 {%- endif -%}
 {%- endmacro %}
 

@@ -16,7 +16,7 @@
         {{ "{:,}".format(total) }} entities
     {% endif %}
     {% if q or entity_type or subtype %}
-        <a href="/entities" class="ml-2 text-co-purple hover:text-co-purple-700">Clear filters</a>
+        <a href="/entities" class="ml-2 text-co-purple underline hover:text-co-purple-700">Clear filters</a>
     {% endif %}
 </div>
 
@@ -26,9 +26,9 @@
         <table class="min-w-full divide-y divide-gray-200 text-sm">
         <thead class="bg-gray-50">
             <tr>
-                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider w-full">Name</th>
-                <th class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Type</th>
-                <th class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Records</th>
+                <th scope="col" class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider w-full">Name</th>
+                <th scope="col" class="px-4 py-3 text-left font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Type</th>
+                <th scope="col" class="px-4 py-3 text-right font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Records</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">

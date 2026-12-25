@@ -40,7 +40,7 @@ OUTCOME_STYLES: dict[str, dict[str, str]] = {
         "css_bg": "bg-slate-50",
         "css_border": "border-slate-200",
         "css_text": "text-slate-700",
-        "css_accent": "text-slate-500",
+        "css_accent": "text-slate-600",
     },
     "unknown": {
         "icon": "❓",

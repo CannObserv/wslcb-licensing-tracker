@@ -106,7 +106,7 @@
       {# Add substance form #}
       <form method="post" action="/admin/endorsements/substances/add"
             class="bg-gray-50 border border-gray-200 rounded-lg p-3 flex gap-2">
-        <input type="text" name="name" placeholder="New substance name…"
+        <input type="text" name="name" aria-label="New substance name" placeholder="New substance name…"
                class="flex-1 text-sm border border-gray-300 rounded px-3 py-1.5 focus:outline-none focus:border-co-purple" required>
         <button type="submit"
                 class="bg-co-purple text-white text-sm px-4 py-1.5 rounded hover:bg-co-purple-700">Add</button>
@@ -117,8 +117,8 @@
     <div class="bg-white border border-gray-200 rounded-lg p-4">
       {% if selected_id and (substances | selectattr('id', 'eq', selected_id) | list) %}
         {% set sel = (substances | selectattr('id', 'eq', selected_id) | list)[0] %}
-        <h3 class="text-sm font-semibold text-gray-700 mb-3">Assign endorsements — <span class="text-co-purple">{{ sel.name }}</span></h3>
-        <input type="text" id="substance-endorsement-search" placeholder="Filter endorsements…"
+        <h2 class="text-sm font-semibold text-gray-700 mb-3">Assign endorsements — <span class="text-co-purple">{{ sel.name }}</span></h2>
+        <input type="text" id="substance-endorsement-search" aria-label="Filter endorsements to assign" placeholder="Filter endorsements…"
                class="w-full text-sm border border-gray-200 rounded px-3 py-1.5 mb-2 focus:outline-none focus:border-co-purple">
         <form method="post" action="/admin/endorsements/substances/set-endorsements">
           <input type="hidden" name="substance_id" value="{{ sel.id }}">
@@ -153,7 +153,7 @@
       <h2 class="text-lg font-semibold text-gray-900 mb-2">Delete Regulated Substance</h2>
       <p class="text-sm text-gray-600 mb-1">This will permanently delete the substance and remove all its endorsement associations.</p>
       <p class="text-sm text-gray-600 mb-4">Type <strong id="modal-substance-name"></strong> to confirm.</p>
-      <input type="text" id="modal-confirm-input" placeholder="Type substance name here…"
+      <input type="text" id="modal-confirm-input" aria-label="Type the substance name to confirm" placeholder="Type substance name here…"
              class="w-full border border-gray-300 rounded px-3 py-2 text-sm mb-4 focus:outline-none focus:border-red-400">
       <form method="post" action="/admin/endorsements/substances/remove" id="modal-delete-form">
         <input type="hidden" name="substance_id" id="modal-substance-id">
@@ -203,14 +203,14 @@
     <div class="bg-white border border-gray-200 rounded-lg p-4 space-y-3" id="alias-panel">
       <div class="flex flex-wrap gap-3 items-end">
         <div class="flex-1 min-w-48">
-          <label class="block text-xs font-medium text-gray-700 mb-1">Filter endorsements</label>
+          <label for="endo-search" class="block text-xs font-medium text-gray-700 mb-1">Filter endorsements</label>
           <input type="text" id="endo-search" placeholder="Search by name…"
                  oninput="filterEndorsements()"
                  value="{{ q }}"
                  class="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-co-purple focus:ring-1 focus:ring-co-purple outline-none">
         </div>
         <div>
-          <label class="block text-xs font-medium text-gray-700 mb-1">Status filter</label>
+          <label for="endo-status-filter" class="block text-xs font-medium text-gray-700 mb-1">Status filter</label>
           <select id="endo-status-filter" onchange="filterEndorsements()"
                   class="rounded border border-gray-300 px-2 py-1.5 text-sm focus:border-co-purple focus:ring-1 focus:ring-co-purple outline-none">
             <option value="">All</option>
@@ -233,7 +233,7 @@
           <div id="alias-selected-list" class="text-sm text-gray-700 italic">No endorsements selected yet.</div>
           <div class="flex flex-wrap gap-3 items-end">
             <div>
-              <label class="block text-xs font-medium text-gray-700 mb-1">Canonical (authoritative name)</label>
+              <label for="alias-canonical-select" class="block text-xs font-medium text-gray-700 mb-1">Canonical (authoritative name)</label>
               <select name="canonical_id" id="alias-canonical-select"
                       class="rounded border border-gray-300 px-2 py-1.5 text-sm focus:border-co-purple focus:ring-1 focus:ring-co-purple outline-none" required>
                 <option value="">— pick from checked —</option>
@@ -253,12 +253,12 @@
       <table class="min-w-full text-sm" id="endo-table">
         <thead class="bg-gray-50 border-b border-gray-200">
           <tr>
-            <th class="w-8 px-3 py-2 rounded-tl-lg"></th>
-            <th class="px-4 py-2 text-left font-semibold text-gray-700">Name</th>
-            <th class="px-4 py-2 text-left font-semibold text-gray-700">Status</th>
-            <th class="px-4 py-2 text-right font-semibold text-gray-700">Records</th>
-            <th class="px-4 py-2 text-left font-semibold text-gray-700">Codes</th>
-            <th class="px-4 py-2 text-left font-semibold text-gray-700 rounded-tr-lg">Actions</th>
+            <th scope="col" class="w-8 px-3 py-2 rounded-tl-lg"><span class="sr-only">Select</span></th>
+            <th scope="col" class="px-4 py-2 text-left font-semibold text-gray-700">Name</th>
+            <th scope="col" class="px-4 py-2 text-left font-semibold text-gray-700">Status</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold text-gray-700">Records</th>
+            <th scope="col" class="px-4 py-2 text-left font-semibold text-gray-700">Codes</th>
+            <th scope="col" class="px-4 py-2 text-left font-semibold text-gray-700 rounded-tr-lg">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100" id="endo-tbody">
@@ -268,6 +268,7 @@
               data-status="{% if e.is_variant %}variant{% elif e.is_canonical %}canonical{% else %}standalone{% endif %}">
             <td class="px-3 py-2">
               <input type="checkbox" class="endo-check rounded border-gray-300 text-co-purple focus:ring-co-purple"
+                     aria-label="Select {{ e.name }}"
                      data-id="{{ e.id }}" data-name="{{ e.name }}">
             </td>
             <td class="px-4 py-2">
@@ -303,8 +304,8 @@
                   <div class="absolute z-10 left-0 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-3">
                     <form method="post" action="/admin/endorsements/rename" class="space-y-2">
                       <input type="hidden" name="endorsement_id" value="{{ e.id }}">
-                      <label class="block text-xs font-medium text-gray-700">New name for <em>{{ e.name }}</em></label>
-                      <input type="text" name="new_name" value="{{ e.name }}"
+                      <label for="rename-{{ e.id }}" class="block text-xs font-medium text-gray-700">New name for <em>{{ e.name }}</em></label>
+                      <input type="text" name="new_name" id="rename-{{ e.id }}" value="{{ e.name }}"
                              class="w-full rounded border border-gray-300 px-2 py-1.5 text-xs focus:border-co-purple focus:ring-1 focus:ring-co-purple outline-none"
                              required>
                       <button type="submit"
@@ -359,10 +360,10 @@
       <table class="min-w-full text-sm">
         <thead class="bg-gray-50 border-b border-gray-200">
           <tr>
-            <th class="px-4 py-2 text-left font-semibold text-gray-700 rounded-tl-lg">Candidate A</th>
-            <th class="px-4 py-2 text-left font-semibold text-gray-700">Candidate B</th>
-            <th class="px-4 py-2 text-right font-semibold text-gray-700">Score</th>
-            <th class="px-4 py-2 text-left font-semibold text-gray-700 rounded-tr-lg">Actions</th>
+            <th scope="col" class="px-4 py-2 text-left font-semibold text-gray-700 rounded-tl-lg">Candidate A</th>
+            <th scope="col" class="px-4 py-2 text-left font-semibold text-gray-700">Candidate B</th>
+            <th scope="col" class="px-4 py-2 text-right font-semibold text-gray-700">Score</th>
+            <th scope="col" class="px-4 py-2 text-left font-semibold text-gray-700 rounded-tr-lg">Actions</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">
@@ -446,13 +447,13 @@
       <div class="px-4 py-4">
         <form method="post" action="/admin/endorsements/code/create" class="flex flex-wrap gap-3 items-end">
           <div>
-            <label class="block text-xs font-medium text-gray-700 mb-1">Code number</label>
-            <input type="text" name="code" placeholder="e.g. 399"
+            <label for="new-code" class="block text-xs font-medium text-gray-700 mb-1">Code number</label>
+            <input type="text" name="code" id="new-code" placeholder="e.g. 399"
                    class="w-28 rounded border border-gray-300 px-3 py-1.5 text-sm font-mono focus:border-co-purple focus:ring-1 focus:ring-co-purple outline-none" required>
           </div>
           <div class="flex-1 min-w-48">
-            <label class="block text-xs font-medium text-gray-700 mb-1">Endorsements (select one or more)</label>
-            <select name="endorsement_ids" multiple size="4"
+            <label for="new-code-endorsements" class="block text-xs font-medium text-gray-700 mb-1">Endorsements (select one or more)</label>
+            <select name="endorsement_ids" id="new-code-endorsements" multiple size="4"
                     class="w-full rounded border border-gray-300 px-2 py-1 text-sm focus:border-co-purple focus:ring-1 focus:ring-co-purple outline-none">
               {% for e in all_endorsements_for_select %}
               <option value="{{ e.id }}">{{ e.name }}</option>
@@ -468,7 +469,7 @@
     </details>
 
     {# Code search #}
-    <input type="text" id="code-search" placeholder="Filter codes…"
+    <input type="text" id="code-search" aria-label="Filter codes" placeholder="Filter codes…"
            oninput="filterCodes()"
            class="w-full rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-co-purple focus:ring-1 focus:ring-co-purple outline-none">
 
@@ -491,8 +492,8 @@
             <div class="absolute right-0 z-10 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-3">
               <form method="post" action="/admin/endorsements/code/add" class="space-y-2">
                 <input type="hidden" name="code" value="{{ cm.code }}">
-                <label class="block text-xs font-medium text-gray-700">Endorsement to add</label>
-                <select name="endorsement_id"
+                <label for="add-to-{{ cm.code }}" class="block text-xs font-medium text-gray-700">Endorsement to add</label>
+                <select name="endorsement_id" id="add-to-{{ cm.code }}"
                         class="w-full rounded border border-gray-300 px-2 py-1.5 text-sm focus:border-co-purple focus:ring-1 focus:ring-co-purple outline-none" required>
                   <option value="">— select —</option>
                   {% for e in all_endorsements_for_select %}
@@ -524,7 +525,7 @@
               <input type="hidden" name="endorsement_id" value="{{ e.id }}">
               <button type="submit"
                       onclick="return confirm('Remove {{ e.name }} from code {{ cm.code }}? This will reprocess affected records.')"
-                      class="text-xs text-gray-300 hover:text-red-500" title="Remove from code">✕</button>
+                      class="text-xs text-gray-300 hover:text-red-500" aria-label="Remove {{ e.name }} from code {{ cm.code }}">✕</button>
             </form>
           </li>
           {% endfor %}
