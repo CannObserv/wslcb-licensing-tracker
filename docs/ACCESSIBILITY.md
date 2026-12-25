@@ -84,8 +84,13 @@ clickable rows, badges, muted text, `title`. These come on top:
 
 No tier opens anything. The source viewer, the license-type dropdown, the
 delete dialog, an open `<details>` and a swapped result list are checked only
-in the state the page loads in. FastAPI's own `/docs` and `/redoc` aren't
-swept.
+in the state the page loads in. Also unswept:
+
+- the error pages: a sweep fails on any answer but 200;
+- the signed-out view: the test server signs every request in as an admin;
+- colours on hover, and the contrast of a single character such as `×`: axe
+  reads neither;
+- FastAPI's own `/docs` and `/redoc`.
 
 ## Manual checks
 
