@@ -5,7 +5,9 @@ functions; tests verify routing behaviour (status codes, redirect locations,
 correct helper invocation) without a real database.
 """
 
+import re
 from contextlib import asynccontextmanager
+from pathlib import Path
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -743,3 +745,11 @@ class TestAdminUnalias:
         finally:
             _stop(patches)
         assert resp.status_code in (302, 303, 403)
+
+
+def test_no_confirm_message_quotes_a_value_by_hand():
+    """An apostrophe in the value breaks the script, and the form submits unasked."""
+    root = Path(__file__).resolve().parents[1] / "templates"
+    pages = {path.name: path.read_text(encoding="utf-8") for path in root.rglob("*.html")}
+    assert any("confirm({{" in html for html in pages.values()), "none found: not a pass"
+    assert not [name for name, html in pages.items() if re.search(r"confirm\(['\"][^)]*{{", html)]
