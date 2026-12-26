@@ -4,7 +4,7 @@
    but hidden when the search is filtered to only approved or discontinued records. #}
 {% set show_outcome = (section_type|default('') not in ('approved', 'discontinued')) and records|selectattr('outcome_status')|selectattr('outcome_status.status')|list|length > 0 %}
 <div class="bg-white shadow-sm border border-gray-200 rounded-lg overflow-hidden">
-    <div class="overflow-x-auto scroll-shadow-right">
+    <div class="relative overflow-x-auto scroll-shadow-right">
         <table class="min-w-full divide-y divide-gray-200">
             <thead class="bg-gray-50 sticky top-0 z-10 shadow-sm">
                 <tr>

@@ -23,6 +23,19 @@ def test_every_header_cell_has_a_scope():
     assert not [(str(path), cell) for path, cell in cells if "scope=" not in cell]
 
 
+def test_every_scroll_wrapper_holds_its_hidden_text():
+    """`sr-only` text is absolute: without `relative`, it widens the page instead (#335)."""
+    wrappers = [
+        (path.name, tag)
+        for path in _templates()
+        for tag in re.findall(
+            r"<div[^>]*\boverflow-x-auto\b[^>]*>", path.read_text(encoding="utf-8")
+        )
+    ]
+    assert wrappers, "no wrapper found: an empty scan is not a pass"
+    assert not [w for w in wrappers if not re.search(r"[\"\s]relative[\"\s]", w[1])]
+
+
 def test_no_control_hides_its_focus():
     """`focus:outline-none` needs a ring of its own, or a row that shows one."""
     bare = [

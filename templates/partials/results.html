@@ -20,7 +20,7 @@
 
 <!-- Pagination -->
 {% if total_pages > 1 %}
-<div class="mt-4 flex justify-center gap-1">
+<div class="mt-4 flex flex-wrap justify-center gap-1">
     {% if page > 1 %}
     <a href="?{{ pq }}&page={{ page - 1 }}" hx-get="/search?{{ pq }}&page={{ page - 1 }}"
        hx-target="#results" hx-push-url="true" hx-swap="innerHTML scroll:#results:top"
