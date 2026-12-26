@@ -372,18 +372,20 @@
                   <div class="absolute z-10 right-0 mt-1 w-80 bg-white border border-gray-200 rounded-lg shadow-lg p-3">
                     <form method="post" action="/admin/endorsements/alias" class="space-y-2">
                       <input type="hidden" name="return_section" value="suggestions">
-                      <p class="text-xs text-gray-600 font-medium">Which is canonical?</p>
-                      {# Radio to pick canonical; the other becomes a variant #}
-                      <label class="flex items-center gap-2 text-xs">
-                        <input type="radio" name="canonical_choice" value="a"
-                               onchange="sugAccept(this, {{ s.id_a }}, {{ s.id_b }})"
-                               class="text-co-purple"> {{ s.name_a }}
-                      </label>
-                      <label class="flex items-center gap-2 text-xs">
-                        <input type="radio" name="canonical_choice" value="b"
-                               onchange="sugAccept(this, {{ s.id_b }}, {{ s.id_a }})"
-                               class="text-co-purple"> {{ s.name_b }}
-                      </label>
+                      <div role="radiogroup" aria-label="Which is canonical? {{ s.name_a }} or {{ s.name_b }}" class="space-y-2">
+                        <p class="text-xs text-gray-600 font-medium">Which is canonical?</p>
+                        {# Radio to pick canonical; the other becomes a variant #}
+                        <label class="flex items-center gap-2 text-xs">
+                          <input type="radio" name="canonical_choice" value="a"
+                                 onchange="sugAccept(this, {{ s.id_a }}, {{ s.id_b }})"
+                                 class="text-co-purple"> {{ s.name_a }}
+                        </label>
+                        <label class="flex items-center gap-2 text-xs">
+                          <input type="radio" name="canonical_choice" value="b"
+                                 onchange="sugAccept(this, {{ s.id_b }}, {{ s.id_a }})"
+                                 class="text-co-purple"> {{ s.name_b }}
+                        </label>
+                      </div>
                       <input type="hidden" name="canonical_id" class="sug-canonical-id">
                       <input type="hidden" name="variant_ids" class="sug-variant-id">
                       <button type="submit" aria-label="Create alias for {{ s.name_a }} and {{ s.name_b }}"

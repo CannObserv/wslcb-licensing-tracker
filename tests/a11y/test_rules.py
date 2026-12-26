@@ -202,9 +202,10 @@ def test_a_repeated_control_names_its_row(a11y_request, a11y_env, where):
         assert names, f"nothing names this row: {_text(row)[:80]}"
         assert all(names), f"nothing names this row: {_text(row)[:80]}"
         for control in row.select(CONTROLS):
-            if control.get("type") == "radio":  # its label is the choice, not the row
-                continue
             shown, name = _shown_and_name(row, control)
+            if control.get("type") == "radio":  # its label is the choice: the group names the row
+                group = control.find_parent(attrs={"role": "radiogroup"})
+                name = f"{group['aria-label'] if group else ''} {name}"
             if control.name in ("button", "summary"):
                 seen.add(shown)
             # "Code 450" names its row as "code 450" inside a sentence.
