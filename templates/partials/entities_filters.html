@@ -17,7 +17,8 @@
     {# Subtypes are organization-only, so only "Organizations" keeps the subtype. #}
     <a href="/entities?{{ {"q": q, "sort": sort, "type": val, "subtype": subtype if val == "organization" else ""} | build_qs }}"
        class="px-3 py-1.5 rounded text-sm border transition
-              {% if active %}bg-co-purple text-white border-co-purple{% else %}bg-white text-gray-600 border-gray-300 hover:border-co-purple hover:text-co-purple{% endif %}">
+              {% if active %}bg-co-purple text-white border-co-purple{% else %}bg-white text-gray-600 border-gray-300 hover:border-co-purple hover:text-co-purple{% endif %}"
+       {% if active %}aria-current="true"{% endif %}>
         {{ label }}
     </a>
     {% endfor %}
@@ -29,12 +30,14 @@
     <span class="text-xs text-gray-600 mr-1">Sort:</span>
     <a href="/entities?{{ {"q": q, "type": entity_type, "subtype": subtype, "sort": "count"} | build_qs }}"
        class="px-3 py-1.5 rounded text-sm border transition
-              {% if sort != 'name' %}bg-co-purple text-white border-co-purple{% else %}bg-white text-gray-600 border-gray-300 hover:border-co-purple hover:text-co-purple{% endif %}">
+              {% if sort != 'name' %}bg-co-purple text-white border-co-purple{% else %}bg-white text-gray-600 border-gray-300 hover:border-co-purple hover:text-co-purple{% endif %}"
+       {% if sort != 'name' %}aria-current="true"{% endif %}>
         Most Active
     </a>
     <a href="/entities?{{ {"q": q, "type": entity_type, "subtype": subtype, "sort": "name"} | build_qs }}"
        class="px-3 py-1.5 rounded text-sm border transition
-              {% if sort == 'name' %}bg-co-purple text-white border-co-purple{% else %}bg-white text-gray-600 border-gray-300 hover:border-co-purple hover:text-co-purple{% endif %}">
+              {% if sort == 'name' %}bg-co-purple text-white border-co-purple{% else %}bg-white text-gray-600 border-gray-300 hover:border-co-purple hover:text-co-purple{% endif %}"
+       {% if sort == 'name' %}aria-current="true"{% endif %}>
         A–Z
     </a>
 </div>

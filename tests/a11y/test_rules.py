@@ -239,6 +239,19 @@ def test_pagers_and_tabs_mark_the_current_one(a11y_request, url, current):
     assert [re.sub(r" \d+$", "", text) for text in marked] == [current]
 
 
+@pytest.mark.parametrize(
+    ("query", "chosen"),
+    [
+        ("", ["All", "Most Active"]),
+        ("type=person&sort=name", ["People", "A\u2013Z"]),
+        ("type=organization&subtype=business", ["Organizations", "Most Active", "Business"]),
+    ],
+)
+def test_the_entity_filters_mark_the_chosen_one(a11y_request, query, chosen):
+    page = BeautifulSoup(a11y_request(f"/entities?{query}")[1], "lxml")
+    assert [_text(n) for n in page.select("a[aria-current=true]")] == chosen
+
+
 def _href(node):
     return node.get("href", "")
 

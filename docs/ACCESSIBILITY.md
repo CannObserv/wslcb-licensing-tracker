@@ -85,7 +85,7 @@ clickable rows, badges, muted text, `title`. These come on top:
 | Headings don't skip a level | 1.3.1 | browser |
 | The first link on a page skips to `#main`: `<main>`, or an admin page's content past its side nav | 2.4.1 | `tests/a11y/test_rules.py` |
 | `focus:outline-none` comes with a ring, on the control or its row | 2.4.7 | `tests/a11y/test_rules.py` |
-| The admin side nav, section tabs and page numbers mark the current one with `aria-current="page"`, not only by colour | 1.3.1, 1.4.1 | `tests/a11y/test_rules.py` |
+| The admin side nav, section tabs and page numbers mark the current one with `aria-current="page"`, and a chosen filter or sort link with `"true"`, not only by colour | 1.3.1, 1.4.1 | `tests/a11y/test_rules.py` |
 | `animate-*` comes with `motion-reduce:animate-none` | none at AA; ours | `tests/a11y/test_rules.py` |
 | An `<iframe>` has a `title` saying what it holds | 4.1.2 | manual |
 | Back never restores a stale page: htmx keeps no history cache (#231) | 3.2.3 | `tests/js/test_htmx.js` |
