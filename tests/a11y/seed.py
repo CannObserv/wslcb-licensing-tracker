@@ -16,7 +16,7 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import insert, select
+from sqlalchemy import func, insert, literal, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from wslcb_licensing_tracker import alias_review, classification_review, split_review
@@ -44,6 +44,8 @@ APPROVED = "STATEWIDE RECENTLY APPROVED LICENSES"
 MODEL = "jev-1.14.0"
 COUPLE = "JASON AND WENDI MINAMI"
 FILLER = 60  # over one 50-row page of records, entities and audit log
+PAGER = 5000  # 100 pages of records, for a pager with three-digit numbers (#335)
+WIDE = "SNOQUALMIE-SKYKOMISH DISTRIBUTORS LLC"  # with its badges, wider than a phone
 
 
 def _table(header: str, *rows: dict[str, str]) -> str:
@@ -76,6 +78,7 @@ def _page() -> str:
         ),
         _application("500002", "LODGE HALL INC", "TERRY AND ROBIN EXAMPLE; LODGE HOLDINGS INC"),
         _application("500003", "GROVE CAFE", "GROVE PARTNERS INC; NIMBUS SOMETHING LLC"),
+        _application("500004", "WIDE CAFE", WIDE),
         *(
             _application(f"6{i:05d}", f"FILLER {i:02d} LLC", f"PERSON {chr(65 + i % 26)} FILLER{i}")
             for i in range(FILLER)
@@ -119,6 +122,7 @@ async def _review_states(conn: AsyncConnection, admin: str) -> dict[str, int]:
         ("CAROL NEWBY", "organization", "business", 0.41),
         ("NIMBUS SOMETHING LLC", "organization", "unknown", 0.9),
         ("ALICE OLDEN", "not_a_name", None, 0.8),
+        (WIDE, "organization", "business", 0.97),
     ]
     for name, etype, subtype, confidence in rows:
         await conn.execute(
@@ -143,6 +147,24 @@ async def _review_states(conn: AsyncConnection, admin: str) -> dict[str, int]:
     for eid in (canonical, other):
         await classification_review.flag_entity(conn, eid, reason="looks wrong", admin_email=admin)
     return {"entity": canonical, "variant": variant, "person": other, "split": split}
+
+
+async def _long_pager(conn: AsyncConnection) -> None:
+    """Enough old records for a hundred pages, sorted after every page of real states.
+
+    Copied in SQL: ingesting them would take longer than the sweep.
+    """
+    lr = license_records.c
+    copied = (lr.location_id, lr.license_type, lr.application_type, lr.scraped_at)
+    row = select(
+        lr.section_type,
+        literal("2000-01-01"),
+        func.concat("P", func.generate_series(1, PAGER)),
+        literal("PAGER CAFE"),
+        *copied,
+    ).where(lr.license_number == "600000")
+    into = ["section_type", "record_date", "license_number", "business_name"]
+    await conn.execute(insert(license_records).from_select([*into, *(c.name for c in copied)], row))
 
 
 async def _endorsement_states(conn: AsyncConnection) -> int:
@@ -192,6 +214,7 @@ async def seed() -> dict[str, int]:
             await start_log(conn)
             ids = await _review_states(conn, admin)
             ids["substance"] = await _endorsement_states(conn)
+            await _long_pager(conn)
             for i in range(FILLER):
                 await log_action(conn, admin, "seed.filler", "entity", i, {"n": i})
 

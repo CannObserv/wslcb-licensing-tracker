@@ -187,7 +187,7 @@ def a11y_themes():
 @pytest.fixture
 def a11y_min_pages():
     """Sweeping fewer pages than this fails as vacuous."""
-    return 32
+    return 34
 
 
 # --- CLI tier: test_a11y_cli.py ----------------------------------------------

@@ -32,8 +32,10 @@ PARAMETRISED = {
 STATES = [
     "/search?q=filler&page=2",
     "/search?section_type=new_application&state=WA",
+    "/search?page=50",  # the pager at its longest (#335)
     "/search?q=nothing-matches-this",
     "/entities?type=organization&subtype=business&sort=name",
+    "/entities?q=snoqualmie",  # a name and badges wider than a phone (#335)
     "/entities?q=nothing-matches-this",
     "/admin/audit-log?page=2",
     "/admin/audit-log?action=nothing",
