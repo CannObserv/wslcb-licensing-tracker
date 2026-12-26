@@ -36,18 +36,21 @@
       {% set q_param = ('&q=' ~ q) if q else '' %}
       <a href="?section=substances{{ q_param }}"
          class="pb-3 text-sm font-medium border-b-2 {% if active_tab == 'substances' %}border-co-purple text-co-purple{% else %}border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300{% endif %}"
+         {% if active_tab == 'substances' %}aria-current="page"{% endif %}
          id="tab-substances">
         Regulated Substances
         <span class="ml-1.5 rounded-full px-2 py-0.5 text-xs {% if active_tab == 'substances' %}bg-co-purple text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ substances | length }}</span>
       </a>
       <a href="?section=endorsements{{ q_param }}"
          class="pb-3 text-sm font-medium border-b-2 {% if active_tab == 'endorsements' %}border-co-purple text-co-purple{% else %}border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300{% endif %}"
+         {% if active_tab == 'endorsements' %}aria-current="page"{% endif %}
          id="tab-endorsements">
         Endorsement List
         <span class="ml-1.5 rounded-full px-2 py-0.5 text-xs {% if active_tab == 'endorsements' %}bg-co-purple text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ endorsements | length }}</span>
       </a>
       <a href="?section=suggestions{{ q_param }}"
          class="pb-3 text-sm font-medium border-b-2 {% if active_tab == 'suggestions' %}border-co-purple text-co-purple{% else %}border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300{% endif %}"
+         {% if active_tab == 'suggestions' %}aria-current="page"{% endif %}
          id="tab-suggestions">
         Duplicate Suggestions
         {% if suggestions %}
@@ -56,6 +59,7 @@
       </a>
       <a href="?section=codes{{ q_param }}"
          class="pb-3 text-sm font-medium border-b-2 {% if active_tab == 'codes' %}border-co-purple text-co-purple{% else %}border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300{% endif %}"
+         {% if active_tab == 'codes' %}aria-current="page"{% endif %}
          id="tab-codes">
         Code Mappings
         <span class="ml-1.5 rounded-full px-2 py-0.5 text-xs {% if active_tab == 'codes' %}bg-co-purple text-white{% else %}bg-gray-100 text-gray-600{% endif %}">{{ code_mappings | length }}</span>
@@ -277,7 +281,7 @@
               <div class="flex flex-col items-start gap-1">
                 {# Rename action — inline form in a popover-style details element #}
                 <details>
-                  <summary class="text-xs text-co-purple hover:underline cursor-pointer list-none">Rename</summary>
+                  <summary aria-label="Rename {{ e.name }}" class="text-xs text-co-purple hover:underline cursor-pointer list-none">Rename</summary>
                   <div class="mt-1 w-64 bg-white border border-gray-200 rounded-lg p-3">
                     <form method="post" action="/admin/endorsements/rename" class="space-y-2">
                       <input type="hidden" name="endorsement_id" value="{{ e.id }}">
@@ -285,7 +289,7 @@
                       <input type="text" name="new_name" id="rename-{{ e.id }}" value="{{ e.name }}"
                              class="w-full rounded border border-gray-300 px-2 py-1.5 text-xs focus:border-co-purple focus:ring-1 focus:ring-co-purple outline-none"
                              required>
-                      <button type="submit"
+                      <button type="submit" aria-label="Save new name for {{ e.name }}"
                               class="px-3 py-1 bg-co-purple text-white text-xs rounded hover:bg-co-purple-700">Save</button>
                     </form>
                   </div>
@@ -293,15 +297,15 @@
                 {# Remove alias action — only shown for variant endorsements #}
                 {% if e.is_variant %}
                 <details>
-                  <summary class="text-xs text-red-600 hover:underline cursor-pointer list-none">Remove alias</summary>
+                  <summary aria-label="Remove alias {{ e.name }}" class="text-xs text-red-600 hover:underline cursor-pointer list-none">Remove alias</summary>
                   <div class="mt-1 w-64 bg-white border border-gray-200 rounded-lg p-3">
                     <form method="post" action="/admin/endorsements/unalias" class="space-y-2">
                       <input type="hidden" name="endorsement_id" value="{{ e.id }}">
                       <p class="text-xs text-gray-700">Remove alias for <em>{{ e.name }}</em>? It will become a standalone endorsement.</p>
                       <div class="flex gap-2">
-                        <button type="submit"
+                        <button type="submit" aria-label="Confirm removing alias {{ e.name }}"
                                 class="px-3 py-1 bg-red-600 text-white text-xs rounded hover:bg-red-700">Confirm</button>
-                        <button type="button" onclick="this.closest('details').removeAttribute('open')"
+                        <button type="button" aria-label="Cancel removing alias {{ e.name }}" onclick="this.closest('details').removeAttribute('open')"
                                 class="px-3 py-1 bg-gray-100 text-gray-700 text-xs rounded hover:bg-gray-200">Cancel</button>
                       </div>
                     </form>
@@ -364,25 +368,27 @@
               <div class="flex gap-3">
                 {# Accept: open a small form to choose canonical direction #}
                 <details class="relative">
-                  <summary class="text-xs text-co-purple hover:underline cursor-pointer list-none">Accept&hellip;</summary>
+                  <summary aria-label="Accept&hellip; {{ s.name_a }} and {{ s.name_b }} as duplicates" class="text-xs text-co-purple hover:underline cursor-pointer list-none">Accept&hellip;</summary>
                   <div class="absolute z-10 right-0 mt-1 w-80 bg-white border border-gray-200 rounded-lg shadow-lg p-3">
                     <form method="post" action="/admin/endorsements/alias" class="space-y-2">
                       <input type="hidden" name="return_section" value="suggestions">
-                      <p class="text-xs text-gray-600 font-medium">Which is canonical?</p>
-                      {# Radio to pick canonical; the other becomes a variant #}
-                      <label class="flex items-center gap-2 text-xs">
-                        <input type="radio" name="canonical_choice" value="a"
-                               onchange="sugAccept(this, {{ s.id_a }}, {{ s.id_b }})"
-                               class="text-co-purple"> {{ s.name_a }}
-                      </label>
-                      <label class="flex items-center gap-2 text-xs">
-                        <input type="radio" name="canonical_choice" value="b"
-                               onchange="sugAccept(this, {{ s.id_b }}, {{ s.id_a }})"
-                               class="text-co-purple"> {{ s.name_b }}
-                      </label>
+                      <div role="radiogroup" aria-label="Which is canonical? {{ s.name_a }} or {{ s.name_b }}" class="space-y-2">
+                        <p class="text-xs text-gray-600 font-medium">Which is canonical?</p>
+                        {# Radio to pick canonical; the other becomes a variant #}
+                        <label class="flex items-center gap-2 text-xs">
+                          <input type="radio" name="canonical_choice" value="a"
+                                 onchange="sugAccept(this, {{ s.id_a }}, {{ s.id_b }})"
+                                 class="text-co-purple"> {{ s.name_a }}
+                        </label>
+                        <label class="flex items-center gap-2 text-xs">
+                          <input type="radio" name="canonical_choice" value="b"
+                                 onchange="sugAccept(this, {{ s.id_b }}, {{ s.id_a }})"
+                                 class="text-co-purple"> {{ s.name_b }}
+                        </label>
+                      </div>
                       <input type="hidden" name="canonical_id" class="sug-canonical-id">
                       <input type="hidden" name="variant_ids" class="sug-variant-id">
-                      <button type="submit"
+                      <button type="submit" aria-label="Create alias for {{ s.name_a }} and {{ s.name_b }}"
                               class="px-3 py-1 bg-co-purple text-white text-xs rounded hover:bg-co-purple-700">Create alias</button>
                     </form>
                   </div>
@@ -391,7 +397,7 @@
                   <input type="hidden" name="id_a" value="{{ s.id_a }}">
                   <input type="hidden" name="id_b" value="{{ s.id_b }}">
                   <input type="hidden" name="return_section" value="suggestions">
-                  <button type="submit"
+                  <button type="submit" aria-label="Dismiss {{ s.name_a }} and {{ s.name_b }} as duplicates"
                           onclick="return confirm('Dismiss this suggestion permanently?')"
                           class="text-xs text-gray-600 hover:text-red-600 hover:underline">Dismiss</button>
                 </form>
@@ -465,11 +471,11 @@
           <span class="text-xs text-gray-600">&middot; {{ cm.endorsements | length }} endorsement{{ 's' if cm.endorsements | length != 1 }}</span>
           {# Add endorsement to this code #}
           <details class="ml-auto relative">
-            <summary class="text-xs text-co-purple hover:underline cursor-pointer list-none">+ Add endorsement</summary>
+            <summary aria-label="+ Add endorsement to code {{ cm.code }}" class="text-xs text-co-purple hover:underline cursor-pointer list-none">+ Add endorsement</summary>
             <div class="absolute right-0 z-10 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg p-3">
               <form method="post" action="/admin/endorsements/code/add" class="space-y-2">
                 <input type="hidden" name="code" value="{{ cm.code }}">
-                <label for="add-to-{{ cm.code }}" class="block text-xs font-medium text-gray-700">Endorsement to add</label>
+                <label for="add-to-{{ cm.code }}" class="block text-xs font-medium text-gray-700">Endorsement to add to code {{ cm.code }}</label>
                 <select name="endorsement_id" id="add-to-{{ cm.code }}"
                         class="w-full rounded border border-gray-300 px-2 py-1.5 text-sm focus:border-co-purple focus:ring-1 focus:ring-co-purple outline-none" required>
                   <option value="">— select —</option>
@@ -477,7 +483,7 @@
                   <option value="{{ e.id }}">{{ e.name }}</option>
                   {% endfor %}
                 </select>
-                <button type="submit"
+                <button type="submit" aria-label="Add &amp; reprocess code {{ cm.code }}"
                         class="px-3 py-1 bg-co-purple text-white text-xs rounded hover:bg-co-purple-700">Add &amp; reprocess</button>
               </form>
             </div>
@@ -501,7 +507,7 @@
               <input type="hidden" name="code" value="{{ cm.code }}">
               <input type="hidden" name="endorsement_id" value="{{ e.id }}">
               <button type="submit"
-                      onclick="return confirm('Remove {{ e.name }} from code {{ cm.code }}? This will reprocess affected records.')"
+                      onclick='return confirm({{ ("Remove " ~ e.name ~ " from code " ~ cm.code ~ "? This will reprocess affected records.") | tojson }})'
                       class="text-xs text-gray-600 hover:text-red-600" aria-label="Remove {{ e.name }} from code {{ cm.code }}">✕</button>
             </form>
           </li>

@@ -71,8 +71,8 @@ clickable rows, badges, muted text, `title`. These come on top:
 | Rule | Criterion | Held by |
 |---|---|---|
 | Every control has a name: `<label for>`, `aria-label` or `aria-labelledby`. A placeholder isn't one | 1.3.1, 4.1.2 | lint, render |
-| A control repeated down a list names its row: `aria-label="Remove {{ e.name }} from code {{ cm.code }}"` | 2.4.6 | lint for a name; which row, manual |
-| Every `<th>` has `scope`, and no header is empty: use `sr-only` text | 1.3.1 | browser for empty; `scope`, `tests/a11y/test_rules.py` |
+| A control repeated down a list names its row: `aria-label="Remove {{ e.name }} from code {{ cm.code }}"` | 2.4.6 | lint for a name; which row, `tests/a11y/test_rules.py` for the lists in its `ROW_ACTIONS`: add a new list there |
+| Every `<th>` has `scope`, and no header is empty: use `sr-only` text | 1.3.1 | browser for empty; `scope`, lint (`tests/a11y/test_a11y_static.py`) |
 | A table's scroll wrapper is `relative overflow-x-auto`: `sr-only` text in it otherwise widens the page, and `overflow-hidden` cuts columns off. A form opened in a row sits in the row, not over the table | 1.4.10 | `tests/a11y/test_rules.py` for `relative`; interaction |
 | A pager wraps (`flex-wrap`): it widens with its page numbers | 1.4.10 | interaction |
 | Text is at least 4.5:1 on its own background | 1.4.3 | browser; on hover, `tests/a11y/test_rules.py` for gray-500 and red |
@@ -85,7 +85,7 @@ clickable rows, badges, muted text, `title`. These come on top:
 | Headings don't skip a level | 1.3.1 | browser |
 | The first link on a page skips to `#main`: `<main>`, or an admin page's content past its side nav | 2.4.1 | `tests/a11y/test_rules.py` |
 | `focus:outline-none` comes with a ring, on the control or its row | 2.4.7 | `tests/a11y/test_rules.py` |
-| The admin side nav marks its page with `aria-current` | 1.3.1 | `tests/a11y/test_rules.py` |
+| The admin side nav, section tabs and page numbers mark the current one with `aria-current="page"`, and a chosen filter or sort link with `"true"`, not only by colour | 1.3.1, 1.4.1 | `tests/a11y/test_rules.py` |
 | `animate-*` comes with `motion-reduce:animate-none` | none at AA; ours | `tests/a11y/test_rules.py` |
 | An `<iframe>` has a `title` saying what it holds | 4.1.2 | manual |
 | Back never restores a stale page: htmx keeps no history cache (#231) | 3.2.3 | `tests/js/test_htmx.js` |

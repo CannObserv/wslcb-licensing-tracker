@@ -94,7 +94,8 @@
                     <td class="px-4 py-3 text-gray-600">
                         {% if row.details_parsed %}
                         <details class="cursor-pointer">
-                            <summary class="text-xs text-co-purple hover:text-co-purple-700 select-none">
+                            <summary aria-label="View details of {{ row.action }} on {{ row.target_type }}{% if row.target_id is not none %} #{{ row.target_id }}{% endif %}{% if row.created_at %}, {{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') }}{% endif %}"
+                                     class="text-xs text-co-purple hover:text-co-purple-700 select-none">
                                 View details
                             </summary>
                             <pre class="mt-1 text-xs bg-gray-50 border border-gray-200 rounded p-2
@@ -131,7 +132,7 @@
 
         {% for p in range(start_page, end_page + 1) %}
         {% if p == page %}
-        <span class="px-3 py-1.5 border border-co-purple rounded bg-co-purple text-white font-medium">{{ p }}</span>
+        <span aria-current="page" class="px-3 py-1.5 border border-co-purple rounded bg-co-purple text-white font-medium">{{ p }}</span>
         {% else %}
         <a href="{{ page_url(p) }}" class="px-3 py-1.5 border border-gray-300 rounded text-gray-600 hover:bg-gray-50">{{ p }}</a>
         {% endif %}

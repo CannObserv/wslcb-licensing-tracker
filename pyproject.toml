@@ -112,7 +112,7 @@ ignore = [
 # unused fixture args, late imports, private member access, nested with statements
 # Installed from deploying-releases' assets/tests, kept as the skill ships them (#297).
 "tests/deploy/test_deploy_{contract,units,drift}.py" = ["S603", "S607", "FURB167"]
-"tests/deploy/test_deploy_drift.py" = ["C901"]
+"tests/deploy/test_deploy_drift.py" = ["C901", "PLW1510"]
 # As the asset ships them, its CI_JOBS test sources scripts/deploy_hooks.sh in
 # bash (#300) and its Docker Hub test runs scripts/ci_service.sh (#324).
 "tests/ci/test_gate_workflow.py" = ["S603", "S607"]
@@ -152,15 +152,16 @@ units_dir = "infra"
 # This host shares its anonymous GitHub budget (#308).
 auth = "token"
 monitor = "01MAMWX1D9WBN0ZHSCNGC3AWMX"  # co-wslcb-drift (CannObserv/status#224)
-# What a release runs; pyproject.toml and uv.lock always count.
-# tests/deploy/test_drift_runtime_paths.py holds what no unit names.
+# What a release runs or a deploy checks on the host; pyproject.toml and uv.lock
+# always count. A top-level directory is here or in not_run, below (#337);
+# tests/deploy/test_drift_runtime_paths.py holds alembic.ini, a file at the root.
 runtime_paths = [
     "src/*",
     "templates/*",
     "static/*",
     "alembic/*",
     "alembic.ini",
-    "infra/wslcb-licensing-tracker-*",
+    "infra/*",
     "scripts/deploy_drift.py",
 ]
 # scripts/deploy_hooks.sh's HOST_CONFIGS, in its order.
@@ -185,3 +186,15 @@ host_configs = [
     "system.conf.d/zz-cannobserv-log-target.conf=/etc/systemd/system.conf.d/zz-cannobserv-log-target.conf",
     "system.slice.d-10-wslcb-memory.conf=/etc/systemd/system/system.slice.d/10-wslcb-memory.conf",
 ]
+
+# What production never runs, and why: tests/deploy/test_deploy_drift.py fails on a
+# top-level directory in neither table (#337).
+[tool.deploying-releases.not_run]
+".claude" = "agent settings and hooks"
+".github" = "CI"
+".skills" = "settings and ledgers of the agent skills"
+docs = "prose"
+scripts = "the deploy, build and relay scripts, run from a checkout or the relay Mac; deploy_drift.py counts above"
+skills = "links to the agent skills"
+"skills-vendor" = "the agent skills, submodules"
+tests = "the test suite"

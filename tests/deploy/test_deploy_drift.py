@@ -1,11 +1,12 @@
 """The drift check, held to its invariants (deploying-releases).
 
-From gregoryfoster/skills#641 and, for the host half, #741.
+From gregoryfoster/skills#641, #741 (the host half) and #886 (the directories).
 
 Written once by deploying-releases' ``install.sh --drift``; the repo owns it
-after. One edit here: its modules are under ``src/`` (#297). It reads
-``[tool.deploying-releases.drift]`` through the installed module's own loader,
-and PROJECT, SERVICE_DIR, UNITS_DIR, GITHUB_REPO, CI_WORKFLOW and HOST_CONFIGS from
+after. It needs no editing: it reads ``[tool.deploying-releases.drift]``
+through the installed module's own loader, the table beside it,
+``[tool.deploying-releases.not_run]``, itself, and PROJECT, SERVICE_DIR,
+UNITS_DIR, GITHUB_REPO, CI_WORKFLOW and HOST_CONFIGS from
 ``scripts/deploy_hooks.sh`` when the repo deploys through the core. Without
 one, the units are under the table's ``units_dir`` (``deploy``) and their
 prefix is the drift unit's.
@@ -14,9 +15,14 @@ prefix is the drift unit's.
 - The table loads.
 - Every path a unit runs from the release counts, a script it runs through
   python or a shell too, and every module it runs (ported from
-  CannObserv/archiver's ``tests/core/test_drift.py``): a runtime directory
-  missing from ``runtime_paths`` would otherwise never alert. A script the
-  service's own process runs is no unit's: ``runtime_paths`` names it by hand.
+  CannObserv/archiver's ``tests/core/test_drift.py``), looked up where the
+  repo's packages are.
+- Every file git tracks under a top-level directory counts, or is under a path
+  ``[tool.deploying-releases.not_run]`` names, with why production never runs
+  it. No unit names ``templates/`` or ``alembic/``, and one missing from
+  ``runtime_paths`` would never alert. A file at the root (``alembic.ini``),
+  and a script the service's own process runs from a declared directory, are
+  still named in ``runtime_paths`` by hand.
 - Every unit the deploy installs counts: a unit change not yet deployed is drift.
 - ``<project>-drift.service`` runs the module from live as no one, reads only
   its credentials (``github-token`` too under ``auth = "token"``), is bounded,
@@ -36,11 +42,13 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import os
 import posixpath
 import re
 import shlex
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -50,6 +58,8 @@ MODULE = ROOT / "scripts" / "deploy_drift.py"
 MARK_SHA = "# deploying-releases-drift-sha256: "
 #: The #649 form: python exec'd by the release WorkingDirectory= resolved.
 RELEASE_EXEC = """/bin/sh -c 'exec "$$(pwd -P)/.venv/bin/$$0" "$$@"'"""
+#: git's mode for a submodule, whose directory is in a release, empty.
+SUBMODULE = "160000"
 
 
 def _load():
@@ -201,6 +211,75 @@ def _script(argv: list[str]) -> str | None:
     return None
 
 
+def _table(directory: Path, *keys: str) -> dict:
+    """A table of *directory*'s pyproject.toml; empty when either isn't there."""
+    path = directory / "pyproject.toml"
+    table = tomllib.loads(path.read_text()) if path.is_file() else {}
+    for key in keys:
+        table = table.get(key, {})
+    return table
+
+
+def not_run() -> dict[str, str]:
+    """What production never runs: a path in the release, and why."""
+    table = _table(ROOT, "tool", "deploying-releases", "not_run")
+    return {path.strip("/"): why for path, why in table.items()}
+
+
+def in_directories() -> list[str]:
+    """Every path a release has under a top-level directory: what git tracks,
+    as ``git archive`` takes it. A submodule is the one path GitHub names its
+    bump by."""
+    if _repo_top() is None:
+        pytest.skip("not in a git checkout: nothing lists the release's files")
+    # A commit hook's GIT_DIR and GIT_INDEX_FILE may name another repo.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    listed = subprocess.run(
+        ["git", "ls-files", "--stage", "-z"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        encoding="utf-8",
+        errors="surrogateescape",
+    )
+    assert listed.returncode == 0, f"git ls-files: {listed.stderr}"
+    entries = [e.split("\t", 1) for e in listed.stdout.split("\0") if e]
+    return [p for meta, p in entries if "/" in p or meta.startswith(SUBMODULE)]
+
+
+def under(path: str, directory: str) -> bool:
+    return path == directory or path.startswith(f"{directory}/")
+
+
+def package_roots() -> list[str]:
+    """Where a unit's module can be, the first that holds it winning: the
+    release's root, src/ and the parents of hatch's packages, then the same of
+    each uv workspace member."""
+    members = _table(ROOT, "tool", "uv", "workspace").get("members", [])
+    projects = [d for m in members for d in sorted(ROOT.glob(m)) if d.is_dir()]
+    roots = []
+    for project in (ROOT, *projects):
+        wheel = _table(project, "tool", "hatch", "build", "targets", "wheel")
+        packages = [posixpath.dirname(p) for p in wheel.get("packages", [])]
+        for sub in ("", "src", *packages):
+            path = posixpath.join(project.relative_to(ROOT).as_posix(), sub)
+            roots.append(posixpath.normpath(path))
+    return list(dict.fromkeys(roots))
+
+
+def module_files(module: str) -> list[str]:
+    """The files -m or a server loads *module* from, relative to the release."""
+    name = module.replace(".", "/")
+    for root in package_roots():
+        paths = [
+            posixpath.normpath(posixpath.join(root, name + end))
+            for end in (".py", "/__init__.py", "/__main__.py")
+        ]
+        if found := [p for p in paths if (ROOT / p).is_file()]:
+            return found
+    return []
+
+
 def test_the_module_is_unedited():
     text = MODULE.read_text()
     match = re.search(rf"^{re.escape(MARK_SHA)}(\w+)$", text, flags=re.M)
@@ -242,10 +321,40 @@ def test_every_module_a_unit_runs_counts():
     modules = set()
     for argv in commands():
         modules |= set(RUNS_MODULE.findall(" ".join(argv)))
-    # This repo's edit: its package is under src/ (#297).
-    paths = [f"src/{m.replace('.', '/')}.py" for m in sorted(modules)]
-    assert [p for p in paths if not (ROOT / p).is_file()] == []
+    found = {m: module_files(m) for m in sorted(modules)}
+    nowhere = [m for m, paths in found.items() if not paths]
+    assert nowhere == [], f"in none of {package_roots()}"
+    paths = [p for paths in found.values() for p in paths]
     assert [p for p in paths if not config().counts(p)] == []
+
+
+def test_every_directory_in_the_release_counts_or_is_declared():
+    """No unit names what the app opens for itself (templates/, static/,
+    alembic/), so each directory gets a decision (#886). A pattern that counts
+    part of one settles that part alone."""
+    table, declared = config(), not_run()
+    undecided = [
+        path
+        for path in in_directories()
+        if not table.counts(path) and not any(under(path, d) for d in declared)
+    ]
+    tops = sorted({path.split("/", 1)[0] + "/" for path in undecided})
+    assert undecided == [], (
+        f"{', '.join(tops)}: does production run it? Then runtime_paths counts "
+        "it, or a merge there never deployed never alerts. If not, name it in "
+        "pyproject.toml's [tool.deploying-releases.not_run], with why"
+    )
+
+
+def test_every_not_run_entry_says_why_and_excuses_something():
+    """A stale entry would excuse the next directory of its name, unasked."""
+    table, declared = config(), not_run()
+    said = [d for d, why in declared.items() if isinstance(why, str) and why.strip()]
+    unsaid = sorted(set(declared) - set(said))
+    assert unsaid == [], 'each entry is "<path>" = "<why>", its path quoted'
+    uncounted = [p for p in in_directories() if not table.counts(p)]
+    stale = [d for d in declared if not any(under(p, d) for p in uncounted)]
+    assert stale == [], "not in the release, or runtime_paths counts all of it"
 
 
 def test_every_unit_the_deploy_installs_counts():

@@ -59,7 +59,7 @@
                         {% if user.email|lower != admin.email|lower %}
                         <form method="POST" action="/admin/users/remove">
                             <input type="hidden" name="email" value="{{ user.email }}">
-                            <button type="submit"
+                            <button type="submit" aria-label="Remove {{ user.email }}"
                                     data-email="{{ user.email }}"
                                     onclick="return confirm('Remove ' + this.dataset.email + ' as admin?')"
                                     class="text-xs text-red-600 hover:text-red-800 hover:underline">

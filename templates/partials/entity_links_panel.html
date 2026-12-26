@@ -30,7 +30,7 @@
             {% else %}
             {% set msg = "Delete this operator link?" %}
             {% endif %}
-            <button type="submit" class="{{ btn_danger }}" onclick='return confirm({{ msg | tojson }})'>Unlink</button>
+            <button type="submit" aria-label="Unlink {{ r.other_name }}, {{ scope_label(r.scope) }}" class="{{ btn_danger }}" onclick='return confirm({{ msg | tojson }})'>Unlink</button>
         </form>
     </td>
 </tr>
@@ -100,7 +100,7 @@
                     <td class="px-4 py-2 text-right">
                         <form method="POST" action="/admin/entities/dismissals/{{ d.id }}/undo" class="inline">
                             <input type="hidden" name="next" value="{{ here }}">
-                            <button type="submit" class="{{ btn_plain }}">Undo</button>
+                            <button type="submit" aria-label="Undo dismissing {{ d.other_name }}, {{ scope_label(d.scope) }}" class="{{ btn_plain }}">Undo</button>
                         </form>
                     </td>
                 </tr>

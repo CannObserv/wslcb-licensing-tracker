@@ -65,13 +65,13 @@
                         <td class="px-4 py-2 text-gray-500 font-mono text-xs">{{ s.id }}</td>
                         <td class="px-4 py-2">
                             {% if s.status == 'success' %}
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-green-50 text-green-700">✅ success</span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-green-50 text-green-700"><span aria-hidden="true">✅</span> success</span>
                             {% elif s.status == 'error' %}
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-red-700">❌ error</span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-red-700"><span aria-hidden="true">❌</span> error</span>
                             {% elif s.status == 'unchanged' %}
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">— unchanged</span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600"><span aria-hidden="true">—</span> unchanged</span>
                             {% elif s.status == 'running' %}
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700">⏳ running</span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700"><span aria-hidden="true">⏳</span> running</span>
                             {% else %}
                             <span class="text-xs text-gray-500">{{ s.status }}</span>
                             {% endif %}
@@ -118,9 +118,9 @@
             <div class="flex items-center justify-between px-4 py-2.5">
                 <span class="text-gray-700">{{ label }}</span>
                 {% if count == 0 %}
-                <span class="inline-flex items-center gap-1 text-xs font-medium text-green-700">✅ 0</span>
+                <span class="inline-flex items-center gap-1 text-xs font-medium text-green-700"><span aria-hidden="true">✅</span> 0</span>
                 {% else %}
-                <span class="inline-flex items-center gap-1 text-xs font-medium text-red-700">⚠️ {{ count }}</span>
+                <span class="inline-flex items-center gap-1 text-xs font-medium text-red-700"><span aria-hidden="true">⚠️</span> {{ count }}</span>
                 {% endif %}
             </div>
             {% endfor %}
@@ -134,7 +134,7 @@
         <h2 class="text-sm font-semibold text-gray-500 uppercase tracking-wide mb-3">Entity classification</h2>
         {% if c.problems %}
         <div class="bg-red-50 border border-red-200 rounded-lg px-4 py-2.5 mb-3 text-sm text-red-800">
-            {% for p in c.problems %}<span class="font-medium">⚠️ {{ problem_labels.get(p, p) }}</span>{% if not loop.last %} · {% endif %}{% endfor %}
+            {% for p in c.problems %}<span class="font-medium"><span aria-hidden="true">⚠️</span> {{ problem_labels.get(p, p) }}</span>{% if not loop.last %} · {% endif %}{% endfor %}
         </div>
         {% endif %}
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
@@ -203,19 +203,19 @@
                class="inline-flex items-center gap-1.5 border border-gray-200 rounded-lg px-3 py-2
                       text-sm text-gray-700 hover:border-co-purple hover:text-co-purple
                       hover:bg-co-purple-50 transition-colors">
-                🏷️ Endorsements
+                <span aria-hidden="true">🏷️</span> Endorsements
             </a>
             <a href="/admin/audit-log"
                class="inline-flex items-center gap-1.5 border border-gray-200 rounded-lg px-3 py-2
                       text-sm text-gray-700 hover:border-co-purple hover:text-co-purple
                       hover:bg-co-purple-50 transition-colors">
-                📜 Audit Log
+                <span aria-hidden="true">📜</span> Audit Log
             </a>
             <a href="/admin/users"
                class="inline-flex items-center gap-1.5 border border-gray-200 rounded-lg px-3 py-2
                       text-sm text-gray-700 hover:border-co-purple hover:text-co-purple
                       hover:bg-co-purple-50 transition-colors">
-                👥 Users ({{ user_count }})
+                <span aria-hidden="true">👥</span> Users ({{ user_count }})
             </a>
         </div>
     </section>
