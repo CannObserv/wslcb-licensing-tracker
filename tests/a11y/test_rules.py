@@ -146,7 +146,7 @@ ROW_ACTIONS = {
     "audit log": (
         "/admin/audit-log",
         "tbody tr:has(summary)",
-        "td:first-of-type, td:nth-of-type(3)",
+        "td:first-of-type, td:nth-of-type(3), td:nth-of-type(4)",
         {"View details"},
     ),
     "review queue": (

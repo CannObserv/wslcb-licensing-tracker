@@ -94,7 +94,7 @@
                     <td class="px-4 py-3 text-gray-600">
                         {% if row.details_parsed %}
                         <details class="cursor-pointer">
-                            <summary aria-label="View details of {{ row.action }}{% if row.created_at %}, {{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') }}{% endif %}"
+                            <summary aria-label="View details of {{ row.action }} on {{ row.target_type }}{% if row.target_id is not none %} #{{ row.target_id }}{% endif %}{% if row.created_at %}, {{ row.created_at.strftime('%Y-%m-%d %H:%M:%S') }}{% endif %}"
                                      class="text-xs text-co-purple hover:text-co-purple-700 select-none">
                                 View details
                             </summary>
