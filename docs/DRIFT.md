@@ -19,8 +19,11 @@ sudo journalctl -u wslcb-licensing-tracker-drift --since -3h -o cat --no-pager |
 | `host_config` | a `HOST_CONFIGS` file differs from the release's | diff it, then install the live release's copy by hand |
 | `silent` | GitHub didn't answer: no check-in, exit 1 | nothing for one hour; two running page `missing` |
 
-A new runtime directory needs a `runtime_paths` entry, or a merge there never
-alerts (`tests/deploy/test_drift_runtime_paths.py`).
+A new top-level directory goes in `runtime_paths` if production runs it, or in
+`[tool.deploying-releases.not_run]` with why not: in neither,
+`tests/deploy/test_deploy_drift.py` fails (#337). A file at the root, and a
+script the app itself runs from a `not_run` directory, need adding by hand.
+All of `infra/` counts, host configs included.
 
 ## Credentials and host configs
 
