@@ -217,6 +217,21 @@ def test_a_repeated_control_names_its_row(a11y_request, a11y_env, where):
     assert not bad
 
 
+# --- two forms with the same fields (#343) ----------------------------------------
+
+
+@pytest.mark.parametrize("url", ["/entity/{variant}?stay=1", "/entity/{person}"])
+def test_forms_with_the_same_fields_are_named_by_their_headings(a11y_request, a11y_env, url):
+    """Someone moving by field hears the form's name, never the heading above it."""
+    status, html = a11y_request(url.format_map(a11y_env[1]))
+    assert status == 200
+    panel = BeautifulSoup(html, "lxml").select_one("[data-testid=links-panel]")
+    headings = {h["id"]: _text(h) for h in panel.select("h3[id]")}
+    forms = panel.select("form:has(select, textarea, input:not([type=hidden]))")
+    names = [headings.get(form.get("aria-labelledby")) for form in forms]
+    assert names == ["Same as…", "Not linked to…"]
+
+
 # --- the current page, and symbols (#339) ----------------------------------------
 
 

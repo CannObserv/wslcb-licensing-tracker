@@ -37,8 +37,10 @@
 {% endfor %}
 {%- endmacro %}
 
+{# Used twice with the same fields, so each form is named by the heading above
+   it, whose id is ``list_id`` + "-heading" (#343). #}
 {% macro target_form(entity_id, action, button, licences, next, list_id, btn_class, input) -%}
-<form method="POST" action="/admin/entities/{{ entity_id }}/{{ action }}" class="flex flex-wrap items-center gap-1.5">
+<form method="POST" action="/admin/entities/{{ entity_id }}/{{ action }}" aria-labelledby="{{ list_id }}-heading" class="flex flex-wrap items-center gap-1.5">
     <input type="hidden" name="next" value="{{ next }}">
     <label class="sr-only" for="{{ list_id }}-target">Target entity</label>
     <input type="text" name="target" id="{{ list_id }}-target" required list="{{ list_id }}" autocomplete="off"
@@ -115,12 +117,12 @@
 
     <div class="px-6 py-4 border-t border-gray-100 space-y-3">
         <div>
-            <h3 class="text-xs font-semibold text-gray-700 mb-1.5">Same as…</h3>
+            <h3 id="same-as-{{ entity.id }}-heading" class="text-xs font-semibold text-gray-700 mb-1.5">Same as…</h3>
             {{ target_form(entity.id, "alias", "Link", links.licences, here, "same-as-" ~ entity.id, btn_primary, input) }}
             <p class="text-xs text-gray-500 mt-1">Lists this entity under the target. A link that would close a loop is refused, naming the links that close it.</p>
         </div>
         <div>
-            <h3 class="text-xs font-semibold text-gray-700 mb-1.5">Not linked to…</h3>
+            <h3 id="not-linked-{{ entity.id }}-heading" class="text-xs font-semibold text-gray-700 mb-1.5">Not linked to…</h3>
             {{ target_form(entity.id, "not-linked", "Dismiss", links.licences, here, "not-linked-" ~ entity.id, btn_plain, input) }}
             <p class="text-xs text-gray-500 mt-1">Records that the two are not one party, so no rule links them.</p>
         </div>
