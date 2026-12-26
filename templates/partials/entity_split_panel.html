@@ -28,7 +28,8 @@
     </div>
 
     <details class="text-xs" {% if open %}open{% endif %}>
-        <summary class="cursor-pointer text-gray-600">Printed on {{ d.records | length }} record{{ 's' if d.records | length != 1 }}</summary>
+        {% set printed = "Printed on " ~ d.records | length ~ " record" ~ ("s" if d.records | length != 1 else "") %}
+        <summary aria-label="{{ printed }}: {{ d.name }}" class="cursor-pointer text-gray-600">{{ printed }}</summary>
         <ul class="mt-1 space-y-0.5 list-none">
             {% for r in d.records %}
             <li><a href="/record/{{ r.id }}" class="text-co-purple underline hover:text-co-purple-700">{{ r.record_date }}</a>
@@ -47,7 +48,7 @@
         {% for i in range(4) %}
         {% set value = d.fields[i] if i < d.fields | length else '' %}
         <div class="flex flex-wrap items-center gap-2">
-            <label class="sr-only" for="split-{{ d.entity_id }}-{{ i }}">Person {{ i + 1 }}</label>
+            <label class="sr-only" for="split-{{ d.entity_id }}-{{ i }}">Person {{ i + 1 }} of {{ d.name }}</label>
             <input type="text" name="member" id="split-{{ d.entity_id }}-{{ i }}" value="{{ value }}" list="{{ list_id }}" maxlength="500" autocomplete="off"
                    placeholder="{{ 'Person ' ~ (i + 1) ~ (' (optional)' if i > 1 else '') }}" class="{{ input }} w-80">
             {% if value and d.known.get(value) %}
@@ -59,22 +60,22 @@
         </div>
         {% endfor %}
         <div class="flex flex-wrap items-center gap-2">
-            <label class="sr-only" for="split-{{ d.entity_id }}-note">Note</label>
+            <label class="sr-only" for="split-{{ d.entity_id }}-note">Note on splitting {{ d.name }}</label>
             <input type="text" name="note" id="split-{{ d.entity_id }}-note" maxlength="500" placeholder="Note (optional)" class="{{ input }} w-80">
-            <button type="submit" class="{{ btn_primary }}">Save split</button>
+            <button type="submit" aria-label="Save split of {{ d.name }}" class="{{ btn_primary }}">Save split</button>
         </div>
     </form>
     <div class="flex flex-wrap items-center gap-2">
         <form method="POST" action="/admin/entities/{{ d.entity_id }}/split-keep" class="flex flex-wrap items-center gap-2">
             <input type="hidden" name="next" value="{{ next }}">
-            <label class="sr-only" for="keep-{{ d.entity_id }}-note">Note</label>
+            <label class="sr-only" for="keep-{{ d.entity_id }}-note">Note on keeping {{ d.name }} whole</label>
             <input type="text" name="note" id="keep-{{ d.entity_id }}-note" maxlength="500" placeholder="Why keep it whole? (optional)" class="{{ input }} w-64">
-            <button type="submit" class="{{ btn_plain }}">Keep whole</button>
+            <button type="submit" aria-label="Keep whole: {{ d.name }}" class="{{ btn_plain }}">Keep whole</button>
         </form>
         {% if d.verdict %}
         <form method="POST" action="/admin/entities/{{ d.entity_id }}/split-clear" class="inline">
             <input type="hidden" name="next" value="{{ next }}">
-            <button type="submit" class="{{ btn_danger }}" onclick='return confirm({{ "Clear this verdict? Member links on its records are removed." | tojson }})'>Clear verdict</button>
+            <button type="submit" aria-label="Clear verdict on {{ d.name }}" class="{{ btn_danger }}" onclick='return confirm({{ "Clear this verdict? Member links on its records are removed." | tojson }})'>Clear verdict</button>
         </form>
         {% endif %}
     </div>

@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -114,3 +115,158 @@ def test_the_skip_link_passes_the_admin_nav_too(a11y_request):
     _, html = a11y_request("/admin/users")
     assert html.count('id="main"') == 1
     assert html.index('aria-label="Admin navigation"') < html.index('id="main"')
+
+
+# --- a control repeated down a list names its row (#339) -----------------------
+
+ENDORSEMENTS = "/admin/endorsements?section="
+REVIEW = "/admin/entities/review?tab="
+CONTROLS = "button, summary, select, textarea, input:not([type=hidden])"
+# Page, its rows, what names a row, and what each control in the rows shows.
+ROW_ACTIONS = {
+    "aliases": (
+        f"{ENDORSEMENTS}endorsements",
+        "#endo-tbody tr",
+        "td:nth-of-type(2) > span:first-child",
+        {"Rename", "Save", "Remove alias", "Confirm", "Cancel"},
+    ),
+    "suggestions": (
+        f"{ENDORSEMENTS}suggestions",
+        "tbody tr",
+        "td > span.font-medium",
+        {"Accept…", "Create alias", "Dismiss"},
+    ),
+    "codes": (
+        f"{ENDORSEMENTS}codes",
+        ".code-row",
+        "span.font-semibold",
+        {"+ Add endorsement", "Add & reprocess", "✕"},
+    ),
+    "users": ("/admin/users", "tbody tr:has(button)", "td:first-of-type", {"Remove"}),
+    "audit log": (
+        "/admin/audit-log",
+        "tbody tr:has(summary)",
+        "td:first-of-type, td:nth-of-type(3)",
+        {"View details"},
+    ),
+    "review queue": (
+        f"{REVIEW}main",
+        "li:has(> details)",
+        "a.font-medium",
+        {"Accept AI", "Accept rules", "Set other…", "Set", "Not a name"},
+    ),
+    "links": (f"{REVIEW}links", "li:has(form)", "a.font-medium", {"Link", "Dismiss"}),
+    "couples": (
+        f"{REVIEW}couples",
+        "li:has(form)",
+        "a.font-medium",
+        {"Save split", "Keep whole"},
+    ),
+    "links of an entity": (
+        "/entity/{variant}?stay=1",
+        "[data-testid=links-panel] tbody tr:has(button)",
+        "td:first-of-type a, td:nth-of-type(2)",
+        {"Unlink"},
+    ),
+    "dismissals of an entity": (
+        "/entity/{person}",
+        "[data-testid=links-panel] tbody tr:has(button)",
+        "td:first-of-type a, td:nth-of-type(2)",
+        {"Undo"},
+    ),
+}
+
+
+def _text(node):
+    return " ".join(node.get_text().split())
+
+
+def _shown_and_name(row, control):
+    """What a control shows, and the name a screen reader hears for it."""
+    if control.name in ("button", "summary"):
+        shown = _text(control)
+    else:
+        label = control.get("id") and row.find("label", attrs={"for": control["id"]})
+        shown = _text(label or control.find_parent("label") or BeautifulSoup("", "lxml"))
+    return shown, control.get("aria-label") or shown
+
+
+@pytest.mark.parametrize("where", ROW_ACTIONS)
+def test_a_repeated_control_names_its_row(a11y_request, a11y_env, where):
+    url, rows, named_by, actions = ROW_ACTIONS[where]
+    status, html = a11y_request(url.format_map(a11y_env[1]))
+    assert status == 200
+    seen, bad = set(), []
+    for row in BeautifulSoup(html, "lxml").select(rows):
+        names = [_text(n) for n in row.select(named_by)]
+        assert names, f"nothing names this row: {_text(row)[:80]}"
+        assert all(names), f"nothing names this row: {_text(row)[:80]}"
+        for control in row.select(CONTROLS):
+            if control.get("type") == "radio":  # its label is the choice, not the row
+                continue
+            shown, name = _shown_and_name(row, control)
+            if control.name in ("button", "summary"):
+                seen.add(shown)
+            # "Code 450" names its row as "code 450" inside a sentence.
+            missing = [n for n in names if n.lower() not in name.lower()]
+            # 2.5.3: a voice user says what is shown. A lone symbol can't be said.
+            if missing or (len(shown) > 1 and shown not in name):
+                bad.append((shown, name))
+    assert actions <= seen, "a list the seed left empty is not a pass"
+    assert not bad
+
+
+# --- the current page, and symbols (#339) ----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("url", "current"),
+    [
+        ("/search?page=1", "1"),
+        ("/search?page=50", "50"),
+        ("/admin/audit-log?page=2", "2"),
+        (f"{ENDORSEMENTS}substances", "Regulated Substances"),
+        (f"{ENDORSEMENTS}endorsements", "Endorsement List"),
+        (f"{ENDORSEMENTS}suggestions", "Duplicate Suggestions"),
+        (f"{ENDORSEMENTS}codes", "Code Mappings"),
+    ],
+)
+def test_pagers_and_tabs_mark_the_current_one(a11y_request, url, current):
+    """Its colour or its underline alone says nothing to a screen reader (1.4.1)."""
+    page = BeautifulSoup(a11y_request(url)[1], "lxml")
+    marked = [_text(n) for n in page.select("[aria-current=page]") if "/admin/" not in _href(n)]
+    assert [re.sub(r" \d+$", "", text) for text in marked] == [current]
+
+
+def _href(node):
+    return node.get("href", "")
+
+
+SYMBOL = re.compile("[\u2600-\u27bf\u2b00-\u2bff\u23e9-\u23fa\U0001f300-\U0001faff]")
+
+
+def test_every_emoji_is_hidden_or_stands_in_a_named_control():
+    """An <option> holds text only, so its emoji can't be hidden (docs/STYLE.md)."""
+    hidden = re.compile(
+        r"<!--.*?-->|{#.*?#}|<option\b.*?</option>|<(script|style)\b.*?</\1>"
+        r'|<span\b[^>]*\baria-hidden="true"[^>]*>.*?</span>'
+        r"|<button\b[^>]*\baria-label=[^>]*>[^<]*</button>",
+        re.DOTALL,
+    )
+    pages = {path: path.read_text(encoding="utf-8") for path in _templates()}
+    assert any(SYMBOL.search(html) for html in pages.values()), "no emoji: not a pass"
+    assert not [
+        (path.name, line.strip())
+        for path, html in pages.items()
+        for line in hidden.sub("", html).splitlines()
+        if SYMBOL.search(line)
+    ]
+
+
+def test_the_dashboard_says_each_scrape_status_as_a_word(a11y_request):
+    page = BeautifulSoup(a11y_request("/admin/")[1], "lxml")
+    for node in page.select("[aria-hidden=true]"):
+        node.decompose()
+    table = page.select_one("table")
+    said = {_text(row.select("td")[1]) for row in table.select("tbody tr")}
+    assert said == {"success", "error", "unchanged", "running"}

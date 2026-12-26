@@ -38,7 +38,7 @@
     {% endif %}
 
     {% for p in range(start_page, end_page + 1) %}
-    <a href="?{{ pq }}&page={{ p }}" hx-get="/search?{{ pq }}&page={{ p }}"
+    <a href="?{{ pq }}&page={{ p }}" {% if p == page %}aria-current="page"{% endif %} hx-get="/search?{{ pq }}&page={{ p }}"
        hx-target="#results" hx-push-url="true" hx-swap="innerHTML scroll:#results:top"
        class="px-3 py-1.5 text-sm border rounded-md {{ 'bg-co-purple text-white border-co-purple' if p == page else 'border-gray-300 hover:bg-gray-50' }}">
         {{ p }}

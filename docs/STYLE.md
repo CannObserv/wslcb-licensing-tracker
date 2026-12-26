@@ -73,7 +73,7 @@ Fixed hex values (not Tailwind classes) — visually distinct from brand accent.
 The target, the guards and the rules on names, headers and headings: [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
 
 - **Emoji:** All decorative emojis must be wrapped in `<span aria-hidden="true">emoji</span>`.
-  Never use bare emojis in template output. Exception: emoji in `aria-label` text is acceptable.
+  Never use bare emojis in template output (`tests/a11y/test_rules.py`). Exceptions: `aria-label` text, and an `<option>`, which can't hold a `<span>`.
 - **Clickable rows:** The row holds a real `<a href>` (the business name, or the date) with
   `onclick="event.stopPropagation()"`; the `<tr>`'s own `onclick` is for the mouse only. Never
   `role="link"`, `tabindex` or `aria-label` on a `<tr>`: they hide the cells from a screen reader (#306).

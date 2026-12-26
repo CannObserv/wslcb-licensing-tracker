@@ -1,6 +1,7 @@
 {# Admin classification action forms (#208), shared by the review queue and the
    entity-page admin panel.  Each posts to /admin/entities/<id>/<action> with a
-   ``next`` path to return to. #}
+   ``next`` path to return to.  A list passes ``name``, so each control says which
+   entity it acts on (#339); the entity page has one of each and leaves it out. #}
 
 {% set _btn = "text-xs font-medium px-2.5 py-1 rounded border transition-colors" %}
 {% set _btn_primary = _btn ~ " bg-co-purple text-white border-co-purple hover:bg-co-purple-700" %}
@@ -14,40 +15,40 @@
 {%- else -%}—{%- endif -%}
 {%- endmacro %}
 
-{% macro accept_form(entity_id, next, source, label) -%}
+{% macro accept_form(entity_id, next, source, label, name=None) -%}
 <form method="POST" action="/admin/entities/{{ entity_id }}/accept" class="inline">
     <input type="hidden" name="source" value="{{ source }}">
     <input type="hidden" name="next" value="{{ next }}">
-    <button type="submit" class="{{ _btn_primary }}">{{ label }}</button>
+    <button type="submit" {% if name %}aria-label="{{ label }} for {{ name }}"{% endif %} class="{{ _btn_primary }}">{{ label }}</button>
 </form>
 {%- endmacro %}
 
-{% macro classify_form(entity_id, next, entity_types, entity_subtypes, current_type=None, current_subtype=None, label="Set") -%}
+{% macro classify_form(entity_id, next, entity_types, entity_subtypes, current_type=None, current_subtype=None, label="Set", name=None) -%}
 <form method="POST" action="/admin/entities/{{ entity_id }}/classify" class="flex flex-wrap items-center gap-1.5">
     <input type="hidden" name="next" value="{{ next }}">
-    <label class="sr-only" for="type-{{ entity_id }}">Type</label>
+    <label class="sr-only" for="type-{{ entity_id }}">Type{% if name %} of {{ name }}{% endif %}</label>
     <select name="entity_type" id="type-{{ entity_id }}" class="{{ _input }}">
         {% for t in entity_types %}
         <option value="{{ t }}" {% if t == current_type %}selected{% endif %}>{{ t }}</option>
         {% endfor %}
     </select>
-    <label class="sr-only" for="subtype-{{ entity_id }}">Subtype</label>
+    <label class="sr-only" for="subtype-{{ entity_id }}">Subtype{% if name %} of {{ name }}{% endif %}</label>
     <select name="entity_subtype" id="subtype-{{ entity_id }}" class="{{ _input }}">
         <option value="" {% if not current_subtype %}selected{% endif %}>(no subtype)</option>
         {% for s in entity_subtypes %}
         <option value="{{ s }}" {% if s == current_subtype %}selected{% endif %}>{{ s }}</option>
         {% endfor %}
     </select>
-    <label class="sr-only" for="note-{{ entity_id }}">Note</label>
+    <label class="sr-only" for="note-{{ entity_id }}">Note{% if name %} on {{ name }}{% endif %}</label>
     <input type="text" name="note" id="note-{{ entity_id }}" placeholder="Note (optional)" maxlength="500" class="{{ _input }} w-40">
-    <button type="submit" class="{{ _btn_primary }}">{{ label }}</button>
+    <button type="submit" {% if name %}aria-label="{{ label }} classification of {{ name }}"{% endif %} class="{{ _btn_primary }}">{{ label }}</button>
 </form>
 {%- endmacro %}
 
-{% macro not_a_name_form(entity_id, next) -%}
+{% macro not_a_name_form(entity_id, next, name=None) -%}
 <form method="POST" action="/admin/entities/{{ entity_id }}/not-a-name" class="flex flex-wrap items-center gap-1.5">
     <input type="hidden" name="next" value="{{ next }}">
-    <button type="submit" class="{{ _btn_danger }}"
+    <button type="submit" {% if name %}aria-label="Not a name: {{ name }}"{% endif %} class="{{ _btn_danger }}"
             onclick="return confirm('Mark as not a name? Its record links are removed now and no record links it again; Clear manual override restores them.')">Not a name</button>
     <span class="text-xs text-gray-500">Its record links are removed now, and no record links it again. The entity and this decision are kept; <em>Clear manual override</em> restores the links.</span>
 </form>

@@ -16,6 +16,7 @@
 {% if items %}
 <ul class="space-y-2 list-none">
     {% for s in items %}
+    {% set scope = ("licence " ~ s.scope_license) if s.scope_license else "everywhere" %}
     <li class="bg-white border border-gray-200 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div class="space-y-1">
             <div class="text-sm">
@@ -25,7 +26,7 @@
             </div>
             <div class="text-xs text-gray-500 flex flex-wrap items-center gap-2">
                 <span class="inline-flex items-center px-2 py-0.5 rounded font-medium {{ kind_style.get(s.kind, 'bg-gray-100 text-gray-700') }}">{{ s.label }}</span>
-                <span>{% if s.scope_license %}licence {{ s.scope_license }}{% else %}everywhere{% endif %}</span>
+                <span>{{ scope }}</span>
                 <span>·
                     {% if s.shared_licences %}shares licence{{ 's' if s.shared_licences | length != 1 }} {{ s.shared_licences[:3] | join(', ') }}{% if s.shared_licences | length > 3 %} +{{ s.shared_licences | length - 3 }}{% endif %}
                     {%- else %}no shared licence{% endif %},
@@ -35,11 +36,11 @@
         <div class="flex gap-2">
             <form method="POST" action="/admin/entities/{{ s.variant_id }}/alias" class="inline">
                 {{ pair_fields(s, next_url) }}
-                <button type="submit" class="{{ btn }} bg-co-purple text-white border-co-purple hover:bg-co-purple-700">Link</button>
+                <button type="submit" aria-label="Link {{ s.variant_name }} to {{ s.canonical_name }}, {{ scope }}" class="{{ btn }} bg-co-purple text-white border-co-purple hover:bg-co-purple-700">Link</button>
             </form>
             <form method="POST" action="/admin/entities/{{ s.variant_id }}/not-linked" class="inline">
                 {{ pair_fields(s, next_url) }}
-                <button type="submit" class="{{ btn }} bg-white text-gray-700 border-gray-300 hover:border-co-purple hover:text-co-purple">Dismiss</button>
+                <button type="submit" aria-label="Dismiss linking {{ s.variant_name }} to {{ s.canonical_name }}, {{ scope }}" class="{{ btn }} bg-white text-gray-700 border-gray-300 hover:border-co-purple hover:text-co-purple">Dismiss</button>
             </form>
         </div>
     </li>
