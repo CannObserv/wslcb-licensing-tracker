@@ -12,17 +12,6 @@ def _templates():
     return sorted((ROOT / "templates").rglob("*.html"))
 
 
-def test_every_header_cell_has_a_scope():
-    """The copied tiers don't check it: axe has no rule for a missing scope."""
-    cells = [
-        (path.relative_to(ROOT), cell)
-        for path in _templates()
-        for cell in re.findall(r"<th(?=[\s>])[^>]*>", path.read_text(encoding="utf-8"))
-    ]
-    assert cells, "no <th> found: an empty scan is not a pass"
-    assert not [(str(path), cell) for path, cell in cells if "scope=" not in cell]
-
-
 def test_every_scroll_wrapper_holds_its_hidden_text():
     """`sr-only` text is absolute: without `relative`, it widens the page instead (#335)."""
     wrappers = [

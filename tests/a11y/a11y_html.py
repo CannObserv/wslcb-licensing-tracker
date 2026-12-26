@@ -1,4 +1,4 @@
-# ensuring-accessibility guard asset a11y_html.py v1
+# ensuring-accessibility guard asset a11y_html.py v2
 """Accessible-name and reference checks over HTML, with the standard library.
 
 Copied unedited by the ensuring-accessibility skill's `guard` mode; the
@@ -20,6 +20,11 @@ Rules (each finding names one):
   `aria-label` / `aria-labelledby`. Text under `aria-hidden="true"` doesn't
   count; template output (`{{ }}`, `@lang(...)`, Alpine's `x-text`) does.
 - `img-alt`: an `img` needs an `alt` attribute; `alt=""` marks it decorative.
+- `th-scope` (templates only): a `th` needs `scope` set to `col`, `row`,
+  `colgroup` or `rowgroup`. This is the cohort's baseline and stricter than
+  WCAG, which lets a table whose headers are its first row or column go without
+  (H63). So a rendered page isn't held to it: a Markdown library writes such
+  tables, and no template edit would add the attribute.
 - `title-attr` (templates only): `title=` carries no information. Exempt:
   `iframe` and `frame` (it is their name), `abbr` (WCAG H28), and `link` and
   `style`, where it is metadata nobody sees.
@@ -49,6 +54,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from pathlib import Path
 
 VOID = {
     "area",
@@ -70,6 +76,7 @@ LABELABLE = {"input", "select", "textarea", "button", "meter", "output", "progre
 RAW_TEXT = {"script", "style"}
 TITLE_OK = {"iframe", "frame", "abbr", "link", "style"}
 DEFAULT_NAMED_INPUTS = {"submit", "reset"}
+SCOPES = {"col", "row", "colgroup", "rowgroup"}
 CELL = {"td", "th"}
 SECTION = {"thead", "tbody", "tfoot"}
 # A start tag closes these open elements, as a browser's implied end tags do.
@@ -335,6 +342,18 @@ def _has_text_attr(node: Node) -> bool:
     return any(node.attr(a) for a in TEXT_ATTRS)
 
 
+def _needs_text(node: Node) -> bool:
+    if node.tag == "a":
+        return node.bound("href") is not None
+    return node.tag == "button"
+
+
+def _has_text(node: Node) -> bool:
+    if _has_aria_name(node) or _has_text_attr(node):
+        return True
+    return bool(_text(node).strip())
+
+
 def _control_named(node: Node, for_ids: set, wrapped: set) -> bool:
     if _has_aria_name(node) or id(node) in wrapped:
         return True
@@ -356,12 +375,29 @@ def _unjudgeable_id(node: Node, template: bool) -> bool:
     return bool(template and TEMPLATE_TEXT.search(ident)) or node.bound_only("id")
 
 
+def _check_scope(node: Node) -> Finding | Skipped | None:
+    scope = node.bound("scope")
+    if scope is None and node.templated:
+        return Skipped(node.line, "<th> is built by template syntax")
+    if scope is not None:
+        written = TEMPLATE_TEXT.search(scope)
+        if node.bound_only("scope") or written or scope.strip().lower() in SCOPES:
+            return None
+    fix = 'scope="col" on a column\'s header, scope="row" on a row\'s'
+    what = "has no scope" if scope is None else f"has scope={scope!r}"
+    return Finding("th-scope", node.line, f"<th> {what}: {fix}")
+
+
 def _check(root: Node, template: bool) -> tuple[list, list]:
     found, skipped = [], []
     for_ids = _label_for_ids(root)
     wrapped = _labelled_by_wrap(root)
     for n in _walk(root):
         tag = f"<{n.tag}>"
+        if template and n.tag == "th":
+            result = _check_scope(n)
+            if result is not None:
+                (skipped if isinstance(result, Skipped) else found).append(result)
         if n.templated:
             if _is_control(n) or n.tag in ("button", "a", "img"):
                 skipped.append(Skipped(n.line, f"{tag} is built by template syntax"))
@@ -375,10 +411,9 @@ def _check(root: Node, template: bool) -> tuple[list, list]:
                 why = "; a placeholder is not a label" if n.attr("placeholder") else ""
                 msg = f"{tag} has no accessible name{why}"
                 found.append(Finding("control-name", n.line, msg))
-        elif n.tag == "button" or (n.tag == "a" and n.bound("href") is not None):
-            if not (_has_aria_name(n) or _has_text_attr(n) or _text(n).strip()):
-                msg = f"{tag} has no text or aria-label"
-                found.append(Finding("icon-only-name", n.line, msg))
+        elif _needs_text(n) and not _has_text(n):
+            msg = f"{tag} has no text or aria-label"
+            found.append(Finding("icon-only-name", n.line, msg))
         if n.tag == "img" and n.bound("alt") is None:
             msg = '<img> has no alt (alt="" if decorative)'
             found.append(Finding("img-alt", n.line, msg))
@@ -447,8 +482,7 @@ def main(argv: list) -> int:
     any_found, unreadable = False, False
     for path in files:
         try:
-            with open(path, encoding="utf-8") as f:
-                source = f.read()
+            source = Path(path).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:
             print(f"ERROR: cannot read {path}: {e}", file=sys.stderr)
             unreadable = True
