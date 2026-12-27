@@ -213,7 +213,7 @@ async def seed() -> dict[str, int]:
             await fail_log(conn, await start_log(conn), RuntimeError("seeded failure"))
             # The second pass finds the same page and ends `unchanged`; the last
             # row is still running, which is what the dashboard then shows (#330).
-            page = _page()  # once: it holds today's date
+            page = _page()  # once: its dates move at midnight, and the passes must match
             for _ in range(2):
                 await ingest_page(
                     conn,
