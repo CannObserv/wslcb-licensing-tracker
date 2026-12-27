@@ -21,6 +21,15 @@ Read by a script (`read-contract.sh --help` in the skill gives the grammar):
 - guard: interaction | ci | A11Y_TIERS=browser uv run --group browser pytest --no-cov tests/a11y/test_opened_states.py
 - guard: other | commit | uv run pytest --no-cov tests/a11y/test_a11y_cli.py
 - manual: docs/ACCESSIBILITY.md#manual-checks
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the delete dialog
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the License Type filter
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the search result line, paging included
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the entity result line
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the failed-request message
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the admin banners
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the Rename and Remove alias forms
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the row-action names (#339)
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the entity page's two link forms (#343)
 <!-- /a11y:contract -->
 
 There are no `trigger:` rows and no `a11y-gate.sh`: `scripts/pre-ship.sh`
@@ -59,8 +68,9 @@ choom -n 800 -- env A11Y_TIERS=browser uv run --group browser pytest --no-cov te
 ```
 
 It needs the test database URL in the environment, like the other PostgreSQL
-tests. `choom` makes Chromium the first thing an out-of-memory kill takes: this
-host has no swap and serves production.
+tests. Without it the axe sweep fails, but `test_opened_states.py` only skips:
+that is not a pass. `choom` makes Chromium the first thing an out-of-memory kill
+takes: this host has no swap and serves production.
 
 ## Rules
 
@@ -105,27 +115,36 @@ Checked only in the state the page loads in: an open source viewer, and any
 ## Manual checks
 
 Owed by a change that adds or restructures one of these, and reported as **not
-done** until someone does them:
+done** until someone does them. A guard settles its half only for what it opens
+or lists: a new dialog, menu or swap needs its own test first.
 
-| Change | Check |
-|---|---|
-| form, field, message | keyboard and screen reader on that form |
-| table, clickable row, row action | screen reader on the table; keyboard on the actions |
-| dialog, menu, disclosure | keyboard: focus moves in, Escape closes, focus returns |
-| badge, status, icon with meaning | screen reader speaks the state as a word |
-| live region, htmx swap | screen reader: one sentence, focus stays put |
-| long or tabular CLI output | screen reader in a terminal: the summary can be found |
-| layout | 320 px wide: no sideways scroll outside a table's own wrapper |
+| Change | Settled by a guard | Still a person's |
+|---|---|---|
+| form, field, message | lint, render: names and references | keyboard and screen reader on that form |
+| table, clickable row, row action | lint, render: each action has a name; `test_rules.py`: it names its row | screen reader on the table; keyboard on the actions |
+| dialog | interaction: focus moves in, Tab stays out of the page behind, Escape closes, focus returns, axe while open | screen reader on open and close |
+| menu, disclosure | interaction: opens by keyboard, closes when focus leaves, axe while open; `test_accessibility.js`: Escape | screen reader: expanded or collapsed is spoken |
+| badge, status, icon with meaning | nothing | screen reader speaks the state as a word |
+| live region, htmx swap | `test_accessibility.js`, interaction: one sentence, on failure too; focus kept | screen reader: it is spoken, once, and helps |
+| pushed address (`hx-push-url`) | `test_htmx.js`: Back shows a fresh page | Back in a real browser, which may restore the page from memory |
+| error page, signed-out view | interaction: axe | the message says what to do next |
+| long or tabular CLI output | CLI: no colour when piped | screen reader in a terminal: the summary can be found |
+| layout | interaction: no sideways scroll at 320 px | nothing is clipped |
 
 A change to copy or colour alone owes none. Free pairs: VoiceOver with Safari,
 NVDA with Firefox.
 
 ### Descoped
 
-The screen-reader checks owed by #330 were **not done**. The operator descoped
-them on 2026-12-25 until
-[skills#888](https://github.com/gregoryfoster/skills/issues/888) finds a way to
-automate them; the list is in a comment there. They cover the delete dialog, the
-License Type filter, the search and entity result lines, the failed-request
-message, the admin banners, and the Rename and Remove alias forms. Their
-keyboard half is held by the interaction tier.
+The `descoped` rows in the [contract](#contract) are the list: **not done**, and
+put off by the operator until
+[skills#888](https://github.com/gregoryfoster/skills/issues/888) closes. Then
+each is owed again, and its row goes. Add a row only on the operator's word. What
+to press and expect is in
+[a comment there](https://github.com/gregoryfoster/skills/issues/888#issuecomment-8077356488),
+except for two newer ones:
+
+| Where | Do | Expect |
+|---|---|---|
+| The lists in `ROW_ACTIONS` (`tests/a11y/test_rules.py`) | move from button to button | each says its action and its row: "Rename", then the endorsement's name |
+| `/entity/<id>`, signed in as an admin | move from field to field | "Same as…" on entering the first form, "Not linked to…" on the second |

@@ -1,11 +1,13 @@
-# ensuring-accessibility guard asset test_a11y_axe.py v2
+# ensuring-accessibility guard asset test_a11y_axe.py v3
 """axe over the repo's pages in a real browser: the `browser` tier.
 
 Copied unedited by the ensuring-accessibility skill's `guard` mode, beside
 `axe_check.py` and `vendor/axe-core-<version>.min.js`. It runs only when
 `A11Y_TIERS` names `browser` (the contract's guard row sets it, and
-`a11y-gate.sh` runs that row at ship), and skips with the reason otherwise or
-when Playwright is missing. The skill's `audit` counts a skip as not run.
+`a11y-gate.sh` runs that row at ship), and skips with the reason otherwise.
+Once asked for, a missing Playwright, or a skip in a fixture or callable it
+uses, is an error: a skip would leave a plain `pytest` command in CI green
+(#888). A skip in an autouse fixture comes first and still skips.
 
 Fixtures from the drafted `conftest.py`:
 
@@ -37,6 +39,7 @@ import itertools
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -86,34 +89,49 @@ def _unswept(url: str, when: str, themes: dict) -> str:
     )
 
 
-def test_pages_have_no_axe_violations(request):
-    if "browser" not in os.environ.get("A11Y_TIERS", "").split(","):
+@pytest.fixture
+def tier(request):
+    """Playwright and the repo's fixtures, looked up only once asked for, so a
+    skipped run never starts the live server."""
+    asked = [t.strip() for t in os.environ.get("A11Y_TIERS", "").split(",")]
+    if "browser" not in asked:
         pytest.skip("set A11Y_TIERS=browser to run the axe tier")
-    sync_api = pytest.importorskip(
-        "playwright.sync_api",
-        reason="playwright is not installed: add it to the test group",
-    )
-    # Looked up only now, so a skipped run never starts the live server.
-    a11y_urls = request.getfixturevalue("a11y_urls")
-    a11y_axe_tags = request.getfixturevalue("a11y_axe_tags")
-    a11y_prepare_page = request.getfixturevalue("a11y_prepare_page")
-    a11y_min_pages = request.getfixturevalue("a11y_min_pages")
-    a11y_base_url = request.getfixturevalue("a11y_base_url")
-    themes = _themes(request)
+    names = ["urls", "axe_tags", "prepare_page", "min_pages", "base_url"]
+    try:
+        from playwright import sync_api
+
+        t = SimpleNamespace(**{n: request.getfixturevalue(f"a11y_{n}") for n in names})
+        t.themes = _themes(request)
+    except (pytest.skip.Exception, ImportError) as e:
+        why = f"the browser tier was asked for, and can't run: {e}"
+        pytest.fail(why, pytrace=False)
+    t.sync_api = sync_api
+    return t
+
+
+def test_pages_have_no_axe_violations(tier):
+    try:
+        _sweep(tier)
+    except pytest.skip.Exception as e:  # from a11y_prepare_page or a theme
+        pytest.fail(f"the repo's own code skipped the sweep: {e}", pytrace=False)
+
+
+def _sweep(tier):
+    themes = tier.themes
     only = f"a11y_themes names only {list(themes)}: name the default theme too"
     assert len(themes) != 1, only
     helper = _helper()
     _, source = helper.load_axe(HERE / "vendor")
     problems, swept, undone = [], 0, False
     alike = set(itertools.combinations(themes, 2))
-    with sync_api.sync_playwright() as p:
+    with tier.sync_api.sync_playwright() as p:
         browser = p.chromium.launch()
         try:
             page = browser.new_page(bypass_csp=True)
-            a11y_prepare_page(page)
+            tier.prepare_page(page)
             scheme = helper.os_scheme(page)
-            for url in a11y_urls:
-                full = a11y_base_url.rstrip("/") + url
+            for url in tier.urls:
+                full = tier.base_url.rstrip("/") + url
                 page.emulate_media(color_scheme=scheme)  # a theme may have set it
                 response = page.goto(full)
                 status = response.status if response else None
@@ -124,7 +142,7 @@ def test_pages_have_no_axe_violations(request):
                     problems.append(f"{url}: redirected to {page.url}")
                     continue
                 loaded, looks = helper.look(page), {}
-                sweep = (page, url, source, a11y_axe_tags, themes, looks)
+                sweep = (page, url, source, tier.axe_tags, themes, looks)
                 problems += helper.theme_problems(*sweep)
                 swept += 1
                 if loaded not in looks.values():
@@ -147,5 +165,5 @@ def test_pages_have_no_axe_violations(request):
         finally:
             browser.close()
     assert not problems, "\n".join(problems)
-    floor = f"{swept} pages swept, below the floor of {a11y_min_pages}"
-    assert swept >= a11y_min_pages, floor
+    floor = f"{swept} pages swept, below the floor of {tier.min_pages}"
+    assert swept >= tier.min_pages, floor
