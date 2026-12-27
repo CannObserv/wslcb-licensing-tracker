@@ -13,7 +13,7 @@ A state no row here produces is a state the sweep doesn't see.
 import asyncio
 import json
 import os
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import func, insert, literal, select
@@ -53,14 +53,20 @@ def _table(header: str, *rows: dict[str, str]) -> str:
     return f'<table><tr><th colspan="2">{header}</th></tr>{cells}</table>'
 
 
-def _application(licence: str, name: str, applicants: str, date: str = "6/14/2025") -> dict:
+def _application(
+    licence: str,
+    name: str,
+    applicants: str,
+    date: str = "6/14/2025",
+    kind: str = "NEW APPLICATION",
+) -> dict:
     return {
         "Notification Date": date,
         "Business Name": name,
         "Business Location": "1 TEST ST, YAKIMA, WA 98901",
         "Applicant(s)": f"{name}; {applicants}",
         "License Type": "GROCERY STORE - BEER/WINE",
-        "Application Type": "NEW APPLICATION",
+        "Application Type": kind,
         "License Number": licence,
         "Contact Phone": "(509) 555-0100",
     }
@@ -72,6 +78,7 @@ def _page() -> str:
         (FIXTURES / f"{name}.html").read_text(encoding="utf-8")
         for name in ("full_snapshot", "assumption_record", "change_of_location")
     ]
+    recent = datetime.now(UTC) - timedelta(days=30)
     extra = [
         _application(
             "500001", "LODGE HALL LLC", f"{COUPLE}; LODGE HOLDINGS LLC; GROVE PARTNERS LLC"
@@ -79,6 +86,9 @@ def _page() -> str:
         _application("500002", "LODGE HALL INC", "TERRY AND ROBIN EXAMPLE; LODGE HOLDINGS INC"),
         _application("500003", "GROVE CAFE", "GROVE PARTNERS INC; NIMBUS SOMETHING LLC"),
         _application("500004", "WIDE CAFE", WIDE),
+        # An outcome badge each (#348): still pending, and closed by full_snapshot's discontinuance.
+        _application("500005", "PENDING CAFE", "DANA WAITING", f"{recent:%m/%d/%Y}", "RENEWAL"),
+        _application("300100", "CLOSED SHOP INC.", "ERIN CLOSED", "6/5/2025", "DISC. LIQUOR SALES"),
         *(
             _application(f"6{i:05d}", f"FILLER {i:02d} LLC", f"PERSON {chr(65 + i % 26)} FILLER{i}")
             for i in range(FILLER)
@@ -203,10 +213,11 @@ async def seed() -> dict[str, int]:
             await fail_log(conn, await start_log(conn), RuntimeError("seeded failure"))
             # The second pass finds the same page and ends `unchanged`; the last
             # row is still running, which is what the dashboard then shows (#330).
+            page = _page()  # once: its dates move at midnight, and the passes must match
             for _ in range(2):
                 await ingest_page(
                     conn,
-                    _page(),
+                    page,
                     await start_log(conn),
                     source_type=SOURCE_TYPE_LIVE_SCRAPE,
                     captured_at=datetime(2025, 7, 20, tzinfo=UTC),

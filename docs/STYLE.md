@@ -85,7 +85,8 @@ The target, the guards and the rules on names, headers and headings: [`ACCESSIBI
   and `data-status-text` on the one sentence inside it ("69 records found").
   `static/js/htmx-status.js` copies the sentence over, and shows a message above the target of any
   htmx request that fails.
-- **Status badges:** Always pair color with a shape/symbol cue inside `aria-hidden="true"`.
+- **Status badges:** Always pair color with a shape/symbol cue inside `aria-hidden="true"`, and
+  a word outside it: a screen reader reads a badge of symbols alone as empty (#348).
 - **Muted text:** `text-gray-600` by default. `text-gray-500` only on white (4.83:1), `bg-gray-50`
   (4.63:1) or the page's `bg-slate-50`: it fails on `bg-gray-100` (4.39:1) and `bg-co-purple-50`
   (4.31:1), hover included. Never `text-gray-400` for readable text. Colored text on white or a `-50`
