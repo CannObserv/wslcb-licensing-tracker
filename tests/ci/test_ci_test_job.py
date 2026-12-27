@@ -193,7 +193,8 @@ def test_the_browser_job_runs_axe_and_may_not_skip(ci: dict) -> None:
     assert job["env"]["A11Y_TIERS"] == "browser"
     assert str(job["env"][f"{PREFIX}REQUIRE_PG_TESTS"]) == "1"
     runs = _runs(ci, "browser")
-    install = "uv run --group browser playwright install --with-deps --only-shell chromium"
+    # No --with-deps: it runs apt-get, and a slow mirror nearly timed the job out (#342).
+    install = "uv run --group browser playwright install --only-shell chromium"
     assert runs[-2:] == [AXE, "docker logs postgres"]
     assert runs.index("uv sync --dev --group browser") < runs.index(install) < runs.index(AXE)
     pin = (REPO / "tests/ci/no_skips.txt").read_text(encoding="utf-8").splitlines()

@@ -146,6 +146,8 @@ jobs:
   # (docs/ACCESSIBILITY.md, #306). Never skipped for an attested commit: the
   # VM's gate doesn't run it, so gate/local says nothing about it. Playwright is
   # its own dependency group, and the empty skip pin makes a skip a failure.
+  # The install leaves out --with-deps: the image already has the libraries
+  # Chromium needs, and apt-get on a slow mirror once took 806 s of the 900 (#342).
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -160,7 +162,7 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - run: uv sync --dev --group browser
-      - run: uv run --group browser playwright install --with-deps --only-shell chromium
+      - run: uv run --group browser playwright install --only-shell chromium
       - name: start Postgres
         id: postgres
         run: >-

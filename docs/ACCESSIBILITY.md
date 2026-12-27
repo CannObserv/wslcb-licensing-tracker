@@ -72,6 +72,7 @@ clickable rows, badges, muted text, `title`. These come on top:
 |---|---|---|
 | Every control has a name: `<label for>`, `aria-label` or `aria-labelledby`. A placeholder isn't one | 1.3.1, 4.1.2 | lint, render |
 | A control repeated down a list names its row: `aria-label="Remove {{ e.name }} from code {{ cm.code }}"` | 2.4.6 | lint for a name; which row, `tests/a11y/test_rules.py` for the lists in its `ROW_ACTIONS`: add a new list there |
+| Two forms on a page with the same fields are each named by their heading: `<form aria-labelledby="…">` | 1.3.1, 2.4.6 | `tests/a11y/test_rules.py` for the entity page's two link forms: add a new pair there |
 | Every `<th>` has `scope`, and no header is empty: use `sr-only` text | 1.3.1 | browser for empty; `scope`, lint (`tests/a11y/test_a11y_static.py`) |
 | A table's scroll wrapper is `relative overflow-x-auto`: `sr-only` text in it otherwise widens the page, and `overflow-hidden` cuts columns off. A form opened in a row sits in the row, not over the table | 1.4.10 | `tests/a11y/test_rules.py` for `relative`; interaction |
 | A pager wraps (`flex-wrap`): it widens with its page numbers | 1.4.10 | interaction |
