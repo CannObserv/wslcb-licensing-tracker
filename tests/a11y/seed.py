@@ -87,7 +87,7 @@ def _page() -> str:
         _application("500003", "GROVE CAFE", "GROVE PARTNERS INC; NIMBUS SOMETHING LLC"),
         _application("500004", "WIDE CAFE", WIDE),
         # An outcome badge each (#348): still pending, and closed by full_snapshot's discontinuance.
-        _application("500005", "PENDING CAFE", "DANA WAITING", f"{recent:%-m/%-d/%Y}", "RENEWAL"),
+        _application("500005", "PENDING CAFE", "DANA WAITING", f"{recent:%m/%d/%Y}", "RENEWAL"),
         _application("300100", "CLOSED SHOP INC.", "ERIN CLOSED", "6/5/2025", "DISC. LIQUOR SALES"),
         *(
             _application(f"6{i:05d}", f"FILLER {i:02d} LLC", f"PERSON {chr(65 + i % 26)} FILLER{i}")
