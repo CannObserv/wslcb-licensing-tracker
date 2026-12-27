@@ -30,6 +30,8 @@ Read by a script (`read-contract.sh --help` in the skill gives the grammar):
 - manual: screen-reader | descoped until gregoryfoster/skills#888 | the Rename and Remove alias forms
 - manual: screen-reader | descoped until gregoryfoster/skills#888 | the row-action names (#339)
 - manual: screen-reader | descoped until gregoryfoster/skills#888 | the entity page's two link forms (#343)
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the record tables and their clickable rows (#306)
+- manual: screen-reader | descoped until gregoryfoster/skills#888 | the current page, tab, filter and sort marks (#339)
 <!-- /a11y:contract -->
 
 There are no `trigger:` rows and no `a11y-gate.sh`: `scripts/pre-ship.sh`
@@ -142,9 +144,11 @@ put off by the operator until
 each is owed again, and its row goes. Add a row only on the operator's word. What
 to press and expect is in
 [a comment there](https://github.com/gregoryfoster/skills/issues/888#issuecomment-8077356488),
-except for two newer ones:
+except for these four:
 
 | Where | Do | Expect |
 |---|---|---|
 | The lists in `ROW_ACTIONS` (`tests/a11y/test_rules.py`) | move from button to button | each says its action and its row: "Rename", then the endorsement's name |
 | `/entity/<id>`, signed in as an admin | move from field to field | "Same as…" on entering the first form, "Not linked to…" on the second |
+| `/search`, an entity's records | move through the table by cell, then by link | each cell with its column's header; the row's link is the business name |
+| Admin side nav, endorsement tabs, `/search` page numbers, `/entities` type and sort | move through the links | the chosen one, and only it, is spoken as current |
