@@ -100,6 +100,7 @@ clickable rows, badges, muted text, `title`. These come on top:
 | `focus:outline-none` comes with a ring, on the control or its row | 2.4.7 | `tests/a11y/test_rules.py` |
 | The admin side nav, section tabs and page numbers mark the current one with `aria-current="page"`, and a chosen filter or sort link with `"true"`, not only by colour | 1.3.1, 1.4.1 | `tests/a11y/test_rules.py` |
 | `animate-*` comes with `motion-reduce:animate-none` | none at AA; ours | `tests/a11y/test_rules.py` |
+| A badge says its state as a word, not only in symbols, which are hidden | 1.1.1, 1.3.1 | `tests/a11y/test_rules.py` for the outcome badges and the dashboard's scrape status: add a new kind there |
 | An `<iframe>` has a `title` saying what it holds | 4.1.2 | manual |
 | Back never restores a stale page: htmx keeps no history cache (#231) | 3.2.3 | `tests/js/test_htmx.js` |
 
@@ -126,7 +127,7 @@ or lists: a new dialog, menu or swap needs its own test first.
 | table, clickable row, row action | lint, render: each action has a name; `test_rules.py`: it names its row | screen reader on the table; keyboard on the actions |
 | dialog | interaction: focus moves in, Tab stays out of the page behind, Escape closes, focus returns, axe while open | screen reader on open and close |
 | menu, disclosure | interaction: opens by keyboard, closes when focus leaves, axe while open; `test_accessibility.js`: Escape | screen reader: expanded or collapsed is spoken |
-| badge, status, icon with meaning | nothing | screen reader speaks the state as a word |
+| badge, status, icon with meaning | `test_rules.py`: the outcome and scrape-status badges hold a word | screen reader speaks the state as a word |
 | live region, htmx swap | `test_accessibility.js`, interaction: one sentence, on failure too; focus kept | screen reader: it is spoken, once, and helps |
 | pushed address (`hx-push-url`) | `test_htmx.js`: Back shows a fresh page | Back in a real browser, which may restore the page from memory |
 | error page, signed-out view | interaction: axe | the message says what to do next |

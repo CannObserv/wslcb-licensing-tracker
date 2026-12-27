@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
 
+from wslcb_licensing_tracker.display import OUTCOME_STYLES
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -299,3 +301,24 @@ def test_the_dashboard_says_each_scrape_status_as_a_word(a11y_request):
     table = page.select_one("table")
     said = {_text(row.select("td")[1]) for row in table.select("tbody tr")}
     assert said == {"success", "error", "unchanged", "running"}
+
+
+def test_each_outcome_badge_says_a_word(a11y_request):
+    """Its symbols are hidden: without a word, the cell reads as empty (#348)."""
+    said = {}
+    for status in OUTCOME_STYLES:
+        url = f"/search?section_type=new_application&outcome_status={status}"
+        page = BeautifulSoup(a11y_request(url)[1], "lxml")
+        for node in page.select("[aria-hidden=true]"):
+            node.decompose()
+        table = page.select_one("#results table")
+        rows = table.select("tbody tr") if table else []
+        column = [_text(th) for th in table.select("th")].index("Outcome") if rows else None
+        said[status] = {_text(row.select("td")[column]) for row in rows}
+    assert said == {  # an empty set is a state the seed doesn't make
+        "approved": {"Approved"},
+        "discontinued": {"Disc."},
+        "pending": {"Pending"},
+        "data_gap": {"N/A"},
+        "unknown": {"Unknown"},
+    }
