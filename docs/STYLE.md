@@ -110,6 +110,9 @@ The target, the guards and the rules on names, headers and headings: [`ACCESSIBI
 ## Responsiveness Rules
 
 - **Tables:** Always wrap `<table>` in `<div class="overflow-x-auto scroll-shadow-right">`.
+- **Record table width:** `partials/record_table.html` fits its box on wide screens only with `px-3`
+  cells and no Type column when one record type is selected (#349). Measure on live data before
+  adding a column or longer text: the seeded test pages have shorter values.
 - **Sticky headers:** `<thead>` on all paginated tables must have `sticky top-0 z-10 shadow-sm`.
 - **Touch targets:** Interactive elements (buttons, checkbox labels, dropdown items) must have
   minimum `44px` height (`min-h-[44px]`).
