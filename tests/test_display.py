@@ -83,7 +83,7 @@ class TestFormatOutcome:
 
         semantic = {
             "status": "unknown",
-            "label": "No Outcome Recorded",
+            "label": "Unknown",
             "detail": "No matching record found.",
             "linked_record_id": None,
             "confidence": None,

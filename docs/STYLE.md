@@ -87,6 +87,9 @@ The target, the guards and the rules on names, headers and headings: [`ACCESSIBI
   htmx request that fails.
 - **Status badges:** Always pair color with a shape/symbol cue inside `aria-hidden="true"`, and
   a word outside it: a screen reader reads a badge of symbols alone as empty (#348).
+- **Outcome names:** Approved, Discontinued, Pending, Data Unavailable, Unknown: the same full word on
+  the badge, search filter, record page and home page (#349). Badge and record page read
+  the `label` of `link_records.get_outcome_status`; the other two are written in the template.
 - **Muted text:** `text-gray-600` by default. `text-gray-500` only on white (4.83:1), `bg-gray-50`
   (4.63:1) or the page's `bg-slate-50`: it fails on `bg-gray-100` (4.39:1) and `bg-co-purple-50`
   (4.31:1), hover included. Never `text-gray-400` for readable text. Colored text on white or a `-50`
@@ -107,6 +110,9 @@ The target, the guards and the rules on names, headers and headings: [`ACCESSIBI
 ## Responsiveness Rules
 
 - **Tables:** Always wrap `<table>` in `<div class="overflow-x-auto scroll-shadow-right">`.
+- **Record table width:** `partials/record_table.html` fits its box on wide screens only with `px-3`
+  cells and no Type column when one record type is selected (#349). Measure on live data before
+  adding a column or longer text: the seeded test pages have shorter values.
 - **Sticky headers:** `<thead>` on all paginated tables must have `sticky top-0 z-10 shadow-sm`.
 - **Touch targets:** Interactive elements (buttons, checkbox labels, dropdown items) must have
   minimum `44px` height (`min-h-[44px]`).

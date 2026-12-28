@@ -13,9 +13,11 @@ from html.parser import HTMLParser
 from unittest.mock import AsyncMock, patch
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
+from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
-from wslcb_licensing_tracker.app import app
+from wslcb_licensing_tracker.app import app, templates
 from wslcb_licensing_tracker.config import ADMIN_DEV_EMAIL_ENV
 from wslcb_licensing_tracker.display import SUBTYPE_LABELS
 
@@ -1577,3 +1579,28 @@ class TestEntityAliasPages:
         ]
         body = self._get("/entity/27626", records=recs).text
         assert ">2</span> licenses" in body
+
+
+class TestRecordTableTypeColumn:
+    """One record type selected: every row's Type is the filter's, so the column goes (#349)."""
+
+    @staticmethod
+    def _table(**context):
+        record = {**TestEntityAliasPages._RECORD, "outcome_status": {"status": "unknown"}}
+        html = templates.env.get_template("partials/record_table.html").render(
+            records=[record], **context
+        )
+        table = BeautifulSoup(html, "lxml").table
+        headers = [th.get_text(strip=True) for th in table.select("th")]
+        assert len(table.select("tbody tr")[0].select("td")) == len(headers)
+        return headers
+
+    @pytest.mark.parametrize("section_type", ["new_application", "approved", "discontinued"])
+    def test_hidden_when_one_type_is_selected(self, section_type):
+        headers = self._table(section_type=section_type)
+        assert "Type" not in headers
+        assert {"Date", "Business", "App Type", "License #"} <= set(headers)
+
+    @pytest.mark.parametrize("context", [{"section_type": ""}, {}], ids=["all types", "entity"])
+    def test_shown_when_rows_can_differ(self, context):
+        assert "Type" in self._table(**context)
