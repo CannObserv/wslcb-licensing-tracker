@@ -147,7 +147,7 @@ def test_every_browser_test_is_pinned():
     proc = child_pytest.run(["--collect-only", "-q", "--no-cov", "-p", "no:cacheprovider", *tier])
     assert proc.returncode == 0, proc.stdout + proc.stderr
     collected = {line for line in proc.stdout.splitlines() if line.startswith("tests/")}
-    pinned = {n for n in read_skip_pin(PIN) if n.startswith("tests/a11y/")}
+    pinned = {n for n in read_skip_pin(PIN) if n.split("::")[0] in tier}
     unpinned, stale = skip_pin_diff(pinned, collected)
     assert not unpinned, "add to tests/ci/runner_skips.txt:\n" + "\n".join(unpinned)
     assert not stale, "remove from tests/ci/runner_skips.txt:\n" + "\n".join(stale)
