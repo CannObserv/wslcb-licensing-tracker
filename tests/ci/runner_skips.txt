@@ -53,7 +53,7 @@ tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOC
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.claude/settings.local.json]
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.env]
 
-# The browser tier needs a browser: CI's `browser` job runs it, not `test` (#306, #330).
+# The browser tier needs a browser: browser.yml runs it, not `test` (#306, #330, #360).
 # The local gate compares these with the tests pytest collects, and prints any
 # line to add or remove (#357): no run on a runner is needed for this group.
 tests/a11y/test_a11y_axe.py::test_pages_have_no_axe_violations

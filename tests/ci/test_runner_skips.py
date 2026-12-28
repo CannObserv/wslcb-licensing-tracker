@@ -10,7 +10,6 @@ The plugin lives in ``tests/_skip_pin.py`` and reaches the suite through
 ``conftest.py``. These tests run it in a child pytest against a scratch suite.
 """
 
-import re
 import subprocess
 from pathlib import Path
 
@@ -19,6 +18,9 @@ import yaml
 
 from tests import child_pytest
 from tests._skip_pin import read_skip_pin, skip_pin_diff
+
+from .test_browser_workflow import WORKFLOW as BROWSER_WORKFLOW
+from .test_browser_workflow import browser_tests
 
 REPO = Path(__file__).resolve().parents[2]
 PIN = REPO / "tests" / "ci" / "runner_skips.txt"
@@ -136,17 +138,12 @@ def test_every_browser_test_is_pinned():
     """`test` has no browser, so it skips each of these (#357). An attested PR never
     runs the suite there, so without this an unpinned one first fails on main.
     Collecting them needs neither a browser nor a database."""
-    reads_the_switch = re.compile(r"""(environ\.get\(|environ\[|getenv\()\s*["']A11Y_TIERS["']""")
-    tier = sorted(
-        str(p.relative_to(REPO))
-        for p in (REPO / "tests").rglob("test_*.py")
-        if reads_the_switch.search(p.read_text(encoding="utf-8"))
-    )
-    workflow = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    steps = yaml.safe_load(workflow)["jobs"]["browser"]["steps"]
+    tier = browser_tests()
+    workflow = yaml.safe_load(BROWSER_WORKFLOW.read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["browser"]["steps"]
     ran = {word for step in steps for word in str(step.get("run", "")).split()}
     assert tier, "no test file reads A11Y_TIERS"
-    assert not [f for f in tier if f not in ran], "CI's `browser` job must run it"
+    assert not [f for f in tier if f not in ran], "browser.yml must run it"
     proc = child_pytest.run(["--collect-only", "-q", "--no-cov", "-p", "no:cacheprovider", *tier])
     assert proc.returncode == 0, proc.stdout + proc.stderr
     collected = {line for line in proc.stdout.splitlines() if line.startswith("tests/")}

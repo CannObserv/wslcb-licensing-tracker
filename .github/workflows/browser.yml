@@ -1,0 +1,74 @@
+# The browser checks (docs/ACCESSIBILITY.md, #306): axe in headless Chromium over
+# every page, then the interaction tests, on a seeded scratch database.
+#
+# Only when the UI changes, or on demand (#360): never on a push to main, never
+# daily. The filter reads the whole PR's diff, not the last push, so once a PR
+# touches one of these paths every push to it runs this. The list misses a page
+# changed through Python or a dependency: docs/ACCESSIBILITY.md says when to run
+# it by hand.
+#
+# Its own workflow, not a job in ci.yml: scripts/deploy.sh refuses a run with a
+# skipped job. So a deploy never reads this one, and it must not become a
+# required check: one that a path filter skips stays pending and blocks the PR.
+# pr-merge.sh waits for every check a PR does have, this one included.
+# Guarded by tests/ci/test_browser_workflow.py.
+name: Browser
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "templates/**"
+      - "static/**"
+      - "tailwind.config.js"
+      - "tests/a11y/**"
+      - ".github/workflows/browser.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # As in ci.yml: a stale uv.lock fails here, never re-resolved.
+  UV_LOCKED: "1"
+
+jobs:
+  # Runs for an attested commit too: the VM's gate has no browser, so gate/local
+  # says nothing about these tests. Playwright is its own dependency group, and
+  # the empty skip pin makes a skip a failure. The install leaves out --with-deps:
+  # the image already has the libraries Chromium needs, and apt-get on a slow
+  # mirror once took 806 s of the 900 (#342).
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CO_WSLCB_LICENSING_TRACKER_TEST_DATABASE_URL: postgresql+asyncpg://ci:ci@localhost:5432/wslcb_test
+      CO_WSLCB_LICENSING_TRACKER_REQUIRE_PG_TESTS: "1"
+      A11Y_TIERS: browser
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --dev --group browser
+      - run: uv run --group browser playwright install --only-shell chromium
+      - name: start Postgres
+        id: postgres
+        run: >-
+          bash "$GITHUB_WORKSPACE/scripts/ci_service.sh" --image postgres:16 --name postgres
+          --publish 5432:5432
+          --env POSTGRES_USER=ci --env POSTGRES_PASSWORD=ci
+          --env POSTGRES_DB=wslcb_test
+          --health-cmd "pg_isready -h 127.0.0.1 -U ci -d wslcb_test"
+      - run: >-
+          uv run --group browser pytest -rs --no-cov --expect-skips tests/ci/no_skips.txt
+          tests/a11y/test_a11y_axe.py tests/a11y/test_opened_states.py
+      # Not failure(): it is false in a job cancelled at timeout-minutes (#359).
+      - name: Postgres's log
+        if: ${{ !success() && steps.postgres.outcome == 'success' }}
+        run: docker logs postgres

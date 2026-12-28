@@ -35,7 +35,8 @@ Read by a script (`read-contract.sh --help` in the skill gives the grammar):
 <!-- /a11y:contract -->
 
 There are no `trigger:` rows and no `a11y-gate.sh`: `scripts/pre-ship.sh`
-already runs the whole suite, lint, render and CLI included.
+already runs the whole suite, lint, render and CLI included. The `ci` guards run
+only on a PR that changes the UI ([below](#when-the-browser-checks-run)).
 
 ## Guards
 
@@ -47,9 +48,9 @@ already runs the whole suite, lint, render and CLI included.
 | interaction | the delete dialog, the License Type filter, banners and paging by keyboard, with axe on what is open; every page at 320 px; the fade at a table's right edge (#353); axe on the error pages and the signed-out view (#330) | as `browser` |
 | CLI | `wslcb --help` prints no colour, piped or under `NO_COLOR=1` | nothing |
 
-- **The browser and interaction tiers run in CI's `browser` job,** on every PR
-  and every push to `main`. They aren't in the local gate, so an attested PR
-  still runs them, and a deploy waits for them. In the whole suite they skip.
+- **The browser and interaction tiers run in their own workflow,** `browser.yml`,
+  for a UI change or [on demand](#when-the-browser-checks-run). They aren't in
+  the local gate, so an attested PR still runs them. In the whole suite they skip.
 - **`tests/js/test_accessibility.js` is in the local gate:** the filter, the
   result status and a failed htmx request, in jsdom.
 - **The pages come from the app.** `tests/a11y/pages.py` finds every HTML GET
@@ -60,6 +61,33 @@ already runs the whole suite, lint, render and CLI included.
   state it doesn't make is a state nothing checks: add a row with a new state.
 - **`test_a11y_*.py`, `a11y_html.py` and `axe_check.py` are the skill's copies.** Never edit
   them: `check-copies.sh` compares them. The floors are in `conftest.py`.
+
+### When the browser checks run
+
+**On a PR** that changes any of these (`on.pull_request.paths`, #360): `templates/`,
+`static/`, `tailwind.config.js`, `tests/a11y/` or `.github/workflows/browser.yml`.
+Once one is in the PR, every push to it runs them. Never on a push to `main`, and
+never daily.
+
+**Run them by hand** when a PR changes a page without touching that list:
+- Python that changes what a page shows: a route, a template filter,
+  `display.py`, a query;
+- a dependency bump, Playwright's or Jinja2's above all;
+- what the job itself uses: `scripts/ci_service.sh`, `tests/scratch_db.py`, the
+  migrations.
+
+Either way works:
+- **In GitHub:** Actions, *Browser*, *Run workflow*, and pick the branch. That
+  takes a person: this repo's PAT can't start a workflow.
+- **Here:** the commands below.
+
+**Nothing else catches a miss:**
+- `main` isn't checked after a merge. Two PRs that each pass can break a page
+  together, and that shows only on the next PR that touches one.
+- A deploy doesn't ask for these checks.
+- "Ship it" waits for them when the PR has them, and stops if they fail. A merge
+  by hand doesn't. They can't be a required check: one that a path filter skips
+  stays pending, and blocks the PR.
 
 To run both browser tiers here, install its Chromium once (about 300 MB, in
 `~/.cache/ms-playwright`; no apt package):
