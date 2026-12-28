@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# deploying-releases-core: version 3
-# deploying-releases-core-sha256: 7df51c352c928d069545ead274fae5f0f61cf5068e3373ff1a0a0ff8711c9232
+# deploying-releases-core: version 4
+# deploying-releases-core-sha256: d78f51e9846c31fdca8e4c586ba91bf35ec4d6f67b72a341b686c6565dcd1036
 #
 # The cohort's one release-deploy core (gregoryfoster/skills#372), installed by
 # deploying-releases' install.sh. Do not edit it here: configure it in
@@ -36,13 +36,14 @@
 #      probe, read-only, root's, REVISION last, post_build_check
 #   3. refuse a unit whose User= does not exist; pre_switch_check <target>
 #   4. migrate <target>, before the switch: migrations are expand-only
-#   5. switch the link (rename(2)); install the target's units that differ, one
-#      daemon-reload, each checked as loaded
+#   5. mark the target unproved, switch the link (rename(2)); install the
+#      target's units that differ, one daemon-reload, each checked as loaded
 #   6. restart each long-running unit that is enabled or active and runs the
 #      target; timers are never forced
 #   7. verify each unit this deploy changed: the verify hook, or, for a
 #      restarted unit it has no check for, its new process on the new release
-#   8. on failure, switch back, units too, restart, and prove the old build
+#   8. on failure, switch back, units too, restart, and prove the old build. A
+#      target neither proves stays marked, and the next deploy proves it
 #   9. verified: enable ENABLE_NEW units this deploy added; post_verify;
 #      compare host configs (never installed); prune to KEEP plus every link
 #
@@ -59,7 +60,7 @@ set -euo pipefail
 }
 
 # Line 2's version, which install.sh reads; held equal by the skill's tests.
-CORE_VERSION=3
+CORE_VERSION=4
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOOKS="$SRC/scripts/deploy_hooks.sh"
 TAG=deploy
@@ -279,7 +280,7 @@ current=""
 done_targets=""
 interrupted() {
   trap - INT TERM HUP
-  local now
+  local now advice
   case "$stage" in
     "before the switch")
       [[ -n "$done_targets" ]] ||
@@ -290,8 +291,16 @@ interrupted() {
     "while pruning") note "interrupted while pruning; every target is verified" && exit 0 ;;
   esac
   now="$(readlink "$ROOT/$current" 2>/dev/null)" || now="nothing"
+  # The build the link names, which is the old one while switching back.
+  if [[ ! -f "$ROOT/releases/${now##*/}/REVISION" ]]; then
+    advice="Deploy again"
+  elif ((no_restart)); then
+    advice="Run it again: scripts/deploy.sh ${only_target:+--target $only_target }--no-restart ${now##*/}"
+  else
+    advice="Prove it: scripts/deploy.sh ${only_target:+--target $only_target }--verify ${now##*/}"
+  fi
   journal "interrupted on ${build:-?} $stage: $current -> $now, unverified"
-  dead "interrupted on ${build:-?} $stage: $current -> $now, unverified. Deploy again, or deploy" \
+  dead "interrupted on ${build:-?} $stage: $current -> $now, unverified. $advice, or deploy" \
     "the build it should run: scripts/deploy.sh <sha12> (journalctl -t $TAG -n 20)"
 }
 trap interrupted INT TERM HUP
@@ -301,14 +310,16 @@ trap interrupted INT TERM HUP
 # A hook runs in a subshell with errexit on, so a failing command in it is its
 # failure. Never as `hook ... || ...` or under an `if`: bash ignores errexit in
 # everything such a command runs, the subshell included, so callers read
-# HOOK_RC instead.
+# HOOK_RC instead. Its stdin is empty: verify is called in a loop that reads the
+# services still to verify from stdin, and a hook that drained it (systemd-run
+# --pipe, ssh) left them unverified (#910).
 HOOK_RC=0
 hook() { # <hook> [<arg>...]
   set +e
   (
     set -e
     "$@"
-  )
+  ) </dev/null
   HOOK_RC=$?
   set -e
   return 0
@@ -755,7 +766,14 @@ release_of() { # <target>
   basename "$link"
 }
 
-linked_anywhere() { [[ "$(release_of live)" == "$build" || "$(release_of dev)" == "$build" ]]; }
+# Every build a target runs, or may still: a marked target's old process can
+# outlive the switch, and its last proved build is what a failure goes back to.
+linked_builds() {
+  local link
+  for link in live dev live.unproved dev.unproved; do release_of "$link"; done
+}
+
+linked_anywhere() { grep -qxF -- "$build" <<<"$(linked_builds)"; }
 
 # Why this release cannot be reused as it stands; nothing when it can.
 unusable() {
@@ -905,6 +923,14 @@ run_by_timer() { # <installed service>
   [[ "$(unit_type "$1")" == oneshot ]] || ! can_enable "$1"
 }
 
+# The target's units whose copies in a directory differ, or are not there.
+units_unlike() { # <target> <directory>
+  local name
+  while read -r name; do
+    cmp -s "$release/$UNITS_DIR/$name" "$2/$name" || echo "$name"
+  done < <(units_for "$1")
+}
+
 # Installs the target's units that differ from their installed copies, after
 # keeping each copy aside for restore_units. One daemon-reload, a changed timer
 # try-restarted so it re-arms, and each installed service checked as systemd
@@ -920,7 +946,6 @@ install_units() { # <target>
   }
   while read -r name; do
     unit="$UNIT_DIR/$name"
-    cmp -s "$release/$UNITS_DIR/$name" "$unit" && continue
     if [[ -e "$unit" ]]; then
       cp "$unit" "$work/$t/units/$name" || {
         note "cannot keep $unit aside; not installing it"
@@ -936,7 +961,7 @@ install_units() { # <target>
       note "installing $name in $UNIT_DIR failed"
       return 1
     }
-  done < <(units_for "$t")
+  done < <(units_unlike "$t" "$UNIT_DIR")
   ((${#changed[@]} + ${#added[@]})) || return 0
   sudo -n systemctl daemon-reload || {
     note "systemctl daemon-reload failed"
@@ -1037,6 +1062,41 @@ served_build() { # <dir or link target>
 
 swap() { # <link> <target>: rename(2) over the old link, so there is never no link
   sudo -n ln -sfn "$2" "$1.new" && sudo -n mv -Tf "$1.new" "$1"
+}
+
+# <root>/<target>.unproved (#909): a link to the last build proved there, or to
+# "none". It is written before a deploy changes or restarts anything, and removed
+# once the target verifies, on the new build or on the old one switched back to.
+# While it exists the target is unproved, whatever its own link names, so the
+# next deploy restarts and verifies it. An interrupt, a failed --verify, a switch
+# back that does not answer and --no-restart each leave one. Never written over:
+# what it names was proved, and what the link names since was not.
+marked_here=0
+mark_unproved() { # <target>
+  marked_here=0
+  [[ ! -L "$ROOT/$1.unproved" ]] || return 0
+  swap "$ROOT/$1.unproved" "${previous_link[$1]:-none}" || return 1
+  marked_here=1
+}
+
+unmark() { # <target>
+  [[ -L "$ROOT/$1.unproved" ]] || return 0
+  sudo -n rm -f "$ROOT/$1.unproved" ||
+    note "cannot remove $ROOT/$1.unproved: the next deploy restarts and verifies $1 again"
+}
+
+# Everything is as this run found it, and nothing was restarted: a marker an
+# earlier run left still holds.
+unmark_if_ours() { # <target>
+  ((!marked_here)) || unmark "$1"
+}
+
+# The last build proved on a target marked before this run, when that is another
+# one and still a whole release.
+last_proved() { # <target>
+  local old="${unproved[$1]##*/}"
+  [[ -n "$old" && "$old" != "$build" && -f "$ROOT/releases/$old/REVISION" ]] && echo "$old"
+  return 0
 }
 
 # --- verification ------------------------------------------------------------
@@ -1184,13 +1244,17 @@ require_active_timer() { # <timer>
 }
 
 # The services this deploy changed for a target: each whose unit or timer it
-# installed, and, when the link moved, each that runs the target.
+# installed, or an earlier deploy that proved nothing did; and, when the link
+# moved, each that runs the target.
 changed_services() { # <target> <moved>
   local name path
   {
     while read -r name; do
       [[ -n "$name" && "$name" != *@.service ]] && echo "${name%.*}.service"
-    done < <(units_touched "$1")
+    done < <(
+      units_touched "$1"
+      cat "$work/$1/units.unproved" 2>/dev/null
+    )
     if (($2)); then
       for path in "$UNIT_DIR/$PROJECT".service "$UNIT_DIR/$PROJECT"-*.service; do
         [[ -f "$path" && "$path" != *@.service ]] || continue
@@ -1203,12 +1267,20 @@ changed_services() { # <target> <moved>
 # Whether a changed service is meant to run now: a long-running one enabled or
 # active; a oneshot whose timer is active, or that has no timer. One that is
 # not is installed, named, and neither restarted nor verified (provisioner).
+# A service active and never enabled is neither once it dies on the new build: so
+# also one this run restarted and, on a target marked unproved, one that is not
+# plainly inactive (failed, or between restarts).
 meant_to_run() { # <service>
-  local timer="${1%.service}.timer"
+  local timer="${1%.service}.timer" state
   if [[ "$(unit_type "$1")" == oneshot ]]; then
     [[ ! -f "$UNIT_DIR/$timer" ]] || systemctl is-active --quiet "$timer"
+  elif systemctl is-enabled --quiet "$1" 2>/dev/null || systemctl is-active --quiet "$1" ||
+    [[ -f "$work/pid.$1" ]]; then
+    return 0
   else
-    systemctl is-enabled --quiet "$1" 2>/dev/null || systemctl is-active --quiet "$1"
+    [[ -n "${unproved[$current]}" ]] || return 1
+    state="$(systemctl show -p ActiveState --value "$1" 2>/dev/null)" || state=""
+    [[ -n "$state" && "$state" != inactive ]]
   fi
 }
 
@@ -1389,10 +1461,11 @@ compare_host_configs() { # <previous link of the last target>
 
 check_users
 
-declare -A previous_link previous
+declare -A previous_link previous unproved
 for t in "${targets[@]}"; do
   previous_link[$t]="$(readlink "$ROOT/$t" 2>/dev/null || true)"
   previous[$t]="$(release_of "$t")"
+  unproved[$t]="$(readlink "$ROOT/$t.unproved" 2>/dev/null || true)"
 done
 
 for t in "${targets[@]}"; do
@@ -1412,10 +1485,25 @@ for t in "${targets[@]}"; do
   link="$ROOT/$t"
   moved=1
   # --verify: every unit of the target restarted and proved, as if the link
-  # moved; how a cutover proves what --no-restart switched.
-  [[ -n "${previous_link[$t]}" && "${previous[$t]}" == "$build" ]] && ((!force_verify)) && moved=0
+  # moved; how a cutover proves what --no-restart switched. A target marked
+  # unproved is the same without the flag.
+  [[ -n "${previous_link[$t]}" && "${previous[$t]}" == "$build" ]] && ((!force_verify)) &&
+    [[ -z "${unproved[$t]}" ]] && moved=0
+  if [[ -n "${unproved[$t]}" ]]; then
+    { mkdir -p "$work/$t" &&
+      units_unlike "$t" "$ROOT/releases/${unproved[$t]##*/}/$UNITS_DIR" >"$work/$t/units.unproved"; } ||
+      die "cannot list the units $t's last deploy left unproved in $work/$t; nothing switched for $t"
+    [[ "${previous[$t]}" != "$build" ]] || ((no_restart)) ||
+      note "$t is already on $build, but was never proved there: restarting and verifying it"
+  fi
   stage="while switching"
-  swap "$link" "releases/$build" || die "cannot switch $t to $build (sudo ln, mv); nothing switched"
+  if ((moved)) || [[ -n "$(units_unlike "$t" "$UNIT_DIR")" ]]; then
+    mark_unproved "$t" || die "cannot mark $t unproved ($link.unproved: sudo ln, mv); nothing switched for $t"
+  fi
+  swap "$link" "releases/$build" || {
+    unmark_if_ours "$t"
+    die "cannot switch $t to $build (sudo ln, mv); nothing switched"
+  }
   stage="after the switch, installing units and verifying"
   journal "$t -> $build (was ${previous_link[$t]:-nothing})"
   units_ok=1
@@ -1426,6 +1514,8 @@ for t in "${targets[@]}"; do
     keep_units=""
     if ((units_ok)); then
       say "$t is on $build (--no-restart): nothing restarted or verified. Enable its units, then: scripts/deploy.sh --verify $build"
+      [[ ! -L "$link.unproved" ]] ||
+        note "$t stays marked unproved: the next deploy restarts and verifies it, --verify or not"
       done_targets+=" $t (--no-restart, unverified)"
       continue
     fi
@@ -1443,36 +1533,49 @@ for t in "${targets[@]}"; do
 
   if ((VERIFY_OK)); then
     keep_units=""
+    unmark "$t"
     say "$t is on $build"
     done_targets+=" $t (verified)"
     continue
   fi
 
   stage="while switching back"
-  if [[ -z "${previous_link[$t]}" ]]; then
+  back_to="${previous_link[$t]}"
+  # Already on the build: back to the last one proved here, if its units are
+  # these. The units it ran under are gone with the run that replaced them, so
+  # across a changed one the way back is a deploy of that build.
+  proved="$(last_proved "$t")"
+  if [[ "${previous[$t]}" == "$build" && -n "$proved" ]] && ((!no_restart)) &&
+    [[ ! -s "$work/$t/units.unproved" ]]; then
+    back_to="releases/$proved"
+  fi
+  if [[ -z "$back_to" ]]; then
     # A first deploy: there was no link, so restoring it exactly is removing it.
     sudo -n rm -f "$link" || note "removing $link failed"
     back="there was no previous release, so removed $t and put back the units it replaced"
-  elif [[ "${previous[$t]}" == "$build" ]]; then
+  elif [[ "${back_to##*/}" == "$build" ]]; then
     # The link never moved, so the units are all that changed. None replaced
-    # is --verify proving the build already live: nothing to switch back to.
+    # is a build already live being proved: nothing to switch back to.
     if [[ -z "$(units_touched "$t")" ]]; then
-      journal "$t failed --verify on $build, which it already ran; nothing to switch back to"
-      dead "$t failed on $build, which it was already running, and there is nothing to switch back to:" \
-        "it is NOT answering. Deploy the build it should run: scripts/deploy.sh <sha12>"
+      journal "$t failed its verify on $build, which it was already on; nothing to switch back to"
+      dead "$t failed on $build, which it was already on, and there is nothing to switch back to:" \
+        "it is NOT answering. Deploy the build it should run: scripts/deploy.sh" \
+        "${proved:-<sha12>}${proved:+ (the last one proved here, under units of its own)}"
     fi
     back="put back the units it replaced, on $build"
   else
-    back="switched $t back to $(served_build "${previous_link[$t]}")"
-    if ! swap "$link" "${previous_link[$t]}"; then
-      journal "$t failed on $build; switching it back to ${previous_link[$t]} failed"
-      dead "$t failed on $build, and switching it back to ${previous_link[$t]} failed (sudo ln, mv):" \
-        "$t still runs $build. sudo ln -sfn ${previous_link[$t]} $link.new && sudo mv -Tf $link.new $link"
+    back="switched $t back to $(served_build "$back_to")"
+    [[ "$back_to" == "${previous_link[$t]}" ]] || back+=", the last build proved there"
+    if ! swap "$link" "$back_to"; then
+      journal "$t failed on $build; switching it back to $back_to failed"
+      dead "$t failed on $build, and switching it back to $back_to failed (sudo ln, mv):" \
+        "$t still runs $build. sudo ln -sfn $back_to $link.new && sudo mv -Tf $link.new $link"
     fi
   fi
   restore_units "$t"
   keep_units=""
   if ((no_restart)); then
+    unmark_if_ours "$t"
     journal "$t failed on $build (--no-restart); $back"
     die "$t failed on $build; $back. Nothing was restarted (--no-restart)"
   fi
@@ -1486,10 +1589,13 @@ for t in "${targets[@]}"; do
     verify_target "$t" 1
   fi
   if ((VERIFY_OK)); then
+    unmark "$t"
     journal "$t rolled back after $build failed: $back"
     die "$t failed on $build; $back, which is answering"
   fi
   journal "$t failed on $build; $back, which is NOT answering"
+  [[ -z "$proved" || "$proved" == "${back_to##*/}" ]] ||
+    back+=" (the last one proved here is $proved: scripts/deploy.sh $proved)"
   dead "$t failed on $build; $back, which is NOT answering: journalctl -t $TAG -n 20"
 done
 
@@ -1502,15 +1608,20 @@ if ((!no_restart)); then
   done
 fi
 note_units_not_in_release
-compare_host_configs "${previous_link[$last_target]}"
+# The run that switched to a build proved only now never got here to compare.
+compare_with="${previous_link[$last_target]}"
+[[ -z "$(last_proved "$last_target")" || "${previous[$last_target]}" != "$build" ]] ||
+  compare_with="releases/$(last_proved "$last_target")"
+compare_host_configs "$compare_with"
 
 # --- prune -------------------------------------------------------------------
 #
-# KEEP releases besides the ones the links name: they are left out of the count,
-# never only out of the deletion. Newest first by last build or deploy. The
-# release each target replaced is kept anyway: it is what a rollback deploys.
-spare=" $(release_of live) $(release_of dev) "
-for t in "${targets[@]}"; do spare+=" ${previous[$t]} "; done
+# KEEP releases besides the ones the links and markers name: they are left out
+# of the count, never only out of the deletion. Newest first by last build or
+# deploy. The release each target replaced is kept anyway, and the one proved
+# before it: a rollback deploys one or the other.
+spare=" $(linked_builds | tr '\n' ' ') "
+for t in "${targets[@]}"; do spare+=" ${previous[$t]} ${unproved[$t]##*/} "; done
 count=0
 # Release names are 12 hex characters, so ls's listing parses safely.
 # shellcheck disable=SC2012
