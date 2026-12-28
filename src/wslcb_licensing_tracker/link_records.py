@@ -126,7 +126,7 @@ def get_outcome_status(record: dict, link: dict | None) -> dict:  # noqa: C901, 
 
     return {
         "status": "unknown",
-        "label": "No Outcome Recorded",
+        "label": "Unknown",
         "detail": "No matching approved or discontinued record was found.",
         "linked_record_id": None,
         "confidence": None,

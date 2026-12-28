@@ -303,22 +303,51 @@ def test_the_dashboard_says_each_scrape_status_as_a_word(a11y_request):
     assert said == {"success", "error", "unchanged", "running"}
 
 
+def _said(a11y_request, url: str) -> BeautifulSoup:
+    """The page at *url* without what a screen reader skips."""
+    page = BeautifulSoup(a11y_request(url)[1], "lxml")
+    for node in page.select("[aria-hidden=true]"):
+        node.decompose()
+    return page
+
+
+def _outcome_rows(a11y_request, status: str) -> list[tuple[str, str]]:
+    """Each result for *status*: its badge's words, and its record page's URL."""
+    page = _said(a11y_request, f"/search?section_type=new_application&outcome_status={status}")
+    table = page.select_one("#results table")
+    rows = table.select("tbody tr") if table else []
+    column = [_text(th) for th in table.select("th")].index("Outcome") if rows else None
+    return [
+        (_text(row.select("td")[column]), row.select_one("a[href^='/record/']")["href"])
+        for row in rows
+    ]
+
+
 def test_each_outcome_badge_says_a_word(a11y_request):
     """Its symbols are hidden: without a word, the cell reads as empty (#348)."""
-    said = {}
-    for status in OUTCOME_STYLES:
-        url = f"/search?section_type=new_application&outcome_status={status}"
-        page = BeautifulSoup(a11y_request(url)[1], "lxml")
-        for node in page.select("[aria-hidden=true]"):
-            node.decompose()
-        table = page.select_one("#results table")
-        rows = table.select("tbody tr") if table else []
-        column = [_text(th) for th in table.select("th")].index("Outcome") if rows else None
-        said[status] = {_text(row.select("td")[column]) for row in rows}
+    said = {
+        status: {badge for badge, _ in _outcome_rows(a11y_request, status)}
+        for status in OUTCOME_STYLES
+    }
     assert said == {  # an empty set is a state the seed doesn't make
         "approved": {"Approved"},
-        "discontinued": {"Disc."},
+        "discontinued": {"Discontinued"},
         "pending": {"Pending"},
-        "data_gap": {"N/A"},
+        "data_gap": {"Data Unavailable"},
         "unknown": {"Unknown"},
     }
+
+
+def test_each_outcome_has_one_name_everywhere(a11y_request):
+    """The filter's name is the badge's, the record page's and the home page's (#349)."""
+    options = _said(a11y_request, "/search").select("#outcome_status option[value]")
+    # An option can't hide its symbol, so the name is what follows it.
+    names = {o["value"]: _text(o).split(" ", 1)[1] for o in options if o["value"]}
+    assert set(names) == set(OUTCOME_STYLES)
+
+    home = _said(a11y_request, "/")
+    for status, name in names.items():
+        badge, record = _outcome_rows(a11y_request, status)[0]
+        banner = _said(a11y_request, record).select_one("[data-testid=outcome-label]")
+        tile = home.select_one(f"a[href$='outcome_status={status}'] div")
+        assert (badge, banner and _text(banner), _text(tile)) == (name, name, name), status

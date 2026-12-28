@@ -96,7 +96,7 @@
             <div class="text-xs text-red-700">{{ "%.0f" | format(p.discontinued / p.total * 100) }}%</div>
         </a>
         <a href="/search?section_type=new_application&outcome_status=data_gap" class="block rounded-lg border border-slate-200 p-3 hover:bg-slate-50 transition">
-            <div class="text-xs font-medium text-slate-500"><span aria-hidden="true">📁</span> Data Gap</div>
+            <div class="text-xs font-medium text-slate-500"><span aria-hidden="true">📁</span> Data Unavailable</div>
             <div class="text-xl font-bold text-slate-600">{{ "{:,}".format(p.data_gap) }}</div>
             <div class="text-xs text-slate-500">{{ "%.0f" | format(p.data_gap / p.total * 100) }}%</div>
         </a>

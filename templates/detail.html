@@ -24,7 +24,7 @@
     <div class="flex items-start gap-3">
         <span class="text-lg" aria-hidden="true">{{ outcome.icon }}</span>
         <div class="flex-1">
-            <div class="font-semibold {{ outcome.css_text }}">{{ outcome.label }}
+            <div class="font-semibold {{ outcome.css_text }}"><span data-testid="outcome-label">{{ outcome.label }}</span>
                 {% if outcome.confidence == 'medium' %}
                 <span class="ml-1 text-xs font-normal">(medium confidence)</span>
                 {% endif %}
