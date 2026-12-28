@@ -26,7 +26,8 @@ Adapted here: the permissions check allows the `attest` job's one grant, and
 the asset's tested-tree test is left out: it reads a step-level attestation,
 and `attest` is its own job, so it would only ever skip. The copied-script test
 holds ci_service.sh alone, since there is no ci_tested.sh here, and fails where
-the asset skips: `test` can't start Postgres without the script.
+the asset skips: `test` can't start Postgres without the script. The rules on
+locks, bounds, grants and images hold browser.yml as well (#360).
 """
 
 import hashlib
@@ -42,6 +43,11 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
+# The browser checks' own workflow (#360): every job rule here holds it too.
+BROWSER = WORKFLOW.with_name("browser.yml")
+WORKFLOWS = [WORKFLOW, BROWSER]
+# Held elsewhere: curating-context's render, never edited here (test_merge_mode_knob.py).
+NOT_HELD_HERE = {"context-cadence.yml"}
 PRE_COMMIT = REPO / ".pre-commit-config.yaml"
 HOOKS = REPO / "scripts" / "deploy_hooks.sh"
 # Starts a job's service container from a second registry when the first
@@ -83,12 +89,16 @@ HUB_ADVICE = (
 )
 
 
-def _workflow() -> dict:
-    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+def _workflow(path: Path = WORKFLOW) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def _jobs() -> dict[str, dict]:
-    return _workflow()["jobs"]
+def _jobs(path: Path = WORKFLOW) -> dict[str, dict]:
+    return _workflow(path)["jobs"]
+
+
+def _all_jobs() -> list[tuple[Path, str, dict]]:
+    return [(path, job_id, job) for path in WORKFLOWS for job_id, job in _jobs(path).items()]
 
 
 def _registry(image: str) -> str:
@@ -106,7 +116,7 @@ def _images() -> list[tuple[str, str]]:
     """Every image a job pulls before its steps run: container, services and
     `docker://` steps, as (where, image)."""
     found = []
-    for job_id, job in _jobs().items():
+    for _, job_id, job in _all_jobs():
         container = job.get("container")
         if container:
             image = container.get("image") if isinstance(container, dict) else container
@@ -127,7 +137,7 @@ def _asked_images() -> list[tuple[str, str]]:
     expression reads as `$EXPR`, which the script takes in a tag only. An image
     in a step's own `docker run` or `docker pull` isn't read."""
     found = []
-    for job_id, job in _jobs().items():
+    for _, job_id, job in _all_jobs():
         for step in job.get("steps", []):
             run = str(step.get("run", ""))
             if SERVICE.name not in run:
@@ -172,6 +182,13 @@ def test_the_gate_job_is_gate() -> None:
     assert _gate() == _jobs()["gate"]
 
 
+def test_every_workflow_is_held() -> None:
+    """A new workflow joins WORKFLOWS, or says in NOT_HELD_HERE who holds it.
+    Otherwise it has no check on its timeout, grants, lock, images or pins."""
+    found = {p.name for p in WORKFLOW.parent.iterdir() if p.suffix in {".yml", ".yaml"}}
+    assert found == {p.name for p in WORKFLOWS} | NOT_HELD_HERE
+
+
 def test_no_hook_is_skipped() -> None:
     """`SKIP=` is a second, hand-kept list of what CI leaves out."""
     assert not re.search(r"\bSKIP\b", WORKFLOW.read_text(encoding="utf-8"))
@@ -199,23 +216,26 @@ def test_every_local_system_hook_tool_is_provisioned() -> None:
     assert not missing, "; ".join(missing)
 
 
-@pytest.mark.parametrize("job_id", sorted(_jobs()))
-def test_every_job_asserts_the_lock(job_id: str) -> None:
+@pytest.mark.parametrize(
+    ("path", "job_id"), [pytest.param(path, job_id, id=job_id) for path, job_id, _ in _all_jobs()]
+)
+def test_every_job_asserts_the_lock(path: Path, job_id: str) -> None:
     """UV_LOCKED=1 fails on a stale uv.lock. `uv sync --frozen` doesn't: it
     installs the stale lock, and the next `uv run` silently re-locks."""
-    job = _jobs()[job_id]
+    job = _jobs(path)[job_id]
     if not any(_run(step).startswith("uv ") for step in job.get("steps", [])):
         return
-    env = {**(_workflow().get("env") or {}), **(job.get("env") or {})}
+    env = {**(_workflow(path).get("env") or {}), **(job.get("env") or {})}
     assert str(env.get("UV_LOCKED")) == "1", f"{job_id}: set UV_LOCKED: '1'"
 
 
 def test_jobs_are_bounded_and_read_only() -> None:
     """`attest` alone reads commit statuses; a job's `permissions` replace the
     workflow's, so its grant is `statuses: read` and nothing else."""
-    assert _workflow().get("permissions") == {"contents": "read"}
+    for path in WORKFLOWS:
+        assert _workflow(path).get("permissions") == {"contents": "read"}, path.name
     allowed = {"attest": {("statuses", "read")}}
-    for job_id, job in _jobs().items():
+    for _, job_id, job in _all_jobs():
         assert job.get("timeout-minutes"), f"{job_id}: no timeout-minutes"
         granted = set((job.get("permissions") or {}).items())
         extra = granted - allowed.get(job_id, set())

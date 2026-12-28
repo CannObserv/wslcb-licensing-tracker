@@ -6,9 +6,8 @@
   harness (#232) see what the host sees.
 - `test` runs the whole suite against Postgres with REQUIRE_PG_TESTS=1 (a
   missing URL fails the session) and the runner's skip pin, then the JS harness.
-- `browser` runs axe over the pages in Chromium (#306), attested or not: the
-  local gate has no browser, so its attestation says nothing about this tier.
-- Every action is a commit SHA with its release tag in a comment.
+- Every action is a commit SHA with its release tag in a comment, in browser.yml
+  too. The rest of browser.yml is test_browser_workflow.py's (#360).
 """
 
 import re
@@ -17,6 +16,8 @@ from pathlib import Path
 
 import pytest
 import yaml
+
+from .test_gate_workflow import WORKFLOWS
 
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
@@ -28,10 +29,9 @@ NODE = "26"
 # ECR Public, never Docker Hub (#324; held by test_gate_workflow.py).
 POSTGRES = "postgres:16"
 PYTEST = "uv run pytest -rs --expect-skips tests/ci/runner_skips.txt"
-AXE = (
-    "uv run --group browser pytest -rs --no-cov --expect-skips tests/ci/no_skips.txt "
-    "tests/a11y/test_a11y_axe.py tests/a11y/test_opened_states.py"
-)
+# Not failure(): GitHub cancels a job that reaches timeout-minutes, and failure()
+# is false in a cancelled job, so the log was missing when it mattered (#359).
+LOG_IF = "${{ !success() && steps.postgres.outcome == 'success' }}"
 PIN = re.compile(r"^[ \t]+(?:- )?uses: ([^@\s]+)@([0-9a-f]{40}) # v\d+\.\d+\.\d+$", re.MULTILINE)
 USES = re.compile(r"^[ \t]+(?:- )?uses:", re.MULTILINE)
 
@@ -64,9 +64,9 @@ def test_triggers(ci: dict) -> None:
 
 def test_the_required_contexts_are_the_job_ids(ci: dict) -> None:
     """Ruleset 29370263 requires checks by check-run name, which is the job id
-    while no `name:` overrides it. Which of the four it requires is set there
-    (#332); pr-merge.sh and deploy.sh wait for them all."""
-    assert set(ci["jobs"]) == {"gate", "attest", "test", "browser"}
+    while no `name:` overrides it. `browser` can't be one: a required check that
+    a path filter skips stays pending, and blocks the PR (#360)."""
+    assert set(ci["jobs"]) == {"gate", "attest", "test"}
     assert not [job for job in ci["jobs"].values() if "name" in job]
 
 
@@ -74,7 +74,7 @@ def test_every_job_runs_on_the_hosts_release(ci: dict) -> None:
     assert {job["runs-on"] for job in ci["jobs"].values()} == {RUNNER}
 
 
-@pytest.mark.parametrize("job", ["gate", "test", "browser"])
+@pytest.mark.parametrize("job", ["gate", "test"])
 def test_python_is_the_hosts_minor(ci: dict, job: str) -> None:
     (setup,) = _uses(ci, job, "astral-sh/setup-uv")
     assert setup["with"]["python-version"] == PYTHON
@@ -125,18 +125,17 @@ def test_postgres_is_up_before_the_migration(ci: dict) -> None:
     assert at < migrate
 
 
-@pytest.mark.parametrize("job", ["test", "browser"])
-def test_postgres_log_outlives_a_failure(ci: dict, job: str) -> None:
+def test_postgres_log_outlives_a_failure_and_a_timeout(ci: dict) -> None:
     """`services:` printed the server's log when the job ended; a step doesn't."""
-    steps = _steps(ci, job)
-    _, options = _postgres_step(ci, job)
-    assert steps[-1]["run"] == f"docker logs {options['--name'][0]}"
-    assert steps[-1]["if"] == "${{ failure() && steps.postgres.outcome == 'success' }}"
+    last = _steps(ci, "test")[-1]
+    _, options = _postgres_step(ci)
+    assert last["run"] == f"docker logs {options['--name'][0]}"
+    assert last["if"] == LOG_IF
 
 
 # Names the app never reads: gh's token and the steps' own, and the deploy
-# harness's switch (deploying-releases, #297) and the a11y tiers' (#306).
-NOT_THE_APPS = frozenset({"GH_TOKEN", "REPO", "HEAD", "GNUBIN_REQUIRED", "A11Y_TIERS"})
+# harness's switch (deploying-releases, #297).
+NOT_THE_APPS = frozenset({"GH_TOKEN", "REPO", "HEAD", "GNUBIN_REQUIRED"})
 
 
 def test_no_unprefixed_env_name(ci: dict) -> None:
@@ -184,29 +183,7 @@ def test_test_checks_out_the_skill_submodules(ci: dict) -> None:
     assert checkout["with"]["submodules"] == "recursive"
 
 
-def test_the_browser_job_runs_axe_and_may_not_skip(ci: dict) -> None:
-    """Every way the tier can skip (no switch, no Playwright, no database) is a
-    failure here: nothing else runs it (#306)."""
-    job = ci["jobs"]["browser"]
-    assert "if" not in job
-    assert "needs" not in job
-    assert job["env"]["A11Y_TIERS"] == "browser"
-    assert str(job["env"][f"{PREFIX}REQUIRE_PG_TESTS"]) == "1"
-    runs = _runs(ci, "browser")
-    # No --with-deps: it runs apt-get, and a slow mirror nearly timed the job out (#342).
-    install = "uv run --group browser playwright install --only-shell chromium"
-    assert runs[-2:] == [AXE, "docker logs postgres"]
-    assert runs.index("uv sync --dev --group browser") < runs.index(install) < runs.index(AXE)
-    pin = (REPO / "tests/ci/no_skips.txt").read_text(encoding="utf-8").splitlines()
-    assert not [line for line in pin if line.strip() and not line.startswith("#")]
-
-
-def test_the_browser_job_has_tests_postgres(ci: dict) -> None:
-    assert _postgres_step(ci, "browser")[1] == _postgres_step(ci, "test")[1]
-    url = f"{PREFIX}TEST_DATABASE_URL"
-    assert ci["jobs"]["browser"]["env"][url] == ci["jobs"]["test"]["env"][url]
-
-
-def test_every_action_is_a_sha_with_its_tag() -> None:
-    text = WORKFLOW.read_text(encoding="utf-8")
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_every_action_is_a_sha_with_its_tag(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
     assert len(PIN.findall(text)) == len(USES.findall(text)), "a `uses:` not pinned to a SHA"
