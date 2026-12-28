@@ -5,6 +5,7 @@ and the banners are used by keyboard and scanned while open, every page is
 laid out 320 px wide, the fade at a table's right edge is compared, and the
 error pages and the signed-out view are scanned.
 Runs where the sweep runs: with ``A11Y_TIERS=browser``, CI's ``browser`` job.
+Asked for and unable to run, it fails; ``test_tier_switch.py`` holds that (#357).
 A person still has to check them with a screen reader: docs/ACCESSIBILITY.md.
 """
 
@@ -16,7 +17,7 @@ from . import axe_check
 from .test_a11y_axe import HERE
 
 pytestmark = pytest.mark.skipif(
-    "browser" not in os.environ.get("A11Y_TIERS", "").split(","),
+    "browser" not in [t.strip() for t in os.environ.get("A11Y_TIERS", "").split(",")],
     reason="set A11Y_TIERS=browser to run the browser tier",
 )
 SUBSTANCES = "/admin/endorsements?section=substances"
@@ -27,10 +28,25 @@ SIGNED_OUT = {"X-Forwarded-Proto": "https"}
 FOCUSED = "() => document.activeElement.id || document.activeElement.tagName"
 
 
+@pytest.fixture(scope="package", autouse=True)
+def tier(request):
+    """Playwright, with the live server up: a skip on the way there is a failure.
+
+    Autouse and as wide as the server's own fixtures, so it comes before them. A
+    test that reached them first would take their skip as its own, and pass.
+    """
+    try:
+        from playwright import sync_api
+
+        request.getfixturevalue("a11y_base_url")
+    except (pytest.skip.Exception, ImportError) as e:
+        pytest.fail(f"the browser tier was asked for, and can't run: {e}", pytrace=False)
+    return sync_api
+
+
 @pytest.fixture(scope="module")
-def browser():
-    sync_api = pytest.importorskip("playwright.sync_api")
-    with sync_api.sync_playwright() as p:
+def browser(tier):
+    with tier.sync_playwright() as p:
         chromium = p.chromium.launch()
         yield chromium
         chromium.close()

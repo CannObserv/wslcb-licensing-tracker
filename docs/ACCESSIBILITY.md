@@ -70,9 +70,13 @@ choom -n 800 -- env A11Y_TIERS=browser uv run --group browser pytest --no-cov te
 ```
 
 It needs the test database URL in the environment, like the other PostgreSQL
-tests. Without it the axe sweep fails, but `test_opened_states.py` only skips:
-that is not a pass. `choom` makes Chromium the first thing an out-of-memory kill
-takes: this host has no swap and serves production.
+tests. Without it, or without Playwright, both fail (#357). `choom` makes
+Chromium the first thing an out-of-memory kill takes: this host has no swap and
+serves production.
+
+A new browser test needs its line in `tests/ci/runner_skips.txt`, because CI's
+`test` job has no browser and skips it. The local gate fails until it has one,
+and prints the line to add (#357).
 
 ## Rules
 
