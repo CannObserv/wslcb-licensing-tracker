@@ -76,3 +76,5 @@ Still `console`? A runtime `set-log-target` survives reloads until boot
 `sudo kill -s RTMIN+26 1` restores the configured target (systemd(1)); reload
 again. Never `set-log-target` here: it is itself an override, so the file is
 then ignored until boot.
+
+Throwaway line: proves a PR that touches no page starts no browser.
