@@ -6,6 +6,7 @@ Each run here is a child pytest with a stand-in ``playwright`` and no database.
 """
 
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ from wslcb_licensing_tracker.config import REQUIRE_PG_TESTS_ENV, TEST_DATABASE_U
 CANT_RUN = "the browser tier was asked for, and can't run: "
 
 
-def _run(tmp_path: Path, tiers: str, playwright: str = ""):
+def _run(tmp_path: Path, tiers: str, playwright: str = "") -> subprocess.CompletedProcess[str]:
     package = tmp_path / "playwright"
     package.mkdir()
     (package / "__init__.py").touch()

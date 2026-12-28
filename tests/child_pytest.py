@@ -19,7 +19,9 @@ def child_env() -> dict[str, str]:
     return env
 
 
-def run(args: list[str], *, cwd: Path = REPO, env: dict[str, str] | None = None):
+def run(
+    args: list[str], *, cwd: Path = REPO, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     """``python -m pytest *args``, its output captured as text; never raises on failure."""
     return subprocess.run(  # noqa: S603 - this interpreter, the caller's own arguments
         [sys.executable, "-m", "pytest", *args],
