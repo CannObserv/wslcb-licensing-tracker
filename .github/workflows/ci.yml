@@ -18,7 +18,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, proof-360-base]
   workflow_dispatch:
   # Runs `test` on main's tip at least daily: the backstop. Each merge's push
   # run already runs it, since a merge commit carries no gate/local. GitHub
