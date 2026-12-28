@@ -75,3 +75,13 @@ tests/a11y/test_opened_states.py::test_the_error_pages_have_no_axe_violations[no
 tests/a11y/test_opened_states.py::test_the_error_pages_have_no_axe_violations[bad-id]
 tests/a11y/test_opened_states.py::test_the_error_pages_have_no_axe_violations[not-an-admin]
 tests/a11y/test_opened_states.py::test_the_signed_out_pages_have_no_axe_violations
+tests/a11y/test_opened_states.py::test_a_table_fades_only_while_there_is_more_to_the_right[fits-/entities]
+tests/a11y/test_opened_states.py::test_a_table_fades_only_while_there_is_more_to_the_right[fits-/record/{linked}]
+tests/a11y/test_opened_states.py::test_a_table_fades_only_while_there_is_more_to_the_right[fits-/search]
+tests/a11y/test_opened_states.py::test_a_table_fades_only_while_there_is_more_to_the_right[to the end-/entities]
+tests/a11y/test_opened_states.py::test_a_table_fades_only_while_there_is_more_to_the_right[to the end-/record/{linked}]
+tests/a11y/test_opened_states.py::test_a_table_fades_only_while_there_is_more_to_the_right[to the end-/search]
+tests/a11y/test_opened_states.py::test_a_table_fades_only_while_there_is_more_to_the_right[to the start-/entities]
+tests/a11y/test_opened_states.py::test_a_table_fades_only_while_there_is_more_to_the_right[to the start-/record/{linked}]
+tests/a11y/test_opened_states.py::test_a_table_fades_only_while_there_is_more_to_the_right[to the start-/search]
+tests/a11y/test_opened_states.py::test_the_fade_stays_whole_until_the_end_is_near
