@@ -344,7 +344,11 @@ def test_each_outcome_has_one_name_everywhere(a11y_request):
 
     home = _said(a11y_request, "/")
     for status, name in names.items():
-        badge, record = _outcome_rows(a11y_request, status)[0]
+        rows = _outcome_rows(a11y_request, status)
+        assert rows, f"the seed makes no {status} application"
+        badge, record = rows[0]
         banner = _said(a11y_request, record).select_one("[data-testid=outcome-label]")
         tile = home.select_one(f"a[href$='outcome_status={status}'] div")
-        assert (badge, banner and _text(banner), _text(tile)) == (name, name, name), status
+        assert banner, f"{record} names no outcome for {status}"
+        assert tile, f"the home page has no {status} tile"
+        assert (badge, _text(banner), _text(tile)) == (name, name, name), status
