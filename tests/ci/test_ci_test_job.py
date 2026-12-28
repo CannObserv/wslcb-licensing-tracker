@@ -17,6 +17,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from .test_gate_workflow import WORKFLOWS
+
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 PREFIX = "CO_WSLCB_LICENSING_TRACKER_"
@@ -181,7 +183,7 @@ def test_test_checks_out_the_skill_submodules(ci: dict) -> None:
     assert checkout["with"]["submodules"] == "recursive"
 
 
-@pytest.mark.parametrize("name", ["ci.yml", "browser.yml"])
-def test_every_action_is_a_sha_with_its_tag(name: str) -> None:
-    text = WORKFLOW.with_name(name).read_text(encoding="utf-8")
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_every_action_is_a_sha_with_its_tag(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
     assert len(PIN.findall(text)) == len(USES.findall(text)), "a `uses:` not pinned to a SHA"

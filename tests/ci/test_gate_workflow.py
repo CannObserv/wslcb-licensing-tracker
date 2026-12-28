@@ -46,6 +46,8 @@ WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 # The browser checks' own workflow (#360): every job rule here holds it too.
 BROWSER = WORKFLOW.with_name("browser.yml")
 WORKFLOWS = [WORKFLOW, BROWSER]
+# Held elsewhere: curating-context's render, never edited here (test_merge_mode_knob.py).
+NOT_HELD_HERE = {"context-cadence.yml"}
 PRE_COMMIT = REPO / ".pre-commit-config.yaml"
 HOOKS = REPO / "scripts" / "deploy_hooks.sh"
 # Starts a job's service container from a second registry when the first
@@ -178,6 +180,13 @@ def test_ci_runs_the_local_definition_after_provisioning_only() -> None:
 
 def test_the_gate_job_is_gate() -> None:
     assert _gate() == _jobs()["gate"]
+
+
+def test_every_workflow_is_held() -> None:
+    """A new workflow joins WORKFLOWS, or says in NOT_HELD_HERE who holds it.
+    Otherwise it has no check on its timeout, grants, lock, images or pins."""
+    found = {p.name for p in WORKFLOW.parent.iterdir() if p.suffix in {".yml", ".yaml"}}
+    assert found == {p.name for p in WORKFLOWS} | NOT_HELD_HERE
 
 
 def test_no_hook_is_skipped() -> None:

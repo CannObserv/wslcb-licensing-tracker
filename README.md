@@ -340,7 +340,7 @@ wslcb-licensing-tracker/
 │   │   ├── test_tier_switch.py      # That tier fails, not skips, when asked for and unable to run (#357)
 │   │   └── vendor/                  # axe-core, SHA-pinned
 │   ├── ci/                      # Guards for .github/workflows/ci.yml (#287) and browser.yml (#360)
-│   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions, no Docker Hub image (ci_service.sh's included), ci_service.sh unedited, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300, #324)
+│   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; every workflow held or named as an exception (#360); locked uv, timeouts, least permissions, no Docker Hub image (ci_service.sh's included), ci_service.sh unedited, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300, #324)
 │   │   ├── test_ci_attestation.py   # `test` skips only for an attested branch push or human same-repo PR (evaluated `if:`s)
 │   │   ├── test_ci_test_job.py      # Triggers, host versions, the step that starts Postgres, full suite + skip pin, JS harness, SHA pins
 │   │   ├── test_browser_workflow.py # browser.yml: the UI paths that start it, no push or daily run, no skips (#360)
