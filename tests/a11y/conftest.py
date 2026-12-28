@@ -115,7 +115,11 @@ def a11y_base_url(a11y_env):
             yield url
         finally:
             server.terminate()
-            server.wait(timeout=10)
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:  # mid-migration: don't hide why it failed
+                server.kill()
+                server.wait()
 
 
 def _answers(url: str) -> bool:
