@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests import child_pytest
 from tests._skip_pin import read_skip_pin, skip_pin_diff
@@ -142,8 +143,10 @@ def test_every_browser_test_is_pinned():
         if reads_the_switch.search(p.read_text(encoding="utf-8"))
     )
     workflow = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    steps = yaml.safe_load(workflow)["jobs"]["browser"]["steps"]
+    ran = {word for step in steps for word in str(step.get("run", "")).split()}
     assert tier, "no test file reads A11Y_TIERS"
-    assert not [f for f in tier if f not in workflow], "CI's `browser` job must run it"
+    assert not [f for f in tier if f not in ran], "CI's `browser` job must run it"
     proc = child_pytest.run(["--collect-only", "-q", "--no-cov", "-p", "no:cacheprovider", *tier])
     assert proc.returncode == 0, proc.stdout + proc.stderr
     collected = {line for line in proc.stdout.splitlines() if line.startswith("tests/")}
