@@ -13,11 +13,11 @@
 .badge-discontinued { background: #fee2e2; color: #991b1b; }
 
 /* Table scroll shadow: the right edge fades while there is more to scroll to (#353).
-   It dims the text under it, so it shrinks to nothing at the end, and a table that
+   It dims the text under it, so it shrinks to nothing near the end, and a table that
    fits has no scroll for the animation to follow. A browser without scroll-driven
    animations shows no fade. */
 @property --scroll-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@keyframes scroll-fade { from { --scroll-fade: 32px; } }
+@keyframes scroll-fade { 0%, 90% { --scroll-fade: 32px; } }
 .scroll-shadow-right {
     -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--scroll-fade)), transparent 100%);
     mask-image: linear-gradient(to right, black calc(100% - var(--scroll-fade)), transparent 100%);
