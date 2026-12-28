@@ -238,3 +238,28 @@ def test_the_signed_out_pages_have_no_axe_violations(page, scan, a11y_urls):
         swept += 1
     assert not found
     assert swept > 10  # an empty sweep is not a pass
+
+
+@pytest.mark.parametrize("url", ["/search", "/entities", "/record/{linked}"])
+@pytest.mark.parametrize("scrolled", ["fits", "to the start", "to the end"])
+def test_a_table_fades_only_while_there_is_more_to_the_right(page, a11y_env, url, scrolled):
+    """The fade hints at scrolling, and dims the text under it (#353)."""
+    page.set_viewport_size({"width": 1280 if scrolled == "fits" else 320, "height": 800})
+    page.goto(url.format_map(a11y_env[1]))
+    box = page.locator(".scroll-shadow-right").first
+    more = box.evaluate(
+        "(b, end) => { if (end) b.scrollLeft = b.scrollWidth;"
+        " return b.scrollWidth - b.clientWidth - b.scrollLeft }",
+        scrolled == "to the end",
+    )
+    assert (more > 1) == (scrolled == "to the start"), "the page isn't in the state it tests"
+    # A strip of the right edge, painted black: a mask also changes, by a hair, how
+    # text and the box's round corners are smoothed.
+    box.evaluate("b => { b.style.background = '#000'; b.children[0].style.visibility = 'hidden' }")
+    box.evaluate("b => b.scrollIntoView()")
+    edge = box.bounding_box()
+    strip = {"x": edge["x"] + edge["width"] - 40, "y": edge["y"] + 20, "width": 40, "height": 10}
+    drawn = page.screenshot(clip=strip, animations="allow")
+    box.evaluate("b => { b.style.maskImage = b.style.webkitMaskImage = 'none' }")
+    faded = drawn != page.screenshot(clip=strip, animations="allow")
+    assert faded == (scrolled == "to the start")
