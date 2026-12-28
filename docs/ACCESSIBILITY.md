@@ -44,7 +44,7 @@ already runs the whole suite, lint, render and CLI included.
 | lint | every control in template source has a name; no `title` carries information; images have `alt` | nothing |
 | render | the same names on rendered pages and htmx fragments, and every `for` / `aria-*` id resolves | test database |
 | browser | axe 4.14.1 on every page: contrast, roles, names, headings, link and target rules | test database, Playwright's Chromium |
-| interaction | the delete dialog, the License Type filter, banners and paging by keyboard, with axe on what is open; every page at 320 px; axe on the error pages and the signed-out view (#330) | as `browser` |
+| interaction | the delete dialog, the License Type filter, banners and paging by keyboard, with axe on what is open; every page at 320 px; the fade at a table's right edge (#353); axe on the error pages and the signed-out view (#330) | as `browser` |
 | CLI | `wslcb --help` prints no colour, piped or under `NO_COLOR=1` | nothing |
 
 - **The browser and interaction tiers run in CI's `browser` job,** on every PR

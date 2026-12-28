@@ -2,7 +2,8 @@
 
 The sweep loads each page and touches nothing. Here the dialog, the dropdown
 and the banners are used by keyboard and scanned while open, every page is
-laid out 320 px wide, and the error pages and the signed-out view are scanned.
+laid out 320 px wide, the fade at a table's right edge is compared, and the
+error pages and the signed-out view are scanned.
 Runs where the sweep runs: with ``A11Y_TIERS=browser``, CI's ``browser`` job.
 A person still has to check them with a screen reader: docs/ACCESSIBILITY.md.
 """
