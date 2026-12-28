@@ -44,7 +44,7 @@ already runs the whole suite, lint, render and CLI included.
 | lint | every control in template source has a name; no `title` carries information; images have `alt` | nothing |
 | render | the same names on rendered pages and htmx fragments, and every `for` / `aria-*` id resolves | test database |
 | browser | axe 4.14.1 on every page: contrast, roles, names, headings, link and target rules | test database, Playwright's Chromium |
-| interaction | the delete dialog, the License Type filter, banners and paging by keyboard, with axe on what is open; every page at 320 px; axe on the error pages and the signed-out view (#330) | as `browser` |
+| interaction | the delete dialog, the License Type filter, banners and paging by keyboard, with axe on what is open; every page at 320 px; the fade at a table's right edge (#353); axe on the error pages and the signed-out view (#330) | as `browser` |
 | CLI | `wslcb --help` prints no colour, piped or under `NO_COLOR=1` | nothing |
 
 - **The browser and interaction tiers run in CI's `browser` job,** on every PR
@@ -87,6 +87,7 @@ clickable rows, badges, muted text, `title`. These come on top:
 | Two forms on a page with the same fields are each named by their heading: `<form aria-labelledby="…">` | 1.3.1, 2.4.6 | `tests/a11y/test_rules.py` for the entity page's two link forms: add a new pair there |
 | Every `<th>` has `scope`, and no header is empty: use `sr-only` text | 1.3.1 | browser for empty; `scope`, lint (`tests/a11y/test_a11y_static.py`) |
 | A table's scroll wrapper is `relative overflow-x-auto`: `sr-only` text in it otherwise widens the page, and `overflow-hidden` cuts columns off. A form opened in a row sits in the row, not over the table | 1.4.10 | `tests/a11y/test_rules.py` for `relative`; interaction |
+| A table's right edge fades only while there is more to scroll to: the fade dims the text under it | 1.4.3 | interaction |
 | A pager wraps (`flex-wrap`): it widens with its page numbers | 1.4.10 | interaction |
 | Text is at least 4.5:1 on its own background | 1.4.3 | browser; on hover, `tests/a11y/test_rules.py` for gray-500 and red |
 | A dialog is a native `<dialog>` opened with `showModal()`, and focus returns to its button | 2.1.2, 2.4.3, 4.1.2 | interaction |

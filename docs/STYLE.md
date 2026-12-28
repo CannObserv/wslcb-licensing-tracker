@@ -109,7 +109,9 @@ The target, the guards and the rules on names, headers and headings: [`ACCESSIBI
 
 ## Responsiveness Rules
 
-- **Tables:** Always wrap `<table>` in `<div class="overflow-x-auto scroll-shadow-right">`.
+- **Tables:** Always wrap `<table>` in `<div class="relative overflow-x-auto scroll-shadow-right">`.
+  The class fades the right edge only while there is more to scroll to: a fixed fade dims the last
+  column's text (#353). It is a scroll-driven animation; a browser without them shows no fade.
 - **Record table width:** `partials/record_table.html` fits its box on wide screens only with `px-3`
   cells and no Type column when one record type is selected (#349). Measure on live data before
   adding a column or longer text: the seeded test pages have shorter values.
