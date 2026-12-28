@@ -175,6 +175,25 @@ def test_the_web_verifies_on_its_nested_build(harness):
     assert f"{HEALTH} answers on {harness.build(harness.main[-1])}" in result.stdout + result.stderr
 
 
+def test_the_next_deploy_proves_a_build_left_unproved(harness):
+    """Core version 4 (#367): live already names the build, but the web still runs
+    the old one, as after an interrupted deploy. Version 3 exited 0 there, having
+    restarted and checked nothing."""
+    assert harness.deploy().returncode == 0
+    build = harness.build(harness.push())
+    left = harness.deploy("--no-restart")
+    assert left.returncode == 0, left.stdout + left.stderr
+    assert harness.target() == f"releases/{build}"
+    harness.reset_log()
+    result = harness.deploy()
+    out = result.stdout + result.stderr
+    assert result.returncode == 0, out
+    web = f"{harness.project}-web.service"
+    assert [c for c in harness.calls() if c.startswith("sudo systemctl restart") and web in c], out
+    assert f"{HEALTH} answers on {build}" in out
+    assert not (harness.root / "live.unproved").is_symlink()
+
+
 def test_the_deploy_asks_github_with_the_shells_gh_token(harness):
     """CI_AUTH=token (#308): the anonymous quota is shared, and often used up."""
     pat = "stand-in-pat"

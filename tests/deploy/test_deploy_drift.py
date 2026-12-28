@@ -1,6 +1,7 @@
 """The drift check, held to its invariants (deploying-releases).
 
-From gregoryfoster/skills#641, #741 (the host half) and #886 (the directories).
+From gregoryfoster/skills#641, #741 (the host half), #886 (the directories)
+and #894 (the sourced scripts).
 
 Written once by deploying-releases' ``install.sh --drift``; the repo owns it
 after. It needs no editing: it reads ``[tool.deploying-releases.drift]``
@@ -17,6 +18,10 @@ prefix is the drift unit's.
   python or a shell too, and every module it runs (ported from
   CannObserv/archiver's ``tests/core/test_drift.py``), looked up where the
   repo's packages are.
+- Every file a counted shell script sources from the release counts, through
+  the chain. A ``source`` whose file can't be worked out (a path all in a
+  variable) passes in silence, and a script that another one runs
+  (``bash x.sh``) or imports is still named in ``runtime_paths`` by hand.
 - Every file git tracks under a top-level directory counts, or is under a path
   ``[tool.deploying-releases.not_run]`` names, with why production never runs
   it. No unit names ``templates/`` or ``alembic/``, and one missing from
@@ -60,6 +65,30 @@ MARK_SHA = "# deploying-releases-drift-sha256: "
 RELEASE_EXEC = """/bin/sh -c 'exec "$$(pwd -P)/.venv/bin/$$0" "$$@"'"""
 #: git's mode for a submodule, whose directory is in a release, empty.
 SUBMODULE = "160000"
+#: A file a shell runs, by its suffix or its first line.
+SHELL_SUFFIXES = (".sh", ".bash")
+SHEBANG = re.compile(rb"#!.*\b(?:ba|da)?sh\b")
+#: `$(…)`, with parentheses three deep. The possessive repeats (*+) keep an
+#: unclosed one from being tried every way there is.
+SUBSTITUTION = r"\$\((?:[^()\n]|\((?:[^()\n]|\([^()\n]*+\))*+\))*+\)"
+#: What the shell expands in a word.
+EXPANSION = re.compile(rf"{SUBSTITUTION}|`[^`\n]*`|\$\{{[^}}\n]*\}}|\$\w+|\$[^\w/]")
+#: `. FILE` or `source FILE` where a command can start: a line's start, or after
+#: a separator or a keyword. Elsewhere a lone `.` is an argument (`find . -name`).
+SOURCES = re.compile(
+    r"""(?:^|[;&|(){`]|\b(?:if|then|elif|else|while|until|do)\s|!\s)[ \t]*"""
+    r"""(?:(?:command|builtin)[ \t]+)?(?:\.|source)[ \t]+"""
+    rf"""((?:"(?:{SUBSTITUTION}|[^"\n])*+"|'[^'\n]*'|{SUBSTITUTION}|`[^`\n]*`"""
+    r"""|[^\s;&|()<>`"'])+)""",
+    flags=re.M,
+)
+#: What a scan for sources skips: a comment line, and a heredoc's body, which a
+#: usage text fills with examples.
+HEREDOC = re.compile(
+    r"""(?m)(<<-?[ \t]*[\\"']?([A-Za-z_][\w.-]*).*\n)"""  # its line, with the end word
+    r"""(?:.*\n)*?\t*\2$"""
+)
+COMMENT = re.compile(r"^[ \t]*#.*$", flags=re.M)
 
 
 def _load():
@@ -226,10 +255,9 @@ def not_run() -> dict[str, str]:
     return {path.strip("/"): why for path, why in table.items()}
 
 
-def in_directories() -> list[str]:
-    """Every path a release has under a top-level directory: what git tracks,
-    as ``git archive`` takes it. A submodule is the one path GitHub names its
-    bump by."""
+def tracked() -> list[tuple[str, str]]:
+    """What a release has: the mode and path of each file git tracks, as
+    ``git archive`` takes them."""
     if _repo_top() is None:
         pytest.skip("not in a git checkout: nothing lists the release's files")
     # A commit hook's GIT_DIR and GIT_INDEX_FILE may name another repo.
@@ -239,16 +267,59 @@ def in_directories() -> list[str]:
         cwd=ROOT,
         env=env,
         capture_output=True,
+        check=False,  # the assert below says why it failed
         encoding="utf-8",
         errors="surrogateescape",
     )
     assert listed.returncode == 0, f"git ls-files: {listed.stderr}"
     entries = [e.split("\t", 1) for e in listed.stdout.split("\0") if e]
-    return [p for meta, p in entries if "/" in p or meta.startswith(SUBMODULE)]
+    return [(meta.split(" ", 1)[0], path) for meta, path in entries]
+
+
+def in_directories() -> list[str]:
+    """Every path a release has under a top-level directory. A submodule is the
+    one path GitHub names its bump by."""
+    return [path for mode, path in tracked() if "/" in path or mode == SUBMODULE]
 
 
 def under(path: str, directory: str) -> bool:
     return path == directory or path.startswith(f"{directory}/")
+
+
+def is_shell(path: str) -> bool:
+    file = ROOT / path
+    if not file.is_file():  # a link to nothing, or a file deleted since
+        return False
+    if path.endswith(SHELL_SUFFIXES):
+        return True
+    with file.open("rb") as f:
+        return SHEBANG.match(f.readline(200)) is not None
+
+
+def sourced(text: str) -> list[str]:
+    """Each file the shell script *text* sources, as written, its quotes dropped.
+    It isn't a parser: a line inside a string can read as a source, and matters
+    only when it names a file in the release."""
+    code = HEREDOC.sub(r"\1", COMMENT.sub("", text))  # a comment may name one
+    return [re.sub("[\"']", "", word) for word in SOURCES.findall(code)]
+
+
+def source_file(script: str, word: str, files: set[str]) -> str | None:
+    """The one of *files* that *script* names as *word*, or None when that can't
+    be worked out. A path after one expansion (``${HERE}/x.sh``) is looked up in
+    the script's own directory, then in each one above it. A literal path is
+    looked up in the release's root first, where a unit starts a script."""
+    word = TARGET.sub("", word)
+    parts = EXPANSION.split(word)
+    above = [d.as_posix() for d in Path(script).parents]
+    if len(parts) == 2 and not parts[0] and parts[1].startswith("/"):
+        word = parts[1].lstrip("/")
+    elif len(parts) == 1:
+        above = [above[-1], *above[:-1]]
+    else:
+        return None
+    paths = (posixpath.normpath(posixpath.join(d, word)) for d in above)
+    return next((p for p in paths if p in files), None)
 
 
 def package_roots() -> list[str]:
@@ -326,6 +397,30 @@ def test_every_module_a_unit_runs_counts():
     assert nowhere == [], f"in none of {package_roots()}"
     paths = [p for paths in found.values() for p in paths]
     assert [p for p in paths if not config().counts(p)] == []
+
+
+def test_every_script_a_counted_script_sources_counts():
+    """No unit names it, and a ``not_run`` entry over it is wrong: production
+    runs it whenever it runs the script that sources it (#894)."""
+    table = config()
+    files = {path for mode, path in tracked() if mode != SUBMODULE}
+    queue = [path for path in sorted(files) if table.counts(path) and is_shell(path)]
+    seen, uncounted = set(queue), {}
+    for script in queue:  # grows: a sourced file is read in its turn
+        text = (ROOT / script).read_text(encoding="utf-8", errors="replace")
+        for word in sourced(text):
+            path = source_file(script, word, files)
+            if path is None:
+                continue
+            if not table.counts(path):
+                uncounted.setdefault(path, script)
+            if path not in seen and (ROOT / path).is_file():
+                seen.add(path)
+                queue.append(path)
+    assert uncounted == {}, (
+        "each is sourced by the script beside it, so production runs it: "
+        "runtime_paths must count it, whatever not_run says"
+    )
 
 
 def test_every_directory_in_the_release_counts_or_is_declared():
