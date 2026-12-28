@@ -294,21 +294,18 @@ def test_every_emoji_is_hidden_or_stands_in_a_named_control():
     ]
 
 
-def test_the_dashboard_says_each_scrape_status_as_a_word(a11y_request):
-    page = BeautifulSoup(a11y_request("/admin/")[1], "lxml")
-    for node in page.select("[aria-hidden=true]"):
-        node.decompose()
-    table = page.select_one("table")
-    said = {_text(row.select("td")[1]) for row in table.select("tbody tr")}
-    assert said == {"success", "error", "unchanged", "running"}
-
-
 def _said(a11y_request, url: str) -> BeautifulSoup:
     """The page at *url* without what a screen reader skips."""
     page = BeautifulSoup(a11y_request(url)[1], "lxml")
     for node in page.select("[aria-hidden=true]"):
         node.decompose()
     return page
+
+
+def test_the_dashboard_says_each_scrape_status_as_a_word(a11y_request):
+    table = _said(a11y_request, "/admin/").select_one("table")
+    said = {_text(row.select("td")[1]) for row in table.select("tbody tr")}
+    assert said == {"success", "error", "unchanged", "running"}
 
 
 def _outcome_rows(a11y_request, status: str) -> list[tuple[str, str]]:
