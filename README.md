@@ -462,6 +462,7 @@ sudo systemctl enable --now wslcb-licensing-tracker-web.service
 sudo systemctl enable --now wslcb-licensing-tracker-scraper.timer
 sudo systemctl enable --now wslcb-licensing-tracker-address-validation.timer
 sudo systemctl enable --now wslcb-licensing-tracker-healthcheck.timer
+scripts/deploy.sh --verify "$(cat /srv/wslcb-licensing-tracker/live/REVISION)"   # restart and prove the first release
 ```
 
 The healthcheck service polls `/api/v1/health` every 5 minutes and automatically restarts the web app if it is unreachable. The `sudoers.d-wslcb-healthcheck` snippet grants the necessary permission for a passwordless `systemctl restart wslcb-licensing-tracker-web.service`.
