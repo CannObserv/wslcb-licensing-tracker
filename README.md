@@ -297,6 +297,7 @@ wslcb-licensing-tracker/
 │   ├── test_restore.py          # --latest across tiers, suspect names, verified fetch (#185)
 │   ├── test_cli_backup.py       # `wslcb ops backup|restore|restore-archive` (#185)
 │   ├── test_backup_restore_rehearsal.py  # Real pg_dump → fake bucket → pg_restore round trip (#185)
+│   ├── child_pytest.py          # Runs pytest in a child process with a clean environment (#357)
 │   ├── scratch_db.py            # Rehearsal + a11y scratch DBs: pid-namespaced name, drop past autovacuum, leak sweep (#202)
 │   ├── test_scratch_db.py       # scratch_db drop fallback/retry/leak warning; real stray-session drop + sweep (#202)
 │   ├── test_infra_backup_units.py  # wslcb-licensing-tracker-backup unit sandbox + timer pins (#185)
@@ -336,13 +337,14 @@ wslcb-licensing-tracker/
 │   │   ├── test_pages.py            # The page list finds every router
 │   │   ├── test_rules.py            # Markup rules no copied tier holds: header scope, focus rings, skip link, aria-current, reduced motion, hover contrast
 │   │   ├── test_opened_states.py    # Browser: dialog, filter, banners and paging by keyboard, 320 px, error + signed-out pages (#330)
+│   │   ├── test_tier_switch.py      # That tier fails, not skips, when asked for and unable to run (#357)
 │   │   └── vendor/                  # axe-core, SHA-pinned
 │   ├── ci/                      # Guards for .github/workflows/ci.yml (#287)
 │   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; locked uv, timeouts, least permissions, no Docker Hub image (ci_service.sh's included), ci_service.sh unedited, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300, #324)
 │   │   ├── test_ci_attestation.py   # `test` skips only for an attested branch push or human same-repo PR (evaluated `if:`s)
 │   │   ├── test_ci_test_job.py      # Triggers, host versions, the step that starts Postgres, full suite + skip pin, JS harness, SHA pins
 │   │   ├── test_tailwind_hook.py    # Under CI the Tailwind hook leaves its rebuild unstaged, so stale CSS fails
-│   │   ├── test_runner_skips.py     # The skip pin's behaviour and the pin file's form
+│   │   ├── test_runner_skips.py     # The skip pin's behaviour, the pin file's form, every browser test pinned (#357)
 │   │   ├── no_skips.txt             # The `browser` job's empty skip pin (#306)
 │   │   └── runner_skips.txt         # Tests the runner skips (host-only), measured on a runner
 │   ├── js/

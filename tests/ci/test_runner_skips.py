@@ -10,13 +10,13 @@ The plugin lives in ``tests/_skip_pin.py`` and reaches the suite through
 ``conftest.py``. These tests run it in a child pytest against a scratch suite.
 """
 
-import os
+import re
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
+from tests import child_pytest
 from tests._skip_pin import read_skip_pin, skip_pin_diff
 
 REPO = Path(__file__).resolve().parents[2]
@@ -43,17 +43,7 @@ def test_xfails():
 SKIPPED = ["test_suite.py::test_skips", "test_suite.py::test_param[2]"]
 
 
-# The child sees none of the parent's pytest, git or coverage state: pytest-cov
-# exports COV_CORE_* to subprocesses, and a child that starts coverage writes
-# statement-only data the parent's branch data can't combine with.
-_INHERITED = ("PYTEST_", "GIT_", "COV_CORE_", "COVERAGE_")
-CHILD = [sys.executable, "-m", "pytest", "-p", "tests._skip_pin", "-p", "no:cov"]
-
-
-def _child_env() -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(_INHERITED)}
-    env["PYTHONPATH"] = str(REPO)
-    return env
+CHILD = ["-p", "tests._skip_pin", "-p", "no:cov"]
 
 
 def _run(tmp_path: Path, pin: str | None) -> subprocess.CompletedProcess:
@@ -63,14 +53,7 @@ def _run(tmp_path: Path, pin: str | None) -> subprocess.CompletedProcess:
     if pin is not None:
         (tmp_path / "pin.txt").write_text(pin)
         args += ["--expect-skips", str(tmp_path / "pin.txt")]
-    return subprocess.run(  # noqa: S603 - this interpreter, a scratch suite
-        [*args, "test_suite.py"],
-        cwd=tmp_path,
-        env=_child_env(),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return child_pytest.run([*args, "test_suite.py"], cwd=tmp_path)
 
 
 def test_a_matching_pin_passes(tmp_path: Path) -> None:
@@ -100,14 +83,8 @@ def test_a_pinned_test_that_ran_fails_the_run_by_name(tmp_path: Path) -> None:
 def test_a_missing_pin_file_is_an_error(tmp_path: Path) -> None:
     (tmp_path / "test_suite.py").write_text(SUITE)
     args = [*CHILD, "-p", "no:cacheprovider", "-o", "addopts=", "-q"]
-    proc = subprocess.run(  # noqa: S603 - this interpreter, a scratch suite
-        [*args, "--expect-skips", str(tmp_path / "absent.txt"), "test_suite.py"],
-        cwd=tmp_path,
-        env=_child_env(),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    args += ["--expect-skips", str(tmp_path / "absent.txt"), "test_suite.py"]
+    proc = child_pytest.run(args, cwd=tmp_path)
     assert proc.returncode != 0
     assert "absent.txt" in proc.stdout + proc.stderr
 
@@ -152,3 +129,25 @@ def test_every_unit_has_its_installed_copy_skip_pinned():
         if p.is_file() and p.suffix in {".service", ".timer"}
     }
     assert pinned == units
+
+
+def test_every_browser_test_is_pinned():
+    """`test` has no browser, so it skips each of these (#357). An attested PR never
+    runs the suite there, so without this an unpinned one first fails on main.
+    Collecting them needs neither a browser nor a database."""
+    reads_the_switch = re.compile(r"""environ\.get\(\s*["']A11Y_TIERS["']""")
+    tier = sorted(
+        str(p.relative_to(REPO))
+        for p in (REPO / "tests").rglob("test_*.py")
+        if reads_the_switch.search(p.read_text(encoding="utf-8"))
+    )
+    workflow = (REPO / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert tier, "no test file reads A11Y_TIERS"
+    assert not [f for f in tier if f not in workflow], "CI's `browser` job must run it"
+    proc = child_pytest.run(["--collect-only", "-q", "--no-cov", "-p", "no:cacheprovider", *tier])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    collected = {line for line in proc.stdout.splitlines() if line.startswith("tests/")}
+    pinned = {n for n in read_skip_pin(PIN) if n.startswith("tests/a11y/")}
+    unpinned, stale = skip_pin_diff(pinned, collected)
+    assert not unpinned, "add to tests/ci/runner_skips.txt:\n" + "\n".join(unpinned)
+    assert not stale, "remove from tests/ci/runner_skips.txt:\n" + "\n".join(stale)
