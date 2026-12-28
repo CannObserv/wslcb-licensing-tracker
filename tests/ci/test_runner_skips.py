@@ -135,7 +135,7 @@ def test_every_browser_test_is_pinned():
     """`test` has no browser, so it skips each of these (#357). An attested PR never
     runs the suite there, so without this an unpinned one first fails on main.
     Collecting them needs neither a browser nor a database."""
-    reads_the_switch = re.compile(r"""environ\.get\(\s*["']A11Y_TIERS["']""")
+    reads_the_switch = re.compile(r"""(environ\.get\(|environ\[|getenv\()\s*["']A11Y_TIERS["']""")
     tier = sorted(
         str(p.relative_to(REPO))
         for p in (REPO / "tests").rglob("test_*.py")
