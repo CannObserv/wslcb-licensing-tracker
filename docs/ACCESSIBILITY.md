@@ -220,8 +220,7 @@ are the jobs that pressed the final keys, and their words are judged by the fina
 |---|---|---|
 | The delete dialog | its title and warning; on Escape, "Delete Test substance, button" again | 12 of 12 |
 | The License Type filter | its name, "collapsed"; each checkbox's name and state | 12 of 12 |
-| The search result line, paging included | "60 records found — page 2 of 2" | 11 of 12 |
-| | "Search results", as focus moves there | 10 of 12 |
+| The search result line, paging included (#372) | "Search results", as focus moves there, then "60 records found — page 2 of 2" | 78 of 78 presses, below |
 | The entity result line | "1 entity", once, after typing | 12 of 12 |
 | The failed-request message (#356) | the sentence, once; once more when the next try fails | 12 of 12 |
 | The admin banners, green and red (#356) | each once, as the page opens | 12 of 12 |
@@ -234,3 +233,15 @@ are the jobs that pressed the final keys, and their words are judged by the fina
 
 On the pages before #356, the same checks heard neither the failed request nor a red
 banner, in 2 jobs of 2.
+
+Paging was heard again after #372, with the same versions, by pressing *Next* 25 times
+a job on the old script and the new one in turn ([paired](https://github.com/CannObserv/wslcb-licensing-tracker/actions/runs/52454287647),
+[all checks](https://github.com/CannObserv/wslcb-licensing-tracker/actions/runs/52454286076)):
+
+| Focus moves | Both heard |
+|---|---|
+| 300 ms after the swap, the count 300 ms later (now) | 78 of 78 |
+| about 20 ms after the swap, with the count (before) | 493 of 524 over 24 jobs; 18 of 30 in the worst |
+| just before the swap, or with it | 0 of 213 |
+
+So never move focus sooner to save the wait. No other length was tried.
