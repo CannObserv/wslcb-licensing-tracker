@@ -64,6 +64,7 @@ tests/a11y/test_opened_states.py::test_closing_the_dialog_returns_focus_to_its_b
 tests/a11y/test_opened_states.py::test_delete_waits_for_the_name
 tests/a11y/test_opened_states.py::test_the_license_type_filter_open
 tests/a11y/test_opened_states.py::test_paging_keeps_the_keyboard_at_the_results
+tests/a11y/test_opened_states.py::test_tab_pressed_right_after_paging_goes_on_from_the_results
 tests/a11y/test_opened_states.py::test_a_failed_source_view_says_so_and_can_be_retried
 tests/a11y/test_opened_states.py::test_a_banner_is_put_in_after_load_and_stays[done]
 tests/a11y/test_opened_states.py::test_a_banner_is_put_in_after_load_and_stays[error]
