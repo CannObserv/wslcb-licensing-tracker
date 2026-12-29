@@ -162,6 +162,7 @@ def test_tab_pressed_right_after_paging_goes_on_from_the_results(page):
     page.get_by_role("link", name="Next").press("Enter")
     page.wait_for_function("() => window.settled")
     page.keyboard.press("Tab")
+    # The first stop in the results: the server signs in as an admin, who has this link (#377).
     assert page.evaluate("() => document.activeElement.textContent.trim()") == "⤓ Export CSV"
 
 
