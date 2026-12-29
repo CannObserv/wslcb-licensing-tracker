@@ -153,6 +153,18 @@ def test_paging_keeps_the_keyboard_at_the_results(page):
     assert page.evaluate(FOCUSED) == "results"
 
 
+def test_tab_pressed_right_after_paging_goes_on_from_the_results(page):
+    """Focus waits a moment for Orca (#372): a quick Tab must not start at the page's top."""
+    page.goto("/search?q=filler")
+    page.evaluate(
+        "() => document.body.addEventListener('htmx:afterSettle', () => { window.settled = true; })"
+    )
+    page.get_by_role("link", name="Next").press("Enter")
+    page.wait_for_function("() => window.settled")
+    page.keyboard.press("Tab")
+    assert page.evaluate("() => document.activeElement.textContent.trim()") == "⤓ Export CSV"
+
+
 def test_a_failed_source_view_says_so_and_can_be_retried(page, a11y_env, scan):
     page.goto("/record/{linked}".format_map(a11y_env[1]))
     badge = page.locator("[data-source-id]").first

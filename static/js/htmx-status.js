@@ -13,9 +13,19 @@
 (function () {
     const MOMENT = 300; // ms: heard 60 times in 60, the one length tried
     let waiting; // the timer of what is still to be done after a swap
+    let focusDueAt = null; // the target focus has yet to move to
 
     function statusLine(target) {
         return target.dataset.status && document.getElementById(target.dataset.status);
+    }
+
+    function focusLost() {
+        return document.activeElement === document.body;
+    }
+
+    function moveFocus() {
+        if (focusDueAt && focusLost()) focusDueAt.focus({ preventScroll: true });
+        focusDueAt = null;
     }
 
     function clearError(target) {
@@ -38,6 +48,7 @@
         const line = statusLine(e.detail.target);
         if (line) {
             clearTimeout(waiting); // an old count is never said after a new request
+            focusDueAt = null;
             line.textContent = '';
         }
     });
@@ -50,17 +61,21 @@
         const say = () => {
             if (line && said) line.textContent = said.textContent.trim().replace(/\s+/g, ' ');
         };
-        const lost = () => document.activeElement === document.body;
         const pressed = e.detail.requestConfig.elt;
-        if (pressed.isConnected || !lost() || target.tabIndex !== -1) {
+        if (pressed.isConnected || !focusLost() || target.tabIndex !== -1) {
             say();
             return;
         }
+        focusDueAt = target;
         waiting = setTimeout(() => {
-            if (lost()) target.focus({ preventScroll: true });
+            moveFocus();
             waiting = setTimeout(say, MOMENT);
         }, MOMENT);
     });
+
+    // A key pressed during the wait ends it: Tab then goes on from the target, not
+    // from the top of the page.
+    document.addEventListener('keydown', moveFocus, true);
 
     document.body.addEventListener('htmx:responseError', showError);
     document.body.addEventListener('htmx:sendError', showError);

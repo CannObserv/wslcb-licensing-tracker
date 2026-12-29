@@ -225,6 +225,18 @@ describe('pages with htmx', () => {
       assert.deepEqual(said, [[PAGE_2, 'results']]);
     });
 
+    it('ends the wait at a key press, so Tab goes on from the results', async () => {
+      await follow('Next');
+      press(page, page.doc.body, 'Tab');
+      assert.equal(focused(), 'results');
+      await H.until(() => said.length, 'the count');
+      assert.deepEqual(said, [[PAGE_2, 'results']]);
+      page.doc.getElementById('state').focus();
+      page.doc.activeElement.blur();
+      press(page, page.doc.body, 'Tab');
+      assert.equal(focused(), '', 'a later key press moves nothing');
+    });
+
     it('leaves focus with someone who has already moved on', async () => {
       await follow('Next');
       page.doc.getElementById('state').focus();
