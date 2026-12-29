@@ -127,7 +127,8 @@ export const CHECKS = [
     steps: [
       { focus: named('summary', 'Remove alias CANNABIS RETAILERS'), hears: ['Remove alias CANNABIS RETAILERS'] },
       { press: 'Enter', note: 'is it said to be open' },
-      { press: 'ArrowDown', hears: ['Remove alias for'] },
+      // One sentence over several utterances, of which Orca sometimes repeats one.
+      { press: 'ArrowDown', hears: [/Remove alias for.*RETAILERS.*It will become a/] },
       { press: 'Tab', hears: ['Confirm removing alias CANNABIS RETAILERS'] },
       { press: 'Tab', hears: ['Cancel removing alias CANNABIS RETAILERS'] },
     ],
