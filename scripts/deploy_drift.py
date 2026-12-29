@@ -1,6 +1,6 @@
 # scripts/deploy_drift.py — the release deploy's drift check (deploying-releases).
-# deploying-releases-drift: version 4
-# deploying-releases-drift-sha256: 88c8bb2c3a9d3d43b3129b4536142fd22801251e62dc3a61e754cfd40efde070
+# deploying-releases-drift: version 5
+# deploying-releases-drift-sha256: dc4622972abc929bb2dc93494cb855f171ed6cf157fe471da3a780d61b10d7e2
 """Does live lag origin/main in code that runs, or the host the live release?
 The drift check (gregoryfoster/skills#641, #741).
 
@@ -24,6 +24,10 @@ compares the host with the live release, by a copy of the core's own rules
 and the ``HOST_CONFIGS`` half of ``compare_host_configs``), which
 gregoryfoster/skills holds equal to the core's bash by a differential test:
 
+- an ``unproved`` fault (version 5, #925) while the core's ``live.unproved``
+  stands: its last deploy there was interrupted, failed with nothing good to go
+  back to, or was ``--no-restart``, so live names a build its services may not
+  run. A core older than version 4 leaves no mark. Dev's is not read;
 - a ``unit`` fault for a live unit that is not installed, differs, or carries a
   drop-in the release doesn't own (``systemctl edit`` leaves the unit
   byte-identical). A dev unit runs another build, so it is never compared;
@@ -32,8 +36,9 @@ gregoryfoster/skills holds equal to the core's bash by a differential test:
 - a unit installed but in no release is named in the body, never a fault.
 
 One check-in carries one key, so the kinds take an order, highest first:
-``unstamped``, ``off_main``, ``unit``, ``lag``, ``host_config``. The body names
-every finding, and a host finding is sent when GitHub is silent too.
+``unstamped``, ``off_main``, ``unproved``, ``unit``, ``lag``, ``host_config``.
+The body names every finding, and a host finding is sent when GitHub is silent
+too.
 
 Installed by deploying-releases' ``install.sh --drift`` and never edited here:
 an upgrade is a reviewable diff. Seeded from CannObserv/broker's
@@ -186,11 +191,21 @@ _SECRET = re.compile(r"[\x21-\x7e]+")
 
 #: ``silent`` sends no check-in; ``ok`` sends ``ok``; every other kind an ``alert``.
 Kind = Literal[
-    "ok", "lag", "off_main", "unstamped", "unit", "host_config", "test", "silent"
+    "ok",
+    "lag",
+    "off_main",
+    "unstamped",
+    "unproved",
+    "unit",
+    "host_config",
+    "test",
+    "silent",
 ]
+#: The kinds the host half finds.
+HostKind = Literal["unproved", "unit", "host_config"]
 #: One check-in carries one fault, so the kinds take this order, highest first
 #: (#741 decision 2).
-PRECEDENCE = ("unstamped", "off_main", "unit", "lag", "host_config")
+PRECEDENCE = ("unstamped", "off_main", "unproved", "unit", "lag", "host_config")
 Get = Callable[[str], Mapping]
 #: How the clock's push was found (#787); ``""`` for a verdict with no clock.
 Clock = Literal["measured", "within_grace", "walk_limit", ""]
@@ -979,7 +994,7 @@ def leftovers(units: Path, project: str) -> list[str]:
 class HostReport:
     """The host against the live release: faults by kind, and notes, never faults."""
 
-    findings: tuple[tuple[Literal["unit", "host_config"], str], ...] = ()
+    findings: tuple[tuple[HostKind, str], ...] = ()
     notes: tuple[str, ...] = ()
 
 
@@ -988,7 +1003,8 @@ def _host_path(path: Path) -> str:
 
 
 def host_drift(release: Path, config: Config, live: str) -> HostReport:
-    """Every way the host's units and host configs differ from *release*'s.
+    """Every way the host's units and host configs differ from *release*'s, and
+    whether the core has proved live.
 
     Reads files only: no GitHub, no bus. Never raises for anything on the host.
     """
@@ -1037,16 +1053,52 @@ def deploy_lock(root: Path) -> int | None:
     return fd
 
 
+def link_name(path: Path) -> str | None:
+    """The last part of what the link *path* names, or ``None`` when it is no link.
+
+    Read, never followed: the target may be ``none``, or a pruned release. The
+    check itself runs from under ``/srv/<project>``, so it can search it.
+    """
+    try:
+        return os.path.basename(os.readlink(path))
+    except OSError:
+        return None
+
+
+def unproved(root: str, live: str) -> str | None:
+    """What to say of the core's mark on a live it has not proved, or ``None``.
+
+    The build is the ``live`` link's, not this check's own release: a deploy may
+    have ended since the check started, and ``--verify`` with the old build would
+    switch back to it. *live*, the check's own, is the fallback.
+    """
+    here = HOST / root.lstrip("/")
+    proved = link_name(here / "live.unproved")
+    if proved is None:
+        return None
+    build = link_name(here / "live") or ""
+    if not _BUILD.fullmatch(build):
+        build = live if unstamped(live) is None else "<sha12>"
+    return (
+        f"no deploy has proved live on {build} (the last build proved there: "
+        f"{proved}), so its services may be down or on an older build: "
+        f"scripts/deploy.sh --target live --verify {build} restarts and proves them"
+    )
+
+
 def _host_drift(
     units: Path, where: str, project: str, root: str, config: Config, live: str
 ) -> HostReport:
+    findings: list[tuple[HostKind, str]] = []
+    mark = unproved(root, live)
+    if mark is not None:
+        findings.append(("unproved", mark))
     names = live_units(units, project, root)
     if not names:
         why = f"no unit in {where} runs {root}/live: is units_dir right?"
-        return HostReport((("unit", why),))
+        return HostReport((*findings, ("unit", why)))
     deploy = f"scripts/deploy.sh {live if unstamped(live) is None else '<sha12>'}"
     owned = {dest for _, dest in config.host_configs}
-    findings: list[tuple[Literal["unit", "host_config"], str]] = []
     #: Each drop-in once, with every live unit it reaches: a dash prefix's
     #: (acme-.service.d/) reaches them all. Its "why" when it can't be listed.
     reach: dict[str, tuple[str, list[str]]] = {}

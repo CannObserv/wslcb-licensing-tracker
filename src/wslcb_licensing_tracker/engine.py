@@ -51,7 +51,17 @@ def create_engine_from_env(
     """
     url = get_database_url()
     try:
-        engine = create_async_engine(url, pool_size=pool_size, max_overflow=max_overflow, echo=echo)
+        # pool_pre_ping: a Postgres restart closes every pooled connection, and an
+        # unchecked pool hands a dead one to the next request, which fails (#371).
+        # It checks a connection only as it's taken: a request still fails while
+        # Postgres is down, or if its connection drops midway.
+        engine = create_async_engine(
+            url,
+            pool_size=pool_size,
+            max_overflow=max_overflow,
+            pool_pre_ping=True,
+            echo=echo,
+        )
     except ArgumentError as exc:
         # Never the URL or the message, which quotes it: it carries the password.
         logger.critical("invalid %s: %s", DATABASE_URL_ENV, type(exc).__name__)

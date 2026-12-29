@@ -61,6 +61,11 @@ jobs:
           --env POSTGRES_USER=ci --env POSTGRES_PASSWORD=ci
           --env POSTGRES_DB=wslcb_test
           --health-cmd "pg_isready -h 127.0.0.1 -U ci -d wslcb_test"
+      # As in ci.yml (#370).
+      - name: log lock waits
+        run: >-
+          docker exec postgres psql -U ci -d postgres -v ON_ERROR_STOP=1
+          -c "ALTER SYSTEM SET log_lock_waits = on" -c "SELECT pg_reload_conf()"
       # Seeded in the background, while Orca is installed.
       - name: Start the app
         run: |
