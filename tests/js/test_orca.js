@@ -121,7 +121,7 @@ describe('the checks', () => {
   });
 
   it('use only steps the listener knows', () => {
-    const known = new Set(['load', 'focus', 'press', 'type', 'table', 'offline', 'hears', 'never', 'note']);
+    const known = new Set(['load', 'focus', 'press', 'type', 'offline', 'hears', 'never', 'note']);
     for (const c of CHECKS) {
       for (const s of c.steps) assert.deepEqual(Object.keys(s).filter((k) => !known.has(k)), [], c.name);
     }

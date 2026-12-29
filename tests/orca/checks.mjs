@@ -9,7 +9,6 @@
  *   focus     move focus to a control
  *   press     press a key, as a person would
  *   type      type letters, one by one
- *   table     move by table cell: a TableNavigator command of Orca's
  *   offline   from here on, every search request fails
  *
  * `hears`: each is spoken exactly once in that step, in any letter case. `never`:
@@ -25,6 +24,10 @@ const named = (tag, name) => `${tag}[aria-label="${name}"]`;
 /** Focus each named control in turn with Tab, the first one directly. */
 const walk = (tag, names) =>
   names.map((name, i) => ({ ...(i ? { press: 'Tab' } : { focus: named(tag, name) }), hears: [name] }));
+
+/** Orca's keys to move by table cell. Its D-Bus commands for the same read whole
+ * rows: Orca knows a table move by the key it saw (#361). */
+const cell = (way) => `Shift+Alt+Arrow${way}`;
 
 const THEATERS = 'BEER/WINE THEATER and SPIRITS/BEER/WINE THEATER';
 const GROVES = 'GROVE PARTNERS INC to GROVE PARTNERS LLC, everywhere';
@@ -231,16 +234,17 @@ export const CHECKS = [
     row: 'The record tables and their clickable rows',
     url: '/search?q=lodge',
     steps: [
-      { focus: 'role=link[name="LODGE HALL INC"]', hears: ['LODGE HALL INC'] },
-      { table: 'MoveToBeginningOfRow', hears: ['Date', '2025-06-14'] },
-      { table: 'MoveRight', hears: [/^type\b|, type\b/i, 'New Application'] },
-      { table: 'MoveRight', hears: ['Business', 'LODGE HALL INC'] },
-      { table: 'MoveRight', hears: ['Location', 'YAKIMA, 98901'] },
-      { table: 'MoveRight', hears: ['License Type', 'GROCERY STORE - BEER/WINE'] },
-      { table: 'MoveRight', hears: ['App Type', 'NEW APPLICATION'] },
-      { table: 'MoveRight', hears: ['Outcome', 'Data Unavailable'] },
-      { table: 'MoveRight', hears: ['License #', '500002'] },
-      { table: 'MoveDown', hears: ['500001'] },
+      { focus: 'role=link[name="LODGE HALL INC"]', hears: ['Business column header', 'LODGE HALL INC'] },
+      { press: cell('Left'), hears: ['Type column header', 'New Application'] },
+      { press: cell('Left'), hears: ['Date column header', '2025-06-14'] },
+      { press: cell('Down'), hears: ['2025-06-14'], never: [/column header/i, 'LODGE HALL'] },
+      { press: cell('Right'), hears: ['Type column header', 'New Application'] },
+      { press: cell('Right'), hears: ['Business column header', 'LODGE HALL LLC'] },
+      { press: cell('Right'), hears: ['Location column header', 'YAKIMA, 98901'] },
+      { press: cell('Right'), hears: ['License Type column header', 'GROCERY STORE - BEER/WINE'] },
+      { press: cell('Right'), hears: ['App Type column header', 'NEW APPLICATION'] },
+      { press: cell('Right'), hears: ['Outcome column header', 'Data Unavailable'] },
+      { press: cell('Right'), hears: ['License # column header', '500001'] },
     ],
   },
   {
@@ -258,8 +262,7 @@ export const CHECKS = [
     url: '/entity/{variant}?stay=1',
     steps: [
       { focus: 'role=link[name="LODGE HALL INC"]', hears: ['LODGE HALL INC'] },
-      { table: 'MoveRight', hears: ['Location', 'YAKIMA, 98901'] },
-      { table: 'MoveToEndOfRow', hears: ['License #', '500002'] },
+      { press: cell('Right'), hears: ['Location column header', 'YAKIMA, 98901'] },
     ],
   },
 

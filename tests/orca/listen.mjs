@@ -70,7 +70,6 @@ const did = (step) =>
     step.focus && `focus ${step.focus}`,
     step.press && `press ${step.press}`,
     step.type && `type ${step.type}`,
-    step.table && `table: ${step.table}`,
   ]
     .filter(Boolean)
     .join(', ');
@@ -97,7 +96,7 @@ async function run(page, { name, row, url, steps }, held) {
   const result = { name, row, steps: [], problems: [] };
   try {
     await page.goto(BLANK);
-    // After a table command, Orca ignores focus that no key moved. This is a key.
+    // After a move by table cell, Orca ignores focus that no key moved. This is a key.
     await orca.press('Escape');
     if (!steps[0].load) await listen(() => page.goto(at)); // what opening it says isn't judged
     for (const step of steps) {
@@ -106,7 +105,6 @@ async function run(page, { name, row, url, steps }, held) {
         if (step.load) await page.goto(at);
         if (step.focus) await page.locator(step.focus).focus({ timeout: 5000 });
         if (step.press) await orca.press(step.press);
-        if (step.table) await orca.perform(commands.TableNavigator[step.table]);
         for (const letter of step.type ?? '') {
           await orca.press(letter);
           await sleep(150);
