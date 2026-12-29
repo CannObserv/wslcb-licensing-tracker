@@ -25,8 +25,13 @@ const named = (tag, name) => `${tag}[aria-label="${name}"]`;
 const walk = (tag, names) =>
   names.map((name, i) => ({ ...(i ? { press: 'Tab' } : { focus: named(tag, name) }), hears: [name] }));
 
-/** Orca's keys to move by table cell. Its D-Bus commands for the same read whole
- * rows: Orca knows a table move by the key it saw (#361). */
+/**
+ * Orca's keys to move by table cell. Its D-Bus commands for the same read whole
+ * rows: Orca knows a table move by the key it saw. A key sent this way reaches
+ * Firefox too, whose caret moves on: Right stays in the cell, but Left slips one
+ * cell further, from Business to Date, and Down a whole row. So a row is read to
+ * the right, and moving down a column isn't checked (#361).
+ */
 const cell = (way) => `Shift+Alt+Arrow${way}`;
 
 const THEATERS = 'BEER/WINE THEATER and SPIRITS/BEER/WINE THEATER';
@@ -235,16 +240,14 @@ export const CHECKS = [
     url: '/search?q=lodge',
     steps: [
       { focus: 'role=link[name="LODGE HALL INC"]', hears: ['Business column header', 'LODGE HALL INC'] },
-      { press: cell('Left'), hears: ['Type column header', 'New Application'] },
       { press: cell('Left'), hears: ['Date column header', '2025-06-14'] },
-      { press: cell('Down'), hears: ['2025-06-14'], never: [/column header/i, 'LODGE HALL'] },
       { press: cell('Right'), hears: ['Type column header', 'New Application'] },
-      { press: cell('Right'), hears: ['Business column header', 'LODGE HALL LLC'] },
+      { press: cell('Right'), hears: ['Business column header', 'LODGE HALL INC'] },
       { press: cell('Right'), hears: ['Location column header', 'YAKIMA, 98901'] },
       { press: cell('Right'), hears: ['License Type column header', 'GROCERY STORE - BEER/WINE'] },
       { press: cell('Right'), hears: ['App Type column header', 'NEW APPLICATION'] },
       { press: cell('Right'), hears: ['Outcome column header', 'Data Unavailable'] },
-      { press: cell('Right'), hears: ['License # column header', '500001'] },
+      { press: cell('Right'), hears: ['License # column header', '500002'] },
     ],
   },
   {
