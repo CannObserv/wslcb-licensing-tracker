@@ -1,0 +1,108 @@
+<div class="mb-3 flex justify-between items-center">
+    <p class="text-sm text-gray-600" data-status-text>
+        <span class="font-semibold">60</span> records found
+        
+        — page 2 of 2
+        
+    </p>
+    
+    <a href="/api/v1/export?q=paging&amp;section_type=&amp;application_type=&amp;state=&amp;city=&amp;date_from=&amp;date_to=&amp;outcome_status=" class="text-sm text-co-purple hover:text-co-purple-700 font-medium">⤓ Export CSV</a>
+    
+</div>
+
+
+
+
+
+<div class="bg-white shadow-sm border border-gray-200 rounded-lg overflow-hidden">
+    <div class="relative overflow-x-auto scroll-shadow-right">
+        <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50 sticky top-0 z-10 shadow-sm">
+                <tr>
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                    
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                    
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Business</th>
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">License Type</th>
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">App Type</th>
+                    
+                    <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">License #</th>
+                </tr>
+            </thead>
+            <tbody class="bg-white divide-y divide-gray-200">
+                
+                
+                <tr class="hover:bg-gray-50 cursor-pointer focus-within:bg-gray-50 focus-within:ring-2 focus-within:ring-co-purple focus-within:ring-offset-1"
+                    onclick="window.location='/record/1'">
+                    <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-900">2026-01-02</td>
+                    
+                    <td class="px-3 py-3 whitespace-nowrap text-sm">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium badge-new">
+                            New Application
+                        </span>
+                    </td>
+                    
+                    <td class="px-3 py-3 text-sm font-medium text-gray-900 max-w-xs">
+                        <div class="truncate"><a href="/record/1" class="hover:underline focus:outline-none" onclick="event.stopPropagation()">PAGING CAFE</a></div>
+                        
+                    </td>
+                    <td class="px-3 py-3 text-sm text-gray-600 max-w-xs">
+                        <div class="truncate">SEATTLE</div>
+                        
+                    </td>
+                    <td class="px-3 py-3 text-sm text-gray-600 max-w-xs">
+                        
+                        <span class="text-gray-600 text-xs">CANNABIS RETAILER</span>
+                        
+                    </td>
+                    <td class="px-3 py-3 text-sm text-gray-600">NEW APPLICATION</td>
+                    
+                    <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-600 font-mono">400001
+                        
+                        
+                    </td>
+                </tr>
+                
+            </tbody>
+        </table>
+    </div>
+</div>
+
+
+
+<!-- Pagination -->
+
+<div class="mt-4 flex flex-wrap justify-center gap-1">
+    
+    <a href="?q=paging&page=1" hx-get="/search?q=paging&page=1"
+       hx-target="#results" hx-push-url="true" hx-swap="innerHTML scroll:#results:top"
+       class="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">← Prev</a>
+    
+
+    
+    
+
+    
+
+    
+    <a href="?q=paging&page=1"  hx-get="/search?q=paging&page=1"
+       hx-target="#results" hx-push-url="true" hx-swap="innerHTML scroll:#results:top"
+       class="px-3 py-1.5 text-sm border rounded-md border-gray-300 hover:bg-gray-50">
+        1
+    </a>
+    
+    <a href="?q=paging&page=2" aria-current="page" hx-get="/search?q=paging&page=2"
+       hx-target="#results" hx-push-url="true" hx-swap="innerHTML scroll:#results:top"
+       class="px-3 py-1.5 text-sm border rounded-md bg-co-purple text-white border-co-purple">
+        2
+    </a>
+    
+
+    
+
+    
+</div>
+
+

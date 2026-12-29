@@ -5,9 +5,15 @@
  *   its `[data-status-text]`, in that status line, which sits outside the target.
  * - Any request that fails shows base.html's #request-error above its target, and
  *   says the same sentence in #request-status, which every page loads with (#356).
- * - A swap that removes the link pressed moves focus to the target.
+ * - A swap that removes the link pressed moves focus to the target, a moment
+ *   later, and says its sentence a moment after that. Orca with Firefox often
+ *   never names the target when focus moves with the swap or just after it: it is
+ *   still busy with the link that went (#372).
  */
 (function () {
+    const MOMENT = 300; // ms: heard 60 times in 60, the one length tried
+    let waiting; // the timer of what is still to be done after a swap
+
     function statusLine(target) {
         return target.dataset.status && document.getElementById(target.dataset.status);
     }
@@ -30,7 +36,10 @@
         // Both emptied, so that the same sentence twice running is still a change.
         document.getElementById('request-status').textContent = '';
         const line = statusLine(e.detail.target);
-        if (line) line.textContent = '';
+        if (line) {
+            clearTimeout(waiting); // an old count is never said after a new request
+            line.textContent = '';
+        }
     });
 
     document.body.addEventListener('htmx:afterSettle', function (e) {
@@ -38,11 +47,19 @@
         if (e.target !== target) return; // htmx also fires it for each out-of-band swap
         const line = statusLine(target);
         const said = target.querySelector('[data-status-text]');
-        if (line && said) line.textContent = said.textContent.trim().replace(/\s+/g, ' ');
+        const say = () => {
+            if (line && said) line.textContent = said.textContent.trim().replace(/\s+/g, ' ');
+        };
+        const lost = () => document.activeElement === document.body;
         const pressed = e.detail.requestConfig.elt;
-        if (!pressed.isConnected && document.activeElement === document.body && target.tabIndex === -1) {
-            target.focus({ preventScroll: true });
+        if (pressed.isConnected || !lost() || target.tabIndex !== -1) {
+            say();
+            return;
         }
+        waiting = setTimeout(() => {
+            if (lost()) target.focus({ preventScroll: true });
+            waiting = setTimeout(say, MOMENT);
+        }, MOMENT);
     });
 
     document.body.addEventListener('htmx:responseError', showError);
