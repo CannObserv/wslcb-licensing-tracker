@@ -125,7 +125,8 @@ The target, the guards and the rules on names, headers and headings: [`ACCESSIBI
 ## Flash Banners (Admin)
 
 - Use the macro `flash_banner(text, tone)` in `partials/flash_banner.html`: `green` for done,
-  `amber` for a note, `red` for an error. Never write the markup by hand.
+  `amber` for a note, `red` for an error. Never write the markup by hand. Every tone is a
+  `role="status"` line: Orca with Firefox never speaks a `role="alert"` (#356).
 - A banner stays until dismissed (#330). Never fade one out: people read at different speeds.
 - `static/js/flash.js` puts the text in after load, so a screen reader reads it out, and handles
   the `×` button.

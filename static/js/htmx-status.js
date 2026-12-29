@@ -3,7 +3,8 @@
  *
  * - A swap target with `data-status="<id>"` announces one sentence, the text of
  *   its `[data-status-text]`, in that status line, which sits outside the target.
- * - Any request that fails shows base.html's #request-error above its target.
+ * - Any request that fails shows base.html's #request-error above its target, and
+ *   says the same sentence in #request-status, which every page loads with (#356).
  * - A swap that removes the link pressed moves focus to the target.
  */
 (function () {
@@ -19,12 +20,15 @@
     function showError(e) {
         const target = e.detail.target;
         clearError(target);
-        target.before(document.getElementById('request-error').content.cloneNode(true));
+        const box = document.getElementById('request-error').content.cloneNode(true);
+        document.getElementById('request-status').textContent = box.textContent.trim();
+        target.before(box);
     }
 
     document.body.addEventListener('htmx:beforeRequest', function (e) {
         clearError(e.detail.target);
-        // Emptied, so that the same sentence twice running is still a change.
+        // Both emptied, so that the same sentence twice running is still a change.
+        document.getElementById('request-status').textContent = '';
         const line = statusLine(e.detail.target);
         if (line) line.textContent = '';
     });

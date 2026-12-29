@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "What the on-demand Orca run needs (#361). Never installed on the host or in ci.yml.",
+  "dependencies": {
+    "@guidepup/guidepup": "0.41.1",
+    "playwright": "1.66.1"
+  }
+}

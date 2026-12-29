@@ -1,1 +1,1 @@
-"""Guards for .github/workflows/ci.yml (#287) and browser.yml (#360), and what they run."""
+"""Guards for the workflows (#287, #360, #361) and what they run."""

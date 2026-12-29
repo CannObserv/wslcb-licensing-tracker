@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup
 from wslcb_licensing_tracker.display import OUTCOME_STYLES
 
 ROOT = Path(__file__).resolve().parents[2]
+ENDORSEMENTS = "/admin/endorsements?section="
 
 
 def _templates():
@@ -46,6 +47,56 @@ def test_every_animation_stops_for_reduced_motion():
     animated = [ln.strip() for ln in lines if re.search(r"(?<![-:\w])animate-(?!none)", ln)]
     assert animated, "no animation found: an empty scan is not a pass"
     assert not [ln for ln in animated if "motion-reduce:animate-none" not in ln]
+
+
+def _uncommented(path):
+    """The file without its Jinja and block comments, on the same line numbers."""
+    return re.sub(
+        r"{#.*?#}|/\*.*?\*/",
+        lambda m: "\n" * m.group().count("\n"),
+        path.read_text(encoding="utf-8"),
+        flags=re.DOTALL,
+    )
+
+
+def test_no_message_relies_on_an_alert():
+    """Orca with Firefox never speaks one: a `role="status"` line does it (#356)."""
+    scripts = [p for p in (ROOT / "static/js").glob("*.js") if not p.name.endswith(".min.js")]
+    pages = _templates()
+    assert scripts, "no script found: an empty scan is not a pass"
+    assert pages, "no template found: an empty scan is not a pass"
+    alert = re.compile(r"""\brole\b[^>\n]*\balert\b|aria-live|ariaLive|alertdialog""")
+    bad = [
+        f"{path.relative_to(ROOT)}:{n}"
+        for path in [*pages, *scripts]
+        for n, line in enumerate(_uncommented(path).splitlines(), 1)
+        if alert.search(line)
+    ]
+    assert not bad
+
+
+@pytest.mark.parametrize("url", ["/", "/search", "/entities", "/admin/users", "/no-such-page"])
+def test_every_page_loads_with_an_empty_line_for_a_failed_request(a11y_request, url):
+    """One inserted with its text in it is as silent as an alert (#356)."""
+    page = BeautifulSoup(a11y_request(url)[1], "lxml")
+    (line,) = page.select("#request-status")
+    assert (line["role"], line.get_text()) == ("status", "")
+    assert not line.find_parent("template")
+
+
+@pytest.mark.parametrize(
+    ("url", "text"),
+    [
+        (f"{ENDORSEMENTS}endorsements&flash=aliased", "Alias saved."),
+        (f"{ENDORSEMENTS}substances&flash=substance_name_required", "Substance name is required."),
+        ("/admin/users?error=Seeded+error", "Seeded error"),
+    ],
+    ids=["done", "error", "users"],
+)
+def test_every_banner_is_a_status_line(a11y_request, url, text):
+    page = BeautifulSoup(a11y_request(url)[1], "lxml")
+    (line,) = page.select(".js-flash-banner [role]")
+    assert (line["role"], _text(line)) == ("status", text)
 
 
 def test_a_skip_link_comes_first_and_reaches_main(a11y_request):
@@ -121,7 +172,6 @@ def test_the_skip_link_passes_the_admin_nav_too(a11y_request):
 
 # --- a control repeated down a list names its row (#339) -----------------------
 
-ENDORSEMENTS = "/admin/endorsements?section="
 REVIEW = "/admin/entities/review?tab="
 CONTROLS = "button, summary, select, textarea, input:not([type=hidden])"
 # Page, its rows, what names a row, and what each control in the rows shows.

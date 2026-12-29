@@ -158,34 +158,37 @@ def test_a_failed_source_view_says_so_and_can_be_retried(page, a11y_env, scan):
     badge = page.locator("[data-source-id]").first
     page.route("**/source/**", lambda route: route.fulfill(status=500))
     badge.press("Enter")
-    alert = page.get_by_role("alert")
-    alert.wait_for()
-    assert "Try again" in alert.text_content()
+    box = page.locator(".js-request-error")
+    box.wait_for()
+    assert "Try again" in box.text_content()
+    said = page.locator("#request-status")
+    assert said.text_content() == box.text_content().strip()
     assert badge.get_attribute("aria-pressed") == "false"
     assert not scan(page)
     page.unroute("**/source/**")
     badge.press("Enter")
     page.locator("#source-viewer-content").wait_for()
-    assert alert.count() == 0
+    assert box.count() == 0
+    assert said.text_content() == ""
 
 
 # --- banners --------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    ("url", "role", "text"),
+    ("url", "text"),
     [
-        (f"{ALIASES}&flash=aliased", "status", "Alias saved."),
-        (f"{SUBSTANCES}&flash=substance_name_required", "alert", "Substance name is required."),
-        ("/admin/users?error=Seeded+error", "alert", "Seeded error"),
+        (f"{ALIASES}&flash=aliased", "Alias saved."),
+        (f"{SUBSTANCES}&flash=substance_name_required", "Substance name is required."),
+        ("/admin/users?error=Seeded+error", "Seeded error"),
     ],
     ids=["done", "error", "users"],
 )
-def test_a_banner_is_put_in_after_load_and_stays(page, url, role, text):
+def test_a_banner_is_put_in_after_load_and_stays(page, url, text):
     """A live region is read out when it changes, not for what it loaded with."""
     page.clock.install()
     page.goto(url)
-    line = page.locator(f".js-flash-banner [role={role}]")
+    line = page.locator(".js-flash-banner [role=status]")
     assert line.text_content() == ""
     page.clock.run_for(60_000)
     assert line.text_content() == text

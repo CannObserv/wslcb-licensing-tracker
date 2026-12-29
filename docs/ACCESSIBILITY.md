@@ -21,17 +21,6 @@ Read by a script (`read-contract.sh --help` in the skill gives the grammar):
 - guard: interaction | ci | A11Y_TIERS=browser uv run --group browser pytest --no-cov tests/a11y/test_opened_states.py
 - guard: other | commit | uv run pytest --no-cov tests/a11y/test_a11y_cli.py
 - manual: docs/ACCESSIBILITY.md#manual-checks
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the delete dialog
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the License Type filter
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the search result line, paging included
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the entity result line
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the failed-request message
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the admin banners
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the Rename and Remove alias forms
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the row-action names (#339)
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the entity page's two link forms (#343)
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the record tables and their clickable rows (#306)
-- manual: screen-reader | descoped until gregoryfoster/skills#888 | the current page, tab, filter and sort marks (#339)
 <!-- /a11y:contract -->
 
 There are no `trigger:` rows and no `a11y-gate.sh`: `scripts/pre-ship.sh`
@@ -125,6 +114,7 @@ clickable rows, badges, muted text, `title`. These come on top:
 | A dialog is a native `<dialog>` opened with `showModal()`, and focus returns to its button | 2.1.2, 2.4.3, 4.1.2 | interaction |
 | A pop-up of form controls is a disclosure button (`aria-expanded`, `aria-controls`) over a named `role="group"`. Escape closes it, and so does focus leaving it | 1.3.1, 2.4.11, 4.1.2 | `tests/js/test_accessibility.js`, interaction |
 | An htmx swap announces one sentence; a failed request says so | 4.1.3 | `tests/js/test_accessibility.js` |
+| A message is spoken from a `role="status"` line that was on the page before it, empty: never `role="alert"`, and never a line that arrives holding its text. Orca with Firefox speaks neither (#356) | baseline; 4.1.3 | `tests/a11y/test_rules.py`, `tests/js/test_accessibility.js` |
 | A swap that removes the pressed link moves focus to the target (`tabindex="-1"`) | 2.4.3 | interaction |
 | A banner stays until dismissed | 2.2.1, 4.1.3 | interaction |
 | A link inside a sentence is underlined, not only coloured | 1.4.1 | browser |
@@ -142,8 +132,8 @@ clickable rows, badges, muted text, `title`. These come on top:
 Checked only in the state the page loads in: an open source viewer, and any
 `<details>` but the endorsement list's two forms. Also unswept:
 
-- what a screen reader says: every tier reads markup, so the manual checks stand
-  ([descoped](#descoped) for now);
+- what a screen reader says: every tier reads markup, so the manual checks stand.
+  [Orca, on demand](#orca-on-demand), hears some of them;
 - most colours on hover, and the contrast of a single character such as `×`:
   axe reads neither;
 - FastAPI's own `/docs` and `/redoc`.
@@ -168,21 +158,78 @@ or lists: a new dialog, menu or swap needs its own test first.
 | layout | interaction: no sideways scroll at 320 px | nothing is clipped |
 
 A change to copy or colour alone owes none. Free pairs: VoiceOver with Safari,
-NVDA with Firefox.
+NVDA with Firefox. An operator can put a check off with a `descoped until` row in
+the [contract](#contract): add one only on their word.
 
-### Descoped
+### Orca, on demand
 
-The `descoped` rows in the [contract](#contract) are the list: **not done**, and
-put off by the operator until
-[skills#888](https://github.com/gregoryfoster/skills/issues/888) closes. Then
-each is owed again, and its row goes. Add a row only on the operator's word. What
-to press and expect is in
-[a comment there](https://github.com/gregoryfoster/skills/issues/888#issuecomment-8077356488),
-except for these four:
+`.github/workflows/orca.yml` (#361) opens the seeded pages in Firefox, presses the
+keys and records what Orca says. The checks are in `tests/orca/checks.mjs`: page,
+keys, words expected.
 
-| Where | Do | Expect |
+**When:** a change adds or restructures something whose screen-reader check is in
+the table above, and nobody is free to listen. Add or change its check first.
+Nothing may wait on a run: upstream declined Orca as a guard
+([skills#888](https://github.com/gregoryfoster/skills/issues/888#issuecomment-8125610240)).
+It never starts on a PR, a merge or a schedule.
+
+**How:** push the commit to a branch named `orca/…`. No checkout is needed:
+
+```bash
+git push origin "$(git commit-tree 'HEAD^{tree}' -p HEAD -m 'Orca run')":refs/heads/orca/my-change
+git push origin --delete orca/my-change      # once it has run
+```
+
+That pushes the same files under a commit of their own. **Never push the commit a PR
+is about to ship:** `pr-merge.sh` waits for every check on it, whichever branch
+started it, so a red or unfinished Orca run would block the merge. A person can also
+press *Run workflow* in GitHub; this repo's PAT can't. That runs on the branch's own
+last commit, so not on a PR about to ship.
+
+It takes about six minutes. It can't run on this host, which would need Ubuntu 26.04
+or Debian 13 (#362).
+
+**What a result means.** Three jobs listen, and `report` combines them. The run's
+summary shows each check, the words expected and the words spoken; `gh run view <id>
+--log` has the same text.
+
+- **heard, 3 of 3:** write it down as "Orca with Firefox", with both versions. It
+  says nothing about NVDA, JAWS or VoiceOver.
+- **not heard:** Orca didn't start in that job, so it says nothing about the page.
+  When no job listened, `report` is red with "No result". Run it again.
+- **not as expected:** read the words before you blame the page. Paging is the known
+  case. The page moves focus and writes the count in the same moment, and now and
+  then Orca drops one or both.
+
+**What it can't tell you:**
+- A text of one character isn't recorded, so a page number reads "link, (Current
+  page)".
+- Moving down a table column isn't checked: the key also moves Firefox's own caret,
+  and Orca lands a row too far.
+
+### Heard with Orca
+
+Orca 51.2 with Firefox 162.0.1, 2026-12-29, on #356's pages: four runs of three
+jobs ([1](https://github.com/CannObserv/wslcb-licensing-tracker/actions/runs/52424588783), [2](https://github.com/CannObserv/wslcb-licensing-tracker/actions/runs/52425424728),
+[3](https://github.com/CannObserv/wslcb-licensing-tracker/actions/runs/52426307195), [4](https://github.com/CannObserv/wslcb-licensing-tracker/actions/runs/52427201015)).
+The checks were corrected between runs, so each run's own report is red. Counted here
+are the jobs that pressed the final keys, and their words are judged by the final checks.
+
+| What | Spoken | Jobs |
 |---|---|---|
-| The lists in `ROW_ACTIONS` (`tests/a11y/test_rules.py`) | move from button to button | each says its action and its row: "Rename", then the endorsement's name |
-| `/entity/<id>`, signed in as an admin | move from field to field | "Same as…" on entering the first form, "Not linked to…" on the second |
-| `/search`, an entity's records | move through the table by cell, then by link | each cell with its column's header; the row's link is the business name |
-| Admin side nav, endorsement tabs, `/search` page numbers, `/entities` type and sort | move through the links | the chosen one, and only it, is spoken as current |
+| The delete dialog | its title and warning; on Escape, "Delete Test substance, button" again | 12 of 12 |
+| The License Type filter | its name, "collapsed"; each checkbox's name and state | 12 of 12 |
+| The search result line, paging included | "60 records found — page 2 of 2" | 11 of 12 |
+| | "Search results", as focus moves there | 10 of 12 |
+| The entity result line | "1 entity", once, after typing | 12 of 12 |
+| The failed-request message (#356) | the sentence, once; once more when the next try fails | 12 of 12 |
+| The admin banners, green and red (#356) | each once, as the page opens | 12 of 12 |
+| The Rename and Remove alias forms | "expanded", then the field's name, or the question | 12 of 12 |
+| The row-action names (#339) | the action and its row, for a row of each list in `ROW_ACTIONS` | 12 of 12 |
+| The entity page's two link forms (#343) | "Same as…" on entering the first, "Not linked to…" on the second | 12 of 12 |
+| The record tables and their rows (#306) | each cell with its column's header, left to right | 6 of 6 |
+| | the row's link is the business name | 12 of 12 |
+| The current page, tab, filter and sort marks (#339) | "(Current page)" or "(Current item)" on the chosen one only | 12 of 12 |
+
+On the pages before #356, the same checks heard neither the failed request nor a red
+banner, in 2 jobs of 2.
