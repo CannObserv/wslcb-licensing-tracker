@@ -522,7 +522,7 @@ Archived HTML snapshots and other persistent data are stored under `CO_WSLCB_LIC
 | `GET /api/v1/health` | Liveness — 200 OK or 503 when the DB is unavailable; `data.scrape` reports scrape freshness but never fails it (#197) |
 | `GET /api/v1/health/ingest` | Data freshness — 503 when the last successful scrape is over 26 h old or there has never been one, for external uptime checks |
 
-All `/api/v1/` responses use a consistent JSON envelope: `{"ok": bool, "message": "...", "data": ...}`. The CSV export endpoint is exempt and returns a raw `StreamingResponse`.
+All `/api/v1/` responses use a consistent JSON envelope: `{"ok": bool, "message": "...", "data": ...}`. The CSV export endpoint is exempt: it returns raw CSV, or the site's HTML 404 page to a caller who may not export.
 
 ### Admin Routes (`/admin/`)
 
