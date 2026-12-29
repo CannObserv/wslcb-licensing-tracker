@@ -126,6 +126,42 @@ def test_postgres_is_up_before_the_migration(ci: dict) -> None:
     assert at < migrate
 
 
+def _starts_postgres() -> list[tuple[str, str]]:
+    """Every (workflow file, job) with a step that runs ci_service.sh."""
+    return [
+        (path.name, job)
+        for path in WORKFLOWS
+        for job, body in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].items()
+        if any("ci_service.sh" in str(step.get("run")) for step in body["steps"])
+    ]
+
+
+def test_which_jobs_start_postgres() -> None:
+    """Guard the guard below: an empty list would pass it."""
+    assert set(_starts_postgres()) == {
+        ("ci.yml", "test"),
+        ("browser.yml", "browser"),
+        ("orca.yml", "listen"),
+    }
+
+
+@pytest.mark.parametrize(("name", "job"), _starts_postgres())
+def test_postgres_logs_the_lock_a_stuck_test_waits_on(name: str, job: str) -> None:
+    """Off by default, so the log printed after a timeout never named it (#370)."""
+    workflow = yaml.safe_load((WORKFLOW.parent / name).read_text(encoding="utf-8"))
+    at, options = _postgres_step(workflow, job)
+    env = dict(pair.split("=", 1) for pair in options["--env"])
+    step = _steps(workflow, job)[at + 1]
+    # ON_ERROR_STOP: without it psql goes on past a failed -c, and exits 0.
+    assert shlex.split(step["run"]) == [
+        *("docker", "exec", options["--name"][0]),
+        *("psql", "-U", env["POSTGRES_USER"], "-d", "postgres", "-v", "ON_ERROR_STOP=1"),
+        *("-c", "ALTER SYSTEM SET log_lock_waits = on"),
+        *("-c", "SELECT pg_reload_conf()"),
+    ]
+    assert "if" not in step
+
+
 def test_postgres_log_outlives_a_failure_and_a_timeout(ci: dict) -> None:
     """`services:` printed the server's log when the job ended; a step doesn't."""
     last = _steps(ci, "test")[-1]
