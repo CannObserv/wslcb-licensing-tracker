@@ -339,19 +339,27 @@ wslcb-licensing-tracker/
 │   │   ├── test_opened_states.py    # Browser: dialog, filter, banners and paging by keyboard, 320 px, error + signed-out pages (#330)
 │   │   ├── test_tier_switch.py      # That tier fails, not skips, when asked for and unable to run (#357)
 │   │   └── vendor/                  # axe-core, SHA-pinned
-│   ├── ci/                      # Guards for .github/workflows/ci.yml (#287) and browser.yml (#360)
+│   ├── ci/                      # Guards for .github/workflows/ci.yml (#287), browser.yml (#360) and orca.yml (#361)
 │   │   ├── test_gate_workflow.py    # `gate` runs the pre-commit definition alone; every workflow held or named as an exception (#360); locked uv, timeouts, least permissions, no Docker Hub image (ci_service.sh's included), ci_service.sh unedited, job names = deploy_hooks.sh's CI_JOBS (cohort asset; #300, #324)
 │   │   ├── test_ci_attestation.py   # `test` skips only for an attested branch push or human same-repo PR (evaluated `if:`s)
 │   │   ├── test_ci_test_job.py      # Triggers, host versions, the step that starts Postgres, full suite + skip pin, JS harness, SHA pins
 │   │   ├── test_browser_workflow.py # browser.yml: the UI paths that start it, no push or daily run, no skips (#360)
+│   │   ├── test_orca_workflow.py    # orca.yml: on demand only, three listening jobs and one verdict, pins, no secret (#361)
 │   │   ├── test_tailwind_hook.py    # Under CI the Tailwind hook leaves its rebuild unstaged, so stale CSS fails
 │   │   ├── test_runner_skips.py     # The skip pin's behaviour, the pin file's form, every browser test pinned (#357)
 │   │   ├── no_skips.txt             # The `browser` job's empty skip pin (#306)
 │   │   └── runner_skips.txt         # Tests the runner skips (host-only), measured on a runner
+│   ├── orca/                    # The on-demand Orca run (#361, docs/ACCESSIBILITY.md); nothing here is in the suite or on the host
+│   │   ├── checks.mjs               # Each check: page, keys, words expected
+│   │   ├── listen.mjs               # Drives Orca and Firefox through them once
+│   │   ├── judge.mjs, report.mjs    # Was it spoken; the runs combined into the summary
+│   │   ├── serve.py                 # Holds the browser tier's seeded server up meanwhile
+│   │   └── fetch-orca.sh, package*.json # The pinned Orca bundle, guidepup and Playwright
 │   ├── js/
 │   │   ├── test_detail.js       # Source viewer toggle JS tests (Node + jsdom)
 │   │   ├── htmx_harness.js      # Serves rendered fixtures + static/ to jsdom running the vendored htmx (#232)
 │   │   ├── test_accessibility.js # License Type disclosure, result status, failed htmx requests (#330)
+│   │   ├── test_orca.js         # The Orca run's judging and report, without Orca (#361)
 │   │   ├── test_htmx.js         # htmx behaviour: /entities OOB live search (#215), Back shows the URL's state (#231)
 │   │   └── fixtures/            # Pages rendered by tests/htmx_fixtures.py (regenerate, never hand-edit)
 │   └── fixtures/                # Minimal HTML fixtures for parser tests
@@ -706,6 +714,8 @@ The htmx harness (`tests/js/test_htmx.js`, #232) runs the vendored htmx under js
 **CI** (`.github/workflows/ci.yml`, #287) runs on PRs and pushes to `main`, a manual run and a daily schedule. `gate` runs `pre-commit run --all-files`. Under CI the Tailwind hook leaves its rebuild unstaged, so stale `static/css/tailwind.css` fails. `test` runs the whole suite against Postgres 16, then `npm run test:js`. `scripts/ci_service.sh` starts that Postgres, from `mirror.gcr.io` or, when it refuses the pull, ECR Public (#324). The script is a copy of the vendored skill's: a hand edit fails the suite, but an outdated copy only warns, so after a skills bump read pytest's warnings summary and run the `cp` it names. `test` skips for a commit whose `gate/local` attestation says the local gate already ran it. On a runner the host-only tests skip, and `pytest --expect-skips tests/ci/runner_skips.txt` fails the run if that set changes.
 
 **The browser checks** (`.github/workflows/browser.yml`, #306, #360) run axe over every page in headless Chromium, then the interaction tests. They run only on a PR that changes the UI, or on demand: [when to run them by hand](docs/ACCESSIBILITY.md#when-the-browser-checks-run).
+
+**The Orca run** (`.github/workflows/orca.yml`, #361) reports what a screen reader says on the seeded pages. It runs only on demand, from a push to an `orca/**` branch or *Run workflow*: [when, how, and what a result means](docs/ACCESSIBILITY.md#orca-on-demand).
 
 The project follows **red/green TDD**: every new feature and bug fix starts with a failing test, then the minimum code to make it pass, then refactoring.
 

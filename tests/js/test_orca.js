@@ -7,6 +7,8 @@
 
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const said = (...texts) => texts.map((text) => ({ ms: 1, text }));
 
@@ -25,6 +27,11 @@ describe('judging a step', () => {
 
   it('finds words split over several utterances', () => {
     assert.deepEqual(judge({ hears: [/License Type.*collapsed/] }, said('License Type', 'button', 'collapsed')), []);
+  });
+
+  it('reads an ellipsis as Orca says it', () => {
+    assert.deepEqual(judge({ hears: ['Same as…'], never: ['Not linked to…'] }, said('Same as...')), []);
+    assert.deepEqual(judge({ never: ['Not linked to…'] }, said('Not linked to...')), ['“Not linked to…” spoken']);
   });
 
   it("doesn't take the key Orca echoes for an answer", () => {
@@ -91,6 +98,16 @@ describe('the report', () => {
   it('keeps spoken words from breaking the table', () => {
     const { text } = report([heard(check({ steps: [step({ said: said('a | b\n<i>c') })] }))], ['banner']);
     assert.match(text, /a \\\| b &lt;i>c/);
+  });
+});
+
+describe('the listener', () => {
+  // With guidepup's startOrca log on, Orca writes its own debug log, and then
+  // it never spoke a paged result: 0 of 9, on main's pages and #356's alike.
+  // Without it, 9 of 9 (#361).
+  it("never turns on Orca's debug log", () => {
+    const source = fs.readFileSync(path.join(__dirname, '../orca/listen.mjs'), 'utf8');
+    assert.deepEqual(source.match(/debug\.enable\(.*\)/g), ["debug.enable('guidepup:OrcaClient')"]);
   });
 });
 

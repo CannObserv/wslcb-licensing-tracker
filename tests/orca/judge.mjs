@@ -7,8 +7,9 @@
 // Orca echoes the key pressed: "return", "tab", "escape".
 const ECHO = { Enter: 'return', ArrowDown: 'down' };
 
-const matches = (want, words) =>
-  typeof want === 'string' ? words.toLowerCase().includes(want.toLowerCase()) : want.test(words);
+/** Orca says "…" as "...", so both sides are compared that way. */
+const plain = (text) => text.replaceAll('…', '...').toLowerCase();
+const matches = (want, words) => (typeof want === 'string' ? plain(words).includes(plain(want)) : want.test(words));
 
 /** An expectation as the report shows it. */
 export const show = (want) => (typeof want === 'string' ? `“${want}”` : String(want));

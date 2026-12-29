@@ -36,7 +36,9 @@ const SEARCHES = '**/search?*';
 const BLANK = 'data:text/html,<!doctype html><html lang="en"><title>Blank page</title><p>.</p></html>';
 const heard = [];
 const log = [];
-debug.enable('guidepup:OrcaClient,guidepup:startOrca');
+// Never startOrca's too: Orca then writes its own debug log, and goes silent on
+// what it otherwise speaks, paging above all (tests/js/test_orca.js).
+debug.enable('guidepup:OrcaClient');
 debug.log = (first, ...rest) => {
   if (/OrcaClient speech\b/.test(first)) heard.push({ at: Date.now(), text: String(rest[0] ?? '') });
   else if (!/OrcaClient cancel\b/.test(first)) log.push([first, ...rest].join(' ').slice(0, 300));
@@ -95,6 +97,8 @@ async function run(page, { name, row, url, steps }, held) {
   const result = { name, row, steps: [], problems: [] };
   try {
     await page.goto(BLANK);
+    // After a table command, Orca ignores focus that no key moved. This is a key.
+    await orca.press('Escape');
     if (!steps[0].load) await listen(() => page.goto(at)); // what opening it says isn't judged
     for (const step of steps) {
       const said = await listen(async () => {
