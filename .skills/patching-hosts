@@ -40,8 +40,8 @@ exception database:wslcb_test 2027-04-29 pytest scratch, rebuilt by the suite; n
 # point's own dump of wslcb, the one database it takes (`--database wslcb`).
 # The line must name it (skills#480, #237): the recovery point dumps any other
 # declared database itself. `object=` takes the dump's name from the run's own
-# "Backup ok" line, without the bucket's, so an unattended run knows which dump
-# it wrote (#380); test_backup.py holds the two together.
+# "Backup ok" line, so an unattended run knows which dump it wrote; the bucket's
+# name stays out of the run's record (#380). test_backup.py holds the two together.
 backup wslcb-licensing-tracker-backup.service postgresql@16-main:wslcb object=Backup[[:space:]]ok:[[:space:]]gs://[^/[:space:]]+/(daily/[^"[:space:]]+[.]dump)
 
 # Third-party apt origins, maintenance lane (#220). Tailscale was installed
