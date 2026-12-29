@@ -6,7 +6,8 @@ JSON envelope::
     {"ok": true, "message": "<human-readable>", "data": { ... }}
 
 The CSV export endpoint (/api/v1/export) is exempt from the envelope
-— it returns a StreamingResponse with media_type text/csv.
+— it returns a StreamingResponse with media_type text/csv. It is for admins,
+and a 404 to anyone else unless export is public (#377).
 """
 
 import csv
@@ -15,12 +16,13 @@ import logging
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from .admin_auth import can_export_csv
 from .config import get_build_id
 from .db import US_STATES
 from .engine import get_db
@@ -229,7 +231,7 @@ _EXPORT_FIELDNAMES = [
 ]
 
 
-@router.get("/export")
+@router.get("/export", responses={404: {"description": "Export is not open to this caller"}})
 async def export_csv(  # noqa: PLR0913
     request: Request,
     q: str = "",
@@ -242,12 +244,16 @@ async def export_csv(  # noqa: PLR0913
     date_to: str = "",
     outcome_status: str = "",
 ) -> StreamingResponse:
-    """Stream search results as a CSV file.
+    """Stream search results as a CSV file. For admins; public only where that is switched on.
 
     Accepts the same filter parameters as the search form.  Rows are
     yielded directly from the PostgreSQL cursor to keep memory usage flat
     regardless of result set size.
     """
+    # Before the response: its generator runs once a 200 has gone out.
+    if not await can_export_csv(request):
+        raise HTTPException(status_code=404)
+
     if not state:
         city = ""
 

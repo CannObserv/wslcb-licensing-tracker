@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from wslcb_licensing_tracker.api_routes import _get_db, _ok
 from wslcb_licensing_tracker.app import app
+from wslcb_licensing_tracker.config import ENABLE_PUBLIC_CSV_EXPORT_ENV
 
 from ._support import stamped_engine
 
@@ -322,6 +323,12 @@ class TestStatsEndpoint:
 
 
 class TestExportEndpoint:
+    """The CSV itself, with export open to everyone; who may have it is TestExportAccess's."""
+
+    @pytest.fixture(autouse=True)
+    def _public(self, monkeypatch):
+        monkeypatch.setenv(ENABLE_PUBLIC_CSV_EXPORT_ENV, "true")
+
     def test_returns_csv_content_type(self, client):
         resp = client.get("/api/v1/export")
         assert resp.status_code == 200
@@ -336,6 +343,65 @@ class TestExportEndpoint:
     def test_content_disposition_header(self, client):
         resp = client.get("/api/v1/export")
         assert "attachment" in resp.headers.get("content-disposition", "")
+
+
+class TestExportAccess:
+    """Export is for admins, and for everyone else only while the setting is on (#377)."""
+
+    ADMIN = {"id": 1, "email": "admin@example.org", "role": "admin"}
+    SIGNED_IN = {"X-Forwarded-Proto": "https", "X-ExeDev-Email": "someone@example.org"}
+    SIGNED_OUT = {"X-Forwarded-Proto": "https"}
+
+    @pytest.fixture
+    def get(self, client):
+        """GET the export as one kind of caller; returns the response and the cursor's mock."""
+
+        def _get(headers, admin=None):
+            with (
+                patch(
+                    "wslcb_licensing_tracker.admin_auth._lookup_admin",
+                    new=AsyncMock(return_value=admin),
+                ),
+                patch(
+                    "wslcb_licensing_tracker.api_routes.export_records_cursor",
+                    return_value=_async_empty_gen(),
+                ) as cursor,
+            ):
+                return client.get("/api/v1/export", headers=headers), cursor
+
+        return _get
+
+    @pytest.mark.parametrize("value", [None, "", "0", "false", "nonsense"])
+    def test_off_is_a_404_and_opens_no_cursor(self, get, monkeypatch, value):
+        if value is not None:
+            monkeypatch.setenv(ENABLE_PUBLIC_CSV_EXPORT_ENV, value)
+        resp, cursor = get(self.SIGNED_OUT)
+        assert resp.status_code == 404
+        assert "content-disposition" not in resp.headers
+        cursor.assert_not_called()
+
+    def test_signed_in_without_being_an_admin_is_a_404(self, get):
+        resp, cursor = get(self.SIGNED_IN, admin=None)
+        assert resp.status_code == 404
+        cursor.assert_not_called()
+
+    def test_an_admin_gets_the_csv_while_it_is_off(self, get):
+        resp, cursor = get(self.SIGNED_IN, admin=dict(self.ADMIN))
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("text/csv")
+        cursor.assert_called_once()
+
+    @pytest.mark.parametrize("value", ["1", "true", "YES"])
+    def test_on_gives_everyone_the_csv(self, get, monkeypatch, value):
+        monkeypatch.setenv(ENABLE_PUBLIC_CSV_EXPORT_ENV, value)
+        resp, cursor = get(self.SIGNED_OUT)
+        assert resp.status_code == 200
+        cursor.assert_called_once()
+
+    def test_the_api_docs_say_who_may_use_it(self, client):
+        route = client.get("/openapi.json").json()["paths"]["/api/v1/export"]["get"]
+        assert "admin" in route["description"].lower()
+        assert "404" in route["responses"]
 
 
 # ---------------------------------------------------------------------------

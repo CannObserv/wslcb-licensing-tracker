@@ -18,7 +18,7 @@ from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 
 from wslcb_licensing_tracker.app import app, templates
-from wslcb_licensing_tracker.config import ADMIN_DEV_EMAIL_ENV
+from wslcb_licensing_tracker.config import ADMIN_DEV_EMAIL_ENV, ENABLE_PUBLIC_CSV_EXPORT_ENV
 from wslcb_licensing_tracker.display import SUBTYPE_LABELS
 
 # Autouse fixture: stamps app.state.engine for every test — routes read it
@@ -710,7 +710,11 @@ class TestAdditionalNamesNotice:
 
 
 class TestExportCsvRoute:
-    """Tests for GET /api/v1/export — streaming CSV export."""
+    """Tests for GET /api/v1/export — streaming CSV export, open to everyone (#377)."""
+
+    @pytest.fixture(autouse=True)
+    def _public(self, monkeypatch):
+        monkeypatch.setenv(ENABLE_PUBLIC_CSV_EXPORT_ENV, "true")
 
     def test_empty_export_returns_csv_with_header_only(self):
         """An export with no matching records returns a valid CSV with only the header row."""
@@ -735,6 +739,45 @@ class TestExportCsvRoute:
             assert "wslcb_records.csv" in resp.headers["content-disposition"]
         finally:
             _stop(patches)
+
+
+class TestExportLink:
+    """The link shows to whoever the endpoint would answer (#377)."""
+
+    ADMIN = {"id": 1, "email": "admin@example.org", "role": "admin"}
+
+    @pytest.mark.parametrize("hx", [False, True], ids=["page", "partial"])
+    @pytest.mark.parametrize(
+        ("public", "admin", "shown"),
+        [(False, None, False), (False, ADMIN, True), (True, None, True)],
+        ids=["off", "off-admin", "on"],
+    )
+    def test_shown_only_to_who_may_export(self, monkeypatch, public, admin, shown, hx):
+        if public:
+            monkeypatch.setenv(ENABLE_PUBLIC_CSV_EXPORT_ENV, "true")
+        client, patches = _make_client()
+        headers = {"X-Forwarded-Proto": "https", "X-ExeDev-Email": "someone@example.org"}
+        if hx:
+            headers["HX-Request"] = "true"
+        try:
+            with (
+                patch(
+                    "wslcb_licensing_tracker.admin_auth._lookup_admin",
+                    new=AsyncMock(return_value=admin and dict(admin)),
+                ),
+                patch(
+                    "wslcb_licensing_tracker.app.search_records",
+                    new=AsyncMock(return_value=([], 1)),
+                ),
+            ):
+                resp = client.get("/search?q=cafe&endorsement=A&endorsement=B", headers=headers)
+        finally:
+            _stop(patches)
+        assert resp.status_code == 200
+        assert ("Export CSV" in resp.text) is shown
+        link = 'href="/api/v1/export?q=cafe&amp;'
+        assert (link in resp.text) is shown
+        assert ("/api/v1/export" in resp.text) is shown
 
 
 class TestEntitiesRoute:

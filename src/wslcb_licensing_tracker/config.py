@@ -29,6 +29,7 @@ ADMIN_DEV_EMAIL_ENV = f"{ENV_PREFIX}ADMIN_DEV_EMAIL"
 ADMIN_DEV_USERID_ENV = f"{ENV_PREFIX}ADMIN_DEV_USERID"
 ENABLE_ADDRESS_VALIDATION_ENV = f"{ENV_PREFIX}ENABLE_ADDRESS_VALIDATION"
 ADDRESS_VALIDATOR_API_KEY_ENV = f"{ENV_PREFIX}ADDRESS_VALIDATOR_API_KEY"
+ENABLE_PUBLIC_CSV_EXPORT_ENV = f"{ENV_PREFIX}ENABLE_PUBLIC_CSV_EXPORT"
 
 # The tree this code runs from: a checkout, or a deploy release
 # (/srv/wslcb-licensing-tracker/releases/<sha12>, #297). The package is
@@ -94,6 +95,14 @@ def get_build_id() -> str:
         logger.warning("%s not set; static asset cache-busting disabled", BUILD_ID_ENV)
         return "dev"
     return build_id
+
+
+def is_csv_export_public() -> bool:
+    """Whether anyone may export CSV: ``1``/``true``/``yes``. Off, only admins may (#377).
+
+    Read at call time. ``admin_auth.can_export_csv`` is what a route asks.
+    """
+    return env(ENABLE_PUBLIC_CSV_EXPORT_ENV, "").strip().lower() in ("1", "true", "yes")
 
 
 # TypeSafe Jev list price, for spend reporting (#205).

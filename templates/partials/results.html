@@ -5,7 +5,7 @@
         — page {{ page }} of {{ total_pages }}
         {% endif %}
     </p>
-    {% if total > 0 %}
+    {% if total > 0 and export_url %}
     <a href="{{ export_url }}" class="text-sm text-co-purple hover:text-co-purple-700 font-medium">⤓ Export CSV</a>
     {% endif %}
 </div>
