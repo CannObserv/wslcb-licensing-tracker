@@ -127,8 +127,8 @@ export const CHECKS = [
     steps: [
       { focus: named('summary', 'Remove alias CANNABIS RETAILERS'), hears: ['Remove alias CANNABIS RETAILERS'] },
       { press: 'Enter', note: 'is it said to be open' },
-      // One sentence over several utterances, of which Orca sometimes repeats one.
-      { press: 'ArrowDown', hears: [/Remove alias for.*RETAILERS.*It will become a/] },
+      // By line, so how much of the question comes varies, and a piece may repeat.
+      { press: 'ArrowDown', hears: [/Remove alias for.*RETAILERS/] },
       { press: 'Tab', hears: ['Confirm removing alias CANNABIS RETAILERS'] },
       { press: 'Tab', hears: ['Cancel removing alias CANNABIS RETAILERS'] },
     ],
@@ -292,6 +292,8 @@ export const CHECKS = [
     ],
   },
   {
+    // The numbers are missing from the record: guidepup's voice doesn't log a
+    // text of one character.
     name: 'current: search pages',
     row: 'The current page, tab, filter and sort marks',
     url: '/search?page=2',
