@@ -84,7 +84,8 @@ The target, the guards and the rules on names, headers and headings: [`ACCESSIBI
   empty `<p id="x-status" role="status" class="sr-only">` before it, `data-status="x-status"` on it,
   and `data-status-text` on the one sentence inside it ("69 records found").
   `static/js/htmx-status.js` copies the sentence over, and shows a message above the target of any
-  htmx request that fails.
+  htmx request that fails. A target that holds the links that swap it (a pager) also takes
+  `tabindex="-1"`, a role and a name, and gets focus when the link pressed goes (#372).
 - **Status badges:** Always pair color with a shape/symbol cue inside `aria-hidden="true"`, and
   a word outside it: a screen reader reads a badge of symbols alone as empty (#348).
 - **Outcome names:** Approved, Discontinued, Pending, Data Unavailable, Unknown: the same full word on

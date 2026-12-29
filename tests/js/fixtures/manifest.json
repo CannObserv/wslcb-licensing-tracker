@@ -66,6 +66,24 @@
     "content_type": "text/html; charset=utf-8"
   },
   {
+    "url": "/search?q=paging",
+    "hx": false,
+    "file": "paging.html",
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
+    "url": "/search?q=paging&page=1",
+    "hx": true,
+    "file": "paging-1.hx.html",
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
+    "url": "/search?q=paging&page=2",
+    "hx": true,
+    "file": "paging-2.hx.html",
+    "content_type": "text/html; charset=utf-8"
+  },
+  {
     "url": "/api/v1/cities?state=WA",
     "hx": false,
     "file": "cities-wa.json",

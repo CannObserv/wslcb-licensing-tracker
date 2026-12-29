@@ -187,4 +187,77 @@ describe('pages with htmx', () => {
       assert.equal(line.textContent, '1 record found — page 1 of 1');
     });
   });
+
+  // Orca with Firefox needs a moment after the link it was on is swapped out,
+  // and another between focus moving and the count (#372).
+  describe('paging', () => {
+    const PAGE_1 = '60 records found — page 1 of 2';
+    const PAGE_2 = '60 records found — page 2 of 2';
+    let line;
+    let said;
+    const link = (text) => [...page.doc.querySelectorAll('#results a[hx-get]')]
+      .find((a) => a.textContent.includes(text));
+    const follow = (text) => H.swapped(page, 'results', () => {
+      link(text).focus();
+      link(text).click();
+    });
+    const focused = () => page.doc.activeElement.id;
+
+    beforeEach(async () => {
+      page = await H.openPage(server, '/search?q=paging');
+      line = page.doc.getElementById('results-status');
+      said = [];
+      new page.win.MutationObserver(() => {
+        if (line.textContent) said.push([line.textContent, focused()]);
+      }).observe(line, { childList: true });
+    });
+
+    it('waits, moves focus to the results, waits, and says the count', async () => {
+      await follow('Next');
+      const settled = Date.now();
+      assert.equal(focused(), '', 'focus moved with the swap');
+      await H.until(() => focused() === 'results', 'focus to move');
+      const moved = Date.now();
+      assert.ok(moved - settled >= 250, `focus moved after ${moved - settled} ms`);
+      assert.equal(line.textContent, '');
+      await H.until(() => said.length, 'the count');
+      assert.ok(Date.now() - moved >= 250, `said ${Date.now() - moved} ms after focus moved`);
+      assert.deepEqual(said, [[PAGE_2, 'results']]);
+    });
+
+    it('ends the wait at a key press, so Tab goes on from the results', async () => {
+      await follow('Next');
+      press(page, page.doc.body, 'Tab');
+      assert.equal(focused(), 'results');
+      await H.until(() => said.length, 'the count');
+      assert.deepEqual(said, [[PAGE_2, 'results']]);
+      page.doc.getElementById('state').focus();
+      page.doc.activeElement.blur();
+      press(page, page.doc.body, 'Tab');
+      assert.equal(focused(), '', 'a later key press moves nothing');
+    });
+
+    it('leaves focus with someone who has already moved on', async () => {
+      await follow('Next');
+      page.doc.getElementById('state').focus();
+      await H.until(() => said.length, 'the count');
+      assert.deepEqual(said, [[PAGE_2, 'state']]);
+    });
+
+    it('never says a count that a newer request has replaced', async () => {
+      await follow('Next');
+      await follow('Prev');
+      await H.until(() => said.length, 'the count');
+      assert.deepEqual(said, [[PAGE_1, 'results']]);
+    });
+
+    it('never says a count after the next request has failed', async () => {
+      await follow('Next');
+      server.control.failWith = 500;
+      await assert.rejects(follow('Prev'));
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      assert.deepEqual(said, []);
+      assert.match(page.doc.getElementById('request-status').textContent, /^That request failed/);
+    });
+  });
 });

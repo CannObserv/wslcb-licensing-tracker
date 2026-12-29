@@ -74,6 +74,19 @@ SEARCH_EMPTY = (
     "/search?q=&section_type=&application_type=&state=&outcome_status=&city=&date_from=&date_to="
 )
 
+# /search over two pages: Next and Prev, as the pager writes them.
+PAGING = "/search?q=paging"
+PAGED_RECORD = {
+    "id": 1,
+    "record_date": "2026-01-02",
+    "section_type": "new_application",
+    "business_name": "PAGING CAFE",
+    "display_city": "SEATTLE",
+    "application_type": "NEW APPLICATION",
+    "license_type": "CANNABIS RETAILER",
+    "license_number": "400001",
+}
+
 # (file stem, url, sent as an htmx request?) — every response the harness may be asked for.
 CASES = [
     ("entities-start", ENTITIES_START, False),
@@ -87,6 +100,9 @@ CASES = [
     ("search-1", SEARCH_1, True),
     ("search-2", SEARCH_2, True),
     ("search-empty", SEARCH_EMPTY, True),
+    ("paging", PAGING, False),
+    ("paging-1", f"{PAGING}&page=1", True),
+    ("paging-2", f"{PAGING}&page=2", True),
     ("cities-wa", "/api/v1/cities?state=WA", False),
     ("cities-or", "/api/v1/cities?state=OR", False),
 ]
@@ -100,7 +116,9 @@ def _db_ctx(*_args, **_kwargs):
     return ctx
 
 
-async def _search_records(_conn, **_kwargs):
+async def _search_records(_conn, *, query, **_kwargs):
+    if query == "paging":
+        return [copy.deepcopy(PAGED_RECORD)], 60
     # One hit, no rows: the results partial then shows its export link, whose
     # query string echoes every filter the server saw.
     return [], 1
