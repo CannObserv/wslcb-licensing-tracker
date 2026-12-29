@@ -90,7 +90,8 @@ describe('pages with htmx', () => {
     let status;
     let input;
     const type = (text) => H.swapped(page, 'entities-results', () => H.type(page, input, text));
-    const alerts = () => [...page.doc.querySelectorAll('[role="alert"]')];
+    const boxes = () => [...page.doc.querySelectorAll('.js-request-error')];
+    const FAILED = /^That request failed.*Try again\.$/;
 
     beforeEach(async () => {
       page = await H.openPage(server, ENTITIES_START);
@@ -126,23 +127,55 @@ describe('pages with htmx', () => {
       const before = page.doc.getElementById('entities-results').innerHTML;
       server.control.failWith = 500;
       await assert.rejects(type('lo'));
-      const [alert, ...more] = alerts();
+      const [box, ...more] = boxes();
       assert.equal(more.length, 0);
-      assert.match(alert.textContent, /failed.*Try again/);
-      assert.equal(alert.nextElementSibling.id, 'entities-results');
+      assert.match(box.textContent.trim(), FAILED);
+      assert.equal(box.nextElementSibling.id, 'entities-results');
       assert.equal(status.textContent, '');
       assert.equal(page.doc.getElementById('entities-results').innerHTML, before);
 
       server.control.failWith = null;
       await type('lodge');
-      assert.deepEqual(alerts(), []);
+      assert.deepEqual(boxes(), []);
       assert.equal(status.textContent, '1 entity');
+    });
+
+    // Orca with Firefox never speaks a role="alert", nor a status line that
+    // arrives already holding its text (#356).
+    it('says the failure in a status line the page loaded with, each time', async () => {
+      const line = page.doc.getElementById('request-status');
+      assert.equal(line.getAttribute('role'), 'status');
+      assert.equal(line.textContent, '', 'nothing to say as the page loads');
+      const said = [];
+      new page.win.MutationObserver(() => said.push(line.textContent))
+        .observe(line, { childList: true });
+
+      server.control.failWith = 500;
+      await assert.rejects(type('lo'));
+      assert.equal(line.textContent, boxes()[0].textContent.trim());
+      assert.match(line.textContent, FAILED);
+      await assert.rejects(type('lodge'));
+      await H.until(() => said.length >= 3, 'the failure to be said again');
+      assert.deepEqual(said.map((text) => FAILED.test(text) || text), [true, '', true]);
+
+      server.control.failWith = null;
+      await type('lo');
+      assert.equal(line.textContent, '');
+      assert.equal(line.isConnected, true);
+    });
+
+    it('shows the failure in a box that is no live region itself', async () => {
+      server.control.failWith = 500;
+      await assert.rejects(type('lo'));
+      assert.equal(boxes()[0].closest('[role="alert"], [role="status"], [aria-live]'), null);
+      assert.equal(boxes()[0].querySelector('[role], [aria-live]'), null);
     });
 
     it('says so when the server cannot be reached', async () => {
       server.control.failWith = 'drop';
       await assert.rejects(type('lo'), /sendError/);
-      assert.equal(alerts().length, 1);
+      assert.equal(boxes().length, 1);
+      assert.match(page.doc.getElementById('request-status').textContent, FAILED);
     });
 
     it('/search announces its count too', async () => {
