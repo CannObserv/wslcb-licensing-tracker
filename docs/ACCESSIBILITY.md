@@ -115,7 +115,7 @@ clickable rows, badges, muted text, `title`. These come on top:
 | A pop-up of form controls is a disclosure button (`aria-expanded`, `aria-controls`) over a named `role="group"`. Escape closes it, and so does focus leaving it | 1.3.1, 2.4.11, 4.1.2 | `tests/js/test_accessibility.js`, interaction |
 | An htmx swap announces one sentence; a failed request says so | 4.1.3 | `tests/js/test_accessibility.js` |
 | A message is spoken from a `role="status"` line that was on the page before it, empty: never `role="alert"`, and never a line that arrives holding its text. Orca with Firefox speaks neither (#356) | baseline; 4.1.3 | `tests/a11y/test_rules.py`, `tests/js/test_accessibility.js` |
-| A swap that removes the pressed link moves focus to the target (`tabindex="-1"`) | 2.4.3 | interaction |
+| A swap that removes the pressed link moves focus to the target (`tabindex="-1"`), 300 ms after the swap, and says its sentence 300 ms after that. Orca with Firefox often never names a target that gets focus sooner (#372) | 2.4.3; the waits, ours | `tests/js/test_accessibility.js`, interaction |
 | A banner stays until dismissed | 2.2.1, 4.1.3 | interaction |
 | A link inside a sentence is underlined, not only coloured | 1.4.1 | browser |
 | Headings don't skip a level | 1.3.1 | browser |
@@ -197,9 +197,10 @@ summary shows each check, the words expected and the words spoken; `gh run view 
   says nothing about NVDA, JAWS or VoiceOver.
 - **not heard:** Orca didn't start in that job, so it says nothing about the page.
   When no job listened, `report` is red with "No result". Run it again.
-- **not as expected:** read the words before you blame the page. Paging is the known
-  case. The page moves focus and writes the count in the same moment, and now and
-  then Orca drops one or both.
+- **not as expected:** read the words before you blame the page. A fault that comes and
+  goes needs more than three tries, and an old and a new page heard in the same jobs,
+  as some machines miss far more than others: repeat the check in a throwaway commit
+  (#372).
 
 **What it can't tell you:**
 - A text of one character isn't recorded, so a page number reads "link, (Current

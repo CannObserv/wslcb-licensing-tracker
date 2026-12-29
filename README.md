@@ -169,7 +169,7 @@ wslcb-licensing-tracker/
 │   │   ├── search.js       # Search page: section toggle, state→city fetch, endorsement dropdown
 │   │   ├── admin-endorsements.js  # Admin endorsements page
 │   │   ├── flash.js        # Admin banners: read out on load, kept until dismissed (#330)
-│   │   ├── htmx-status.js  # Every page: result count announced, failed htmx requests shown (#330)
+│   │   ├── htmx-status.js  # Every page: result count announced, focus kept after paging (#372), failed htmx requests shown (#330)
 │   │   └── detail.js       # Record detail page: source viewer toggle
 │   └── images/             # Cannabis Observer brand assets (icon + wordmark SVGs)
 ├── data/                   # Persistent data (gitignored)
@@ -358,7 +358,7 @@ wslcb-licensing-tracker/
 │   ├── js/
 │   │   ├── test_detail.js       # Source viewer toggle JS tests (Node + jsdom)
 │   │   ├── htmx_harness.js      # Serves rendered fixtures + static/ to jsdom running the vendored htmx (#232)
-│   │   ├── test_accessibility.js # License Type disclosure, result status, failed htmx requests (#330)
+│   │   ├── test_accessibility.js # License Type disclosure, result status, failed htmx requests (#330), focus after paging (#372)
 │   │   ├── test_orca.js         # The Orca run's judging and report, without Orca (#361)
 │   │   ├── test_htmx.js         # htmx behaviour: /entities OOB live search (#215), Back shows the URL's state (#231)
 │   │   └── fixtures/            # Pages rendered by tests/htmx_fixtures.py (regenerate, never hand-edit)
