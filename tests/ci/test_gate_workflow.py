@@ -27,7 +27,7 @@ the asset's tested-tree test is left out: it reads a step-level attestation,
 and `attest` is its own job, so it would only ever skip. The copied-script test
 holds ci_service.sh alone, since there is no ci_tested.sh here, and fails where
 the asset skips: `test` can't start Postgres without the script. The rules on
-locks, bounds, grants and images hold browser.yml as well (#360).
+locks, bounds, grants and images hold browser.yml (#360) and orca.yml (#361) too.
 """
 
 import hashlib
@@ -45,7 +45,9 @@ REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 # The browser checks' own workflow (#360): every job rule here holds it too.
 BROWSER = WORKFLOW.with_name("browser.yml")
-WORKFLOWS = [WORKFLOW, BROWSER]
+# The on-demand Orca run (#361).
+ORCA = WORKFLOW.with_name("orca.yml")
+WORKFLOWS = [WORKFLOW, BROWSER, ORCA]
 # Held elsewhere: curating-context's render, never edited here (test_merge_mode_knob.py).
 NOT_HELD_HERE = {"context-cadence.yml"}
 PRE_COMMIT = REPO / ".pre-commit-config.yaml"

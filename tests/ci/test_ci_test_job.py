@@ -7,7 +7,8 @@
 - `test` runs the whole suite against Postgres with REQUIRE_PG_TESTS=1 (a
   missing URL fails the session) and the runner's skip pin, then the JS harness.
 - Every action is a commit SHA with its release tag in a comment, in browser.yml
-  too. The rest of browser.yml is test_browser_workflow.py's (#360).
+  and orca.yml too. The rest of those two is test_browser_workflow.py's (#360)
+  and test_orca_workflow.py's (#361).
 """
 
 import re
