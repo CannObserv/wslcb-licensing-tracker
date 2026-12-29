@@ -11,7 +11,7 @@
  *   still busy with the link that went (#372).
  */
 (function () {
-    const MOMENT = 300; // ms: heard 60 times in 60, the one length tried
+    const MOMENT = 300; // ms, the one length tried: docs/ACCESSIBILITY.md, "Heard with Orca"
     let waiting; // the timer of what is still to be done after a swap
     let focusDueAt = null; // the target focus has yet to move to
 
