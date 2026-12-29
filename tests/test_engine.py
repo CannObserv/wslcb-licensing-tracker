@@ -176,6 +176,28 @@ async def test_engine_connects(pg_engine):
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_a_connection_the_server_closed_is_replaced(pg_engine, pg_url, clean):
+    """A Postgres restart closes every pooled connection. Ending the backend fails
+    the next query the same way, without one (#371)."""
+    clean.setenv(DATABASE_URL_ENV, pg_url)
+    own = create_engine_from_env(pool_size=1, max_overflow=0)
+    pid = text("SELECT pg_backend_pid()")
+    try:
+        async with own.connect() as conn:
+            pooled = await conn.scalar(pid)
+        async with pg_engine.connect() as conn:
+            # Waits up to 5 s for the backend to be gone.
+            ended = await conn.scalar(
+                text("SELECT pg_terminate_backend(:pid, 5000)"), {"pid": pooled}
+            )
+        assert ended
+        async with own.connect() as conn:
+            assert await conn.scalar(pid) != pooled
+    finally:
+        await own.dispose()
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_get_db_yields_async_connection(pg_engine, monkeypatch):
     """get_db() yields an AsyncConnection."""
     async with get_db(pg_engine) as conn:
