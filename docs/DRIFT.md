@@ -15,6 +15,7 @@ sudo journalctl -u wslcb-licensing-tracker-drift --since -3h -o cat --no-pager |
 | `ok` | live is `main`, or behind only in paths production never runs, or within 8 h | nothing |
 | `lag` | merged code has waited 8 h undeployed: a hand merge, Dependabot's included, deploys nothing | `scripts/deploy.sh` ([`DEPLOYMENT.md`](DEPLOYMENT.md#releases)) |
 | `off_main`, `unstamped` | live isn't a commit on `main` | deploy `main` |
+| `unproved` | a deploy was cut short, failed with nothing to go back to, or was `--no-restart`: the services may be down or on an older build | the command in the alert: `scripts/deploy.sh --target live --verify <sha12>`. After a `--no-restart`, expect one alert if an hourly run comes before its `--verify` |
 | `unit` | an installed unit differs from the release's, or has a drop-in the release lacks | remove the drop-in, or deploy |
 | `host_config` | a `HOST_CONFIGS` file differs from the release's | diff it, then install the live release's copy by hand |
 | `silent` | GitHub didn't answer: no check-in, exit 1 | nothing for one hour; two running page `missing` |
