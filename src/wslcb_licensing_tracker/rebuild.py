@@ -137,6 +137,8 @@ SOURCE_PATHS = (
 )
 
 _LOOPBACK = (None, "localhost", "127.0.0.1", "::1")
+#: What asyncpg would take from a URL's query over the URL's own parts.
+_OVERRIDES = frozenset({"host", "port", "user", "password", "database"})
 _KEY_RE = re.compile(r"(?:daily|monthly)/(?P<host>[^/].*)/[^/]+\.dump")
 _ROLE_ATTRIBUTES = (
     "rolcanlogin",
@@ -220,6 +222,9 @@ def _database_url(raw: str) -> URL:
             f"{DATABASE_URL_ENV} names host {url.host}; it must be localhost. In a move, this "
             "host's own name is still the old VM"
         )
+        raise RebuildError(msg)
+    if named := sorted(_OVERRIDES & url.query.keys()):
+        msg = f"{DATABASE_URL_ENV} sets {', '.join(named)} in its query, over what it names"
         raise RebuildError(msg)
     for part, value in (("role", url.username), ("password", url.password)):
         if not value:

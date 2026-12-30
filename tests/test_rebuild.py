@@ -109,6 +109,9 @@ class TestInstalled:
             ("postgresql+asyncpg://wslcb:pw@10.0.0.4/wslcb", "localhost"),
             ("postgresql+asyncpg://wslcb@localhost/wslcb", "password"),
             ("postgresql+asyncpg://wslcb:pw@localhost", "database"),
+            # The driver takes these over what the URL names.
+            ("postgresql+asyncpg://wslcb:pw@localhost/wslcb?host=old-vm", "query"),
+            ("postgresql+asyncpg://wslcb:pw@localhost/wslcb?port=5433", "query"),
         ],
     )
     def test_refuses_a_url_it_cant_use(self, etc, url, why):
