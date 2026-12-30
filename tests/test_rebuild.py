@@ -98,6 +98,14 @@ class TestInstalled:
         assert installed.dump_bucket == "dumps"
         assert installed.archive_bucket == "archive"
 
+    @pytest.mark.parametrize("server", ["localhost", ""])
+    def test_no_pg_variable_decides_the_server(self, etc, server):
+        """asyncpg reads PGHOST and PGPORT for what the URL leaves out."""
+        env = (etc / ".env").read_text().replace("@localhost/", f"@{server}/")
+        (etc / ".env").write_text(env)
+        url = rebuild.read_installed(etc).url
+        assert (url.host, url.port) == ("localhost", 5432)
+
     def test_its_repr_holds_no_password(self, installed):
         assert PASSWORD not in repr(installed)
 

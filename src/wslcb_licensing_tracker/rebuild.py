@@ -233,7 +233,8 @@ def _database_url(raw: str) -> URL:
     if not url.database:
         msg = f"{DATABASE_URL_ENV} names no database"
         raise RebuildError(msg)
-    return url
+    # Said outright: asyncpg fills a gap from PGHOST and PGPORT.
+    return url.set(host=url.host or "localhost", port=url.port or DEFAULT_PORT)
 
 
 def read_installed(etc: Path = ETC_DIR) -> Installed:
