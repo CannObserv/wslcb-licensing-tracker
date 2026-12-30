@@ -56,8 +56,8 @@ cannot erase its history; retention belongs to the bucket. GCS soft-delete
 A rebuilt host needs these from their owners, not from GCS:
 
 - `/etc/wslcb-licensing-tracker/.env` (names `CO_WSLCB_LICENSING_TRACKER_*`,
-  `.env.example`): `…_DATABASE_URL` (the `wslcb` role's password, reset on the
-  new cluster), `…_ADDRESS_VALIDATOR_API_KEY` (from CannObserv/address-validator's
+  `.env.example`): `…_DATABASE_URL` (with a password for `wslcb`, which
+  *Restore* sets), `…_ADDRESS_VALIDATOR_API_KEY` (from CannObserv/address-validator's
   owner), `…_ENABLE_ADDRESS_VALIDATION`.
 - The backup's own three files (below) — a fresh key from the GCP owner, the
   check-in key from co-status — and the check-in key's four other copies
@@ -324,7 +324,8 @@ the dump in `REBUILD_OBJECTS`, which `sudo` drops unless told otherwise:
 
 - a unit that uses the database is running, or a timer that starts one. The
   health check's counts: it restarts a stopped web app within 5 minutes;
-- anything else is connected to the database;
+- anything else is connected to the database, or another restore is running;
+- the data directory is missing or root's: the files get its owner;
 - `.env` names any host but `localhost`. During a move, this host's own name is
   still the old VM;
 - the dump is of another database, or fails its sha256 or the read-through.

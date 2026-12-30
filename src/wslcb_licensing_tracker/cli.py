@@ -1320,7 +1320,7 @@ def restore_cmd(  # noqa: PLR0913 — one click option each
         click.echo(f"restore failed: {error}", err=True)
         sys.exit(1)
     click.echo(f"restored gs://{bucket}/{key} into {target}")
-    click.echo("next: the go/no-go gates in docs/RECOVERY.md")
+    click.echo("next: compare it with the dump (docs/RECOVERY-REHEARSALS.md, Drill)")
 
 
 @ops.command("restore-archive")
