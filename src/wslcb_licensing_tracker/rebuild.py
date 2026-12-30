@@ -28,6 +28,7 @@ before anything is dropped, and the way out is to run the command again.
 
 import asyncio
 import base64
+import fcntl
 import gzip
 import hashlib
 import hmac
@@ -39,7 +40,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -669,6 +671,21 @@ def _require_data_dir(data_dir: Path) -> os.stat_result:
     return owner
 
 
+@contextmanager
+def only_run(data_dir: Path) -> Iterator[None]:
+    """Hold ``data_dir`` for one restore, or refuse. The lock goes with the process."""
+    held = os.open(data_dir, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            msg = f"another rebuild-restore is running on {data_dir}; wait for it to end"
+            raise RebuildError(msg) from None
+        yield
+    finally:
+        os.close(held)
+
+
 def restore_files(client: storage.Client, bucket: str, prefix: str, data_dir: Path) -> FilesResult:
     """Bring back every archived file that isn't there, as the data directory's owner.
 
@@ -772,26 +789,17 @@ def regenerate_extracts(target: Target, *, runner: Runner, euid: int | None = No
 # --- the three commands ---
 
 
-def restore(  # noqa: PLR0913 — every collaborator is injectable for the tests
+def _restore_held(  # noqa: PLR0913
     target: Target,
     *,
     key: str,
     client: storage.Client,
-    run_as: str | None = SUPERUSER,
-    runner: Runner | None = None,
-    say: Callable[[str], None] = logger.info,
+    run_as: str | None,
+    runner: Runner,
+    say: Callable[[str], None],
 ) -> None:
-    """Load ``key`` over the target's database, then bring back its host's files.
-
-    Raises on the first thing that goes wrong with the database. Whatever the
-    files do, the database is left loaded and analyzed.
-    """
-    runner = runner if runner is not None else subprocess.run
+    """:func:`restore`, with the data directory held."""
     pg = {"run_as": run_as, "runner": runner}
-
-    refuse_running_units(target, runner=runner)
-    refuse_connections(target, **pg)
-    _require_data_dir(target.data_dir)
     with tempfile.TemporaryDirectory(prefix="wslcb-rebuild-") as work:
         try:
             dump = fetch(client, target.dump_bucket, key, Path(work), runner=runner)
@@ -820,6 +828,30 @@ def restore(  # noqa: PLR0913 — every collaborator is injectable for the tests
         regenerate_extracts(target, runner=runner)
         vacuum_analyze(target, **pg)  # it rewrote a row for each extract
         say("replay extracts regenerated")
+
+
+def restore(  # noqa: PLR0913 — every collaborator is injectable for the tests
+    target: Target,
+    *,
+    key: str,
+    client: storage.Client,
+    run_as: str | None = SUPERUSER,
+    runner: Runner | None = None,
+    say: Callable[[str], None] = logger.info,
+) -> None:
+    """Load ``key`` over the target's database, then bring back its host's files.
+
+    Raises on the first thing that goes wrong with the database. Whatever the
+    files do, the database is left loaded and analyzed.
+    """
+    runner = runner if runner is not None else subprocess.run
+    pg = {"run_as": run_as, "runner": runner}
+
+    refuse_running_units(target, runner=runner)
+    refuse_connections(target, **pg)
+    _require_data_dir(target.data_dir)
+    with only_run(target.data_dir):
+        _restore_held(target, key=key, client=client, run_as=run_as, runner=runner, say=say)
 
 
 @dataclass(frozen=True)

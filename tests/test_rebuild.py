@@ -391,6 +391,26 @@ class TestRestoreFiles:
             rebuild.restore_files(client, "archive", HOST, Path("/usr"))
 
 
+class TestOneAtATime:
+    def test_refuses_while_another_restore_runs(self, installed, client, tmp_path):
+        """While files download, neither has a connection for the guard to see."""
+
+        def quiet(argv, **_kwargs):
+            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+        scratch = tmp_path / "scratch"
+        scratch.mkdir()
+        target = rebuild.resolve_target(installed, port=5433, data_dir=scratch)
+        with (
+            rebuild.only_run(scratch),
+            pytest.raises(RebuildError, match="another rebuild-restore"),
+        ):
+            rebuild.restore(target, key=KEY, client=client, run_as=None, runner=quiet)
+        with rebuild.only_run(scratch):
+            pass  # let go of, with nothing left behind
+        assert list(scratch.iterdir()) == []
+
+
 class TestSync:
     @pytest.fixture
     def nightly(self, client, data_dir):
