@@ -560,7 +560,12 @@ def test_each_timer_is_a_restarter_or_excepted_as_none(knob: dict) -> None:
 
 
 def test_the_not_restarter_exceptions_still_hold() -> None:
-    """They say no task starts or restarts a service: src/ calls no systemctl (#238)."""
+    """They say no task starts or restarts a service (#238).
+
+    ``rebuild.py`` alone names systemctl, and only to list units (#381).
+    """
     src = REPO_ROOT / "src" / "wslcb_licensing_tracker"
-    hits = [p.name for p in sorted(src.rglob("*.py")) if "systemctl" in p.read_text()]
-    assert hits == []
+    hits = {p.name: p.read_text() for p in src.rglob("*.py") if "systemctl" in p.read_text()}
+    assert list(hits) == ["rebuild.py"]
+    argvs = re.findall(r'\[\s*"systemctl",\s*("[^"]*"|\S+)', hits["rebuild.py"])
+    assert argvs == ['"list-units"']

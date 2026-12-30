@@ -120,6 +120,7 @@ UPLOAD_TIMEOUT_SECONDS = 600.0
 LIST_TIMEOUT_SECONDS = 30.0
 
 _HEADER_RE = re.compile(r"^;\s+(Dumped from database version|Dumped by pg_dump version): (.+)$")
+_DBNAME_RE = re.compile(r"^;\s+dbname: (.+)$")
 _ENTRIES_RE = re.compile(r"^;\s+TOC Entries: (\d+)$")
 _TABLE_DATA_RE = re.compile(r"^\d+; \d+ \d+ TABLE DATA (\S+) (\S+) ")
 # libpq's connection-string grammar (conninfo_parse): key = value, the value
@@ -149,6 +150,8 @@ class Toc:
     server_version: str | None = None
     pg_dump_version: str | None = None
     entries: int | None = None
+    #: The database it was taken from, which ``pg_restore --create`` restores.
+    database: str | None = None
     tables_with_data: frozenset[str] = field(default_factory=frozenset)
 
 
@@ -190,18 +193,22 @@ def parse_toc(text: str) -> Toc:
     """The header fields and the tables with a data section."""
     versions: dict[str, str] = {}
     entries: int | None = None
+    database: str | None = None
     tables: set[str] = set()
     for line in text.splitlines():
         if match := _HEADER_RE.match(line):
             versions[match.group(1)] = match.group(2).strip()
         elif match := _ENTRIES_RE.match(line):
             entries = int(match.group(1))
+        elif match := _DBNAME_RE.match(line):
+            database = match.group(1).strip()
         elif match := _TABLE_DATA_RE.match(line):
             tables.add(f"{match.group(1)}.{match.group(2)}")
     return Toc(
         server_version=versions.get("Dumped from database version"),
         pg_dump_version=versions.get("Dumped by pg_dump version"),
         entries=entries,
+        database=database,
         tables_with_data=frozenset(tables),
     )
 
@@ -589,8 +596,14 @@ def mirror_archive(  # noqa: PLR0913
     data_dir: Path,
     host: str,
     now: Callable[[], datetime],
+    settle: bool = True,
 ) -> ArchiveResult:
-    """Phase 2: create what the bucket lacks, report what it holds differently."""
+    """Phase 2: create what the bucket lacks, report what it holds differently.
+
+    ``settle=False`` ships a file however recently it changed. Only for a host
+    where nothing writes any more (``rebuild.sync``, #381): the archive never
+    overwrites, so a file shipped half-written stays that way.
+    """
     under = f"{prefix.strip('/')}/"
     preflight(client, bucket, under)
     remote = {
@@ -603,7 +616,7 @@ def mirror_archive(  # noqa: PLR0913
         key = f"{under}{relpath}"
         try:
             stat = path.stat()
-            if stat.st_mtime > started - settle_seconds(relpath):
+            if settle and stat.st_mtime > started - settle_seconds(relpath):
                 result.unsettled += 1
             elif key in remote:
                 md5, size = remote[key]
@@ -725,14 +738,20 @@ def _ok_variables(summary: dict) -> dict:
     }
 
 
-def make_storage_client() -> storage.Client:
+def make_storage_client(
+    *, key_path: Path | None = None, environ: Mapping[str, str] = os.environ
+) -> storage.Client:
     """The GCS client for backup and restore, identifying us (#243).
 
-    Credentials come from ``GOOGLE_APPLICATION_CREDENTIALS``. The User-Agent
+    Credentials come from ``key_path``, else from
+    ``GOOGLE_APPLICATION_CREDENTIALS``. The User-Agent
     degrades rather than raising: a backup or a restore never fails over the
     contact email.
     """
-    return storage.Client(client_info=ClientInfo(user_agent=user_agent_or_fallback()))
+    client_info = ClientInfo(user_agent=user_agent_or_fallback(environ))
+    if key_path is not None:
+        return storage.Client.from_service_account_json(str(key_path), client_info=client_info)
+    return storage.Client(client_info=client_info)
 
 
 def main(  # noqa: PLR0913 — every collaborator is injectable for the tests

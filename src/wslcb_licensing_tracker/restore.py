@@ -13,8 +13,9 @@ never wanted: once its own timer has run it would find a real, verifiable dump
 of the wrong database (watcher's two-host cutover). ``--latest`` takes
 ``--prefix``.
 
-The dump carries table ACLs but not roles, so on a fresh cluster the runbook
-creates ``wslcb`` first. docs/RECOVERY.md is that runbook.
+The dump carries table ACLs but not roles, so ``wslcb`` has to exist first. A
+real recovery is ``rebuild.py``'s, which creates it (#381, docs/RECOVERY.md);
+this module's restore is for a scratch database.
 
 :func:`fetch_archive` brings ``./data/`` files back from the archive bucket,
 md5-checked, never over an existing file.

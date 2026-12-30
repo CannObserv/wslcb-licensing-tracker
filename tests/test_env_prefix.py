@@ -32,6 +32,7 @@ INFRA = REPO_ROOT / "infra"
 ALLOWED = {
     "GOOGLE_APPLICATION_CREDENTIALS": "the GCS SDK's; the backup unit sets it",
     "CREDENTIALS_DIRECTORY": "systemd's, for a unit with LoadCredential=",
+    "REBUILD_OBJECTS": "the patching-hosts skill's: whatever runs a move sets it (#381)",
     "PYTHONUNBUFFERED": "Python's; the units set it",
     "PYTHONDONTWRITEBYTECODE": "Python's; wslcb-licensing-tracker-backup.service sets it",
 }

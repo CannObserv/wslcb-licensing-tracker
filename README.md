@@ -129,6 +129,7 @@ wslcb-licensing-tracker/
 ├── backup.py               # Nightly pg_dump + data/ archive mirror to GCS, create-only (#185); libpq passwords by env (#194)
 ├── checkin.py              # co-status dead-man check-ins: backup (#185), scrape (#196), classify (#207)
 ├── restore.py              # Fetch/verify/restore a dump; fetch archive files (#185)
+├── rebuild.py              # One-command restore, final sync and check, for a recovery or a move to a new VM (#381)
 ├── log_config.py           # Centralized logging configuration
 ├── config.py               # Runtime config helpers (get_build_id); env vars in .env.example
 ├── seed_code_map.json      # Seed data: WSLCB numeric code → endorsement name(s)
@@ -295,6 +296,10 @@ wslcb-licensing-tracker/
 │   ├── test_backup.py           # Dump verify/tiers + archive mirror rules, against GCS fakes (#185); fault, timings, DSN split (#194)
 │   ├── test_checkin.py          # Dead-man check-in config + retry rules, per monitor (#185, #196); 4xx hints + body (#199)
 │   ├── test_restore.py          # --latest across tiers, suspect names, verified fetch (#185)
+│   ├── test_rebuild.py          # rebuild-restore's guard, object and files, rebuild-sync, the check's file half, against fakes (#381)
+│   ├── test_rebuild_cluster.py  # Restore twice and check on real throwaway clusters: owner, grants, settings, refusals (#381)
+│   ├── test_cli_rebuild.py      # `wslcb ops rebuild-restore|rebuild-sync|rebuild-check` (#381)
+│   ├── pg_cluster.py            # Throwaway PostgreSQL clusters for tests of roles and databases (#381)
 │   ├── test_cli_backup.py       # `wslcb ops backup|restore|restore-archive` (#185)
 │   ├── test_backup_restore_rehearsal.py  # Real pg_dump → fake bucket → pg_restore round trip (#185)
 │   ├── child_pytest.py          # Runs pytest in a child process with a clean environment (#357)
@@ -377,8 +382,8 @@ wslcb-licensing-tracker/
     ├── MONITORING.md        # co-status dead-man check-ins: backup + scrape monitors, scrape drop-in install (#196)
     ├── PATCHING.md          # patching-hosts run: knob, needrestart list mode, NodeSource Node.js, GitHub CLI (#192, #239, #292)
     ├── RELAY.md             # Relayed scrape during the WSLCB block: VM + Mac install, monitoring (#201)
-    ├── RECOVERY.md          # Nightly GCS backup, restore, drills (#185)
-    ├── RECOVERY-REHEARSALS.md # Dated backup drills and what each proved (#185)
+    ├── RECOVERY.md          # Nightly GCS backup, restore, a move's last sync (#185, #381)
+    ├── RECOVERY-REHEARSALS.md # The quarterly drill, and a dated log of what each proved (#185)
     ├── SCHEMA.md            # Table/column reference; entity tables in SCHEMA-ENTITIES.md
     ├── SCHEMA-ENTITIES.md   # Entity-table columns and rules, split from SCHEMA.md (#271)
     ├── SKILLS.md            # AI agent skill inventory and trigger phrases
@@ -691,12 +696,16 @@ Safe to re-run at any time. Address validation is deferred; run `wslcb ingest ba
 
 Nightly, `wslcb-licensing-tracker-backup.timer` dumps the database and mirrors the frozen source
 files under `data/` to two GCS buckets, create-only, with a co-status dead-man
-check-in (#185). Install, restore and drills: [`docs/RECOVERY.md`](docs/RECOVERY.md).
+check-in (#185). Install and restore:
+[`docs/RECOVERY.md`](docs/RECOVERY.md); drills: [`docs/RECOVERY-REHEARSALS.md`](docs/RECOVERY-REHEARSALS.md).
 
 ```bash
 wslcb ops restore --list                                   # dumps, both tiers
 wslcb ops restore --latest --prefix HOST --download-only DIR
 wslcb ops restore-archive --prefix HOST --into DIR [--path SUBPATH]
+sudo wslcb ops rebuild-restore --object KEY                # DROPS the database, then roles + database + files (#381)
+sudo wslcb ops rebuild-check --prefix HOST                 # exit 0 when a restored host is sound
+sudo wslcb ops rebuild-sync                                # before a move's last backup: ship what the nightly holds back
 ```
 
 ## Testing

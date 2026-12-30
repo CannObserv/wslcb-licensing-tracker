@@ -2,15 +2,15 @@
 
 The nightly backup and the runbook around it. The pattern is the cohort's —
 CannObserv/broker#4, watcher#296 D8/D9, watcher#297 — ported from watcher's
-code; where this repo departs, the reason is stated. Dated drill results go in
-[`RECOVERY-REHEARSALS.md`](RECOVERY-REHEARSALS.md).
+code; where this repo departs, the reason is stated. The drill, and its dated
+results, are in [`RECOVERY-REHEARSALS.md`](RECOVERY-REHEARSALS.md).
 
 ## What is backed up
 
 | | Database | `/var/lib/wslcb-licensing-tracker/data` archive |
 |---|---|---|
 | **What** | `pg_dump --format=custom` of `wslcb` (33.4 MB, 4.8 s on 2026-09-29) | Every file under `wslcb/licensinginfo/`, `wslcb/licensinginfo-diffs/`, `wslcb/licensinginfo-internet_archive/`, `remediation-backups/` |
-| **Not** | roles (cluster state — `wslcb` and `wslcb_backup` are recreated by hand) | `licensinginfo-replay/` (derived: `wslcb ingest generate-replay-extracts`), `data/*.md` |
+| **Not** | roles (cluster state — `ops rebuild-restore` recreates `wslcb` and `wslcb_backup`) | `licensinginfo-replay/` (derived: `wslcb ingest generate-replay-extracts`), `data/*.md` |
 | **Bucket** | `gs://co-gcs-wslcb-backup` | `gs://co-gcs-wslcb-archive` |
 | **Key** | `daily/<host>/<stamp>.dump`; also `monthly/<host>/<stamp>.dump` on the month's first run | `<host>/<path under data/>` |
 | **Retention** | lifecycle: `daily/` 30 days, `monthly/` 365 days | **none — never deleted** |
@@ -56,8 +56,8 @@ cannot erase its history; retention belongs to the bucket. GCS soft-delete
 A rebuilt host needs these from their owners, not from GCS:
 
 - `/etc/wslcb-licensing-tracker/.env` (names `CO_WSLCB_LICENSING_TRACKER_*`,
-  `.env.example`): `…_DATABASE_URL` (the `wslcb` role's password, reset on the
-  new cluster), `…_ADDRESS_VALIDATOR_API_KEY` (from CannObserv/address-validator's
+  `.env.example`): `…_DATABASE_URL` (with a password for `wslcb`, which
+  *Restore* sets), `…_ADDRESS_VALIDATOR_API_KEY` (from CannObserv/address-validator's
   owner), `…_ENABLE_ADDRESS_VALIDATION`.
 - The backup's own three files (below) — a fresh key from the GCP owner, the
   check-in key from co-status — and the check-in key's four other copies
@@ -281,92 +281,102 @@ undeletable by design, they stay (five bytes each).
 
 ## Restore
 
-Run as root with the key (`sudo -i`, then), from a release: root owns its code,
-and `exedev` can write the checkout's. A rebuilt host has no `live` yet. As
-`exedev`, once `/srv/wslcb-licensing-tracker` exists (README's `install -d`),
+One command, for a real recovery and for a move to a new VM (#381). It
+**drops** `wslcb` on this host, then:
+
+1. creates the `wslcb` and `wslcb_backup` roles if they're missing, and gives
+   `wslcb` the password in `.env`;
+2. loads the dump with `pg_restore --create`, which keeps the database's owner,
+   grants and settings, then analyzes;
+3. brings back every archived file missing from `data/`, as that directory's owner;
+4. regenerates `licensinginfo-replay/`, which no backup takes, if any of it is missing.
+
+It can run again, over a finished restore or a failed one. The first run on an
+empty host took 44 minutes: about 9 to the `files:` line, the rest step 4. The
+second, with the files there, took 25 seconds (2026-12-30,
+[`RECOVERY-REHEARSALS.md`](RECOVERY-REHEARSALS.md)). In a real recovery the app
+can serve once the `files:` line prints: only the source viewer needs step 4.
+
+**First:** the three files under `/etc/wslcb-licensing-tracker` (*Step 0*: `.env`,
+`backup.env`, `co-wslcb-backup.json`), the data directory (README's `install -d`)
+and a release. It must run as root from a release: root owns its code, and
+`exedev` can write the checkout's. A rebuilt host has no `live` yet. As `exedev`,
 `scripts/deploy.sh --build-only` builds a release without a database or an env
 file; point `W` at that `releases/<sha12>`.
 
 ```bash
 W=/srv/wslcb-licensing-tracker/live/.venv/bin/wslcb
-export GOOGLE_APPLICATION_CREDENTIALS=/etc/wslcb-licensing-tracker/co-wslcb-backup.json
-export CO_WSLCB_LICENSING_TRACKER_BACKUP_BUCKET=co-gcs-wslcb-backup CO_WSLCB_LICENSING_TRACKER_ARCHIVE_BUCKET=co-gcs-wslcb-archive
-$W ops restore --list                           # every host's dumps, both tiers
+sudo bash -c "GOOGLE_APPLICATION_CREDENTIALS=/etc/wslcb-licensing-tracker/co-wslcb-backup.json \
+    $W ops restore --list --bucket co-gcs-wslcb-backup"     # choose the dump
+sudo systemctl stop 'wslcb-licensing-tracker-*.timer' wslcb-licensing-tracker-web.service
+sudo $W ops rebuild-restore --object daily/wslcb-licensing-tracker/<stamp>.dump
+sudo $W ops rebuild-check --prefix wslcb-licensing-tracker  # exit 0: sound
 ```
 
-**Name the source host.** `--latest` requires `--prefix HOST` and never
-defaults to this host: once a rebuilt host's own timer has run, its newest dump
-is a real, verifiable dump of the wrong database. `--latest` takes the newest
-by stamp across both tiers (monthlies serve once the dailies have aged out) and
-passes over any name later than the bucket's own creation time for it (a skewed
-clock or a forgery; `--list` marks them `SUSPECT`).
+**The dump is always named,** never the latest: once a rebuilt host's own timer
+has run, its newest dump is a real, verifiable dump of the wrong database.
+`--list` shows every host's dumps, with `SUSPECT` beside a name later than the
+bucket's own creation time for it (a skewed clock or a forgery). A move names
+the dump in `REBUILD_OBJECTS`, which `sudo` drops unless told otherwise:
+`sudo --preserve-env=REBUILD_OBJECTS`. With neither, the command refuses.
 
-### The database
+**It refuses, with nothing dropped,** when:
 
-On a fresh cluster, the owning role and an empty database first — the dump
-carries ownership and grants, not roles:
+- a unit that uses the database is running, or a timer that starts one. The
+  health check's counts: it restarts a stopped web app within 5 minutes;
+- anything else is connected to the database, or another restore is running;
+- the data directory is missing or root's: the files get its owner;
+- `.env` names any host but `localhost`. During a move, this host's own name is
+  still the old VM;
+- the dump is of another database, or fails its sha256 or the read-through.
 
-```bash
-sudo -u postgres createuser --login wslcb && sudo -u postgres psql -c "\password wslcb"
-sudo -u postgres createdb -O wslcb wslcb
-$W ops restore --latest --prefix wslcb-licensing-tracker --into wslcb --run-as postgres
-sudo -u postgres psql -d wslcb < scripts/setup-backup-role.sql
-```
+**If it fails after that,** the database may be partly loaded (`--create` can't
+be one transaction). Fix the cause and run it again. After a killed run,
+`pg_restore` goes on for some seconds and holds its connection, so the next run
+refuses until it ends; the killed run's dump stays in `/tmp/wslcb-rebuild-*`,
+root's alone, to be deleted. A file that is already there with other bytes is
+reported, never replaced: see *When the archive reports `differs`* above.
 
-`--into` loads with `--exit-on-error --single-transaction`, on stdin, so a
-failure leaves the target empty and `postgres` never reads a root-written
-file. `--into` takes a DSN too: a password in it goes to `pg_restore` as
-`PGPASSWORD`, never on its argv (#194). `--run-as` refuses a password DSN,
-because `setpriv --reset-env` would drop it; with `--run-as`, use peer auth. Fetch-only, to inspect: `--download-only DIR` (a new or private `0700`
-directory; the file is written `O_EXCL`, `0600`, sha256- and
-`pg_restore`-verified).
+**`rebuild-check`** tests what stays true once the host has written more: both
+roles and their attributes, `wslcb`'s login with the password in `.env`, the
+database's owner, grants and settings, the schema against the release's, that
+the main tables aren't empty, that every file `--prefix`'s host shipped is there
+byte for byte, and that every `sources` row has its file. The expected owner,
+grants and settings are `EXPECTED_*` in `rebuild.py`, written down from
+production: change them with the database. If the only complaint is a schema
+older than the release's, deploy, which migrates it, and check again.
 
-**Go/no-go**, before starting `wslcb-licensing-tracker-web`:
-
-1. `psql -d wslcb -Atc "SELECT version_num FROM alembic_version"` equals the
-   dump's `alembic_head` (`--list` shows it).
-2. Row counts match the dump's own: `pg_restore --data-only -f - <dump> | awk
-   '/^COPY /{t=$2;n=0;next} /^\\\.$/{print t, n; next} {n++}'` against
-   `SELECT count(*)` per table.
-3. `$W db check` is clean.
-
-**Then recover what came after the dump.** Restore the archive (below) first,
-then, as `exedev`, `$W ingest backfill-snapshots` and `$W ingest
-backfill-diffs` re-ingest every page scraped since — idempotent, duplicates are skipped — so
+**Then recover what came after the dump.** As `exedev`, `$W ingest
+backfill-snapshots` and `$W ingest backfill-diffs` re-ingest every page the
+archive holds that the dump doesn't — idempotent, duplicates are skipped — so
 scraped records are lost only back to the archive's last run. Address
 validations since the dump are lost; `backfill-addresses` re-runs them at the
-usual quota cost.
+usual quota cost. Then deploy, which migrates a schema behind the release, and
+start the web app, then the timers.
 
-### The archive
+**To look at a dump without touching `wslcb`:** `ops restore --object KEY
+--download-only DIR`, or `--into` an empty scratch database (`--help`).
+`ops restore-archive --prefix HOST --into DIR [--path SUBTREE]` does the same
+for files. Both take the key and buckets from the environment (`.env.example`).
+
+### The last sync before a move
+
+The nightly archive leaves out files changed in the last 10 minutes, and
+`remediation-backups/` files changed in the last day. Once every writer has
+stopped, and **before** the last backup:
 
 ```bash
-$W ops restore-archive --prefix wslcb-licensing-tracker --into /root/data-restore [--path wslcb/licensinginfo/2026]
+sudo $W ops rebuild-sync
 ```
 
-Files land at their `data/`-relative paths under a private directory, `0600`,
-md5-checked, never over an existing file. Move them into
-`/var/lib/wslcb-licensing-tracker/data/` as `exedev`
-(`chown -R exedev:exedev`, `0644`/`0755`), never over a live file: the archive
-is only ever *added* to.
+It ships them all, then compares every file with the bucket's md5, and exits
+non-zero if one is left behind. It refuses while a task unit, or a timer that
+starts one, is active; the backup's timer may stay on. **Never run it on a host
+that is still writing:** the archive never overwrites, so a file shipped
+half-written stays that way. It lists the files that are in no backup, which are
+the loose ones at the top of `data/`.
 
 ## Drill
 
-Quarterly, and after any change to `backup.py`, `restore.py` or the unit. Into
-a scratch database, never `wslcb`. As root, with *Restore*'s `W` and exports:
-
-```bash
-sudo -u postgres createdb -O wslcb wslcb_drill
-$W ops restore --latest --prefix wslcb-licensing-tracker --into wslcb_drill --run-as postgres
-CO_WSLCB_LICENSING_TRACKER_DATABASE_URL="$(sed -n 's|^CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=\(.*\)/wslcb$|\1/wslcb_drill|p' /etc/wslcb-licensing-tracker/.env)" \
-    $W db check
-$W ops restore-archive --prefix wslcb-licensing-tracker --into /root/drill-data --path remediation-backups
-sudo -u postgres dropdb wslcb_drill; rm -r /root/drill-data
-```
-
-plus go/no-go 1 and 2 above against `wslcb_drill`. The restored
-`remediation-backups/` lacks any file the last run found under a day old
-(#273) — up to two days after a pass; that run's `archive.unsettled` counts
-them, so a gap there is expected, not lost. Record the date, object,
-timings and anything that surprised you in `RECOVERY-REHEARSALS.md`. Every test
-run also rehearses a real `pg_dump` → fake bucket → `pg_restore` round trip
-(`tests/test_backup_restore_rehearsal.py`; needs `…_TEST_DATABASE_URL`).
+Quarterly, and after any change to `backup.py`, `restore.py`, `rebuild.py` or
+the unit: [`RECOVERY-REHEARSALS.md`](RECOVERY-REHEARSALS.md#drill).

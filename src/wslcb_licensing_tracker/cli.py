@@ -8,7 +8,7 @@ All operational commands are exposed as click subcommands grouped by domain:
 - ``db``: check, rebuild-links, cleanup-redundant, reprocess-endorsements, reprocess-entities,
   reclassify-entities, relink-entities, ignore-jev, classify-entities
 - ``admin``: add-user, list-users, remove-user
-- ``ops``: backup, restore, restore-archive
+- ``ops``: backup, restore, restore-archive, rebuild-restore, rebuild-sync, rebuild-check
 
 Top-level aliases exist for backward compatibility with the systemd
 ``wslcb-licensing-tracker-task@%i`` template (which passes a single token).  Both forms
@@ -39,6 +39,9 @@ Usage::
     wslcb ops backup                   # nightly dump + data archive to GCS (#185; the timer's job)
     wslcb ops restore --list           # dumps in the backup bucket (docs/RECOVERY.md)
     wslcb ops restore-archive --prefix HOST --into DIR  # data/ files back from the archive
+    wslcb ops rebuild-restore --object KEY  # roles, database and data/ files, in one command (#381)
+    wslcb ops rebuild-sync             # ship the files the nightly archive still holds back
+    wslcb ops rebuild-check --prefix HOST  # exit 0 when the restored host is sound
 
 Uses PostgreSQL via SQLAlchemy async engine (Phase 6 migration, #94).
 """
@@ -50,7 +53,8 @@ import socket
 import subprocess
 import sys
 import tempfile
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import click
@@ -1316,7 +1320,7 @@ def restore_cmd(  # noqa: PLR0913 — one click option each
         click.echo(f"restore failed: {error}", err=True)
         sys.exit(1)
     click.echo(f"restored gs://{bucket}/{key} into {target}")
-    click.echo("next: the go/no-go gates in docs/RECOVERY.md")
+    click.echo("next: compare it with the dump (docs/RECOVERY-REHEARSALS.md, Drill)")
 
 
 @ops.command("restore-archive")
@@ -1348,6 +1352,112 @@ def restore_archive(prefix: str, into: Path, subtree: str, bucket: str) -> None:
         click.echo(f"restore failed: {error}", err=True)
         sys.exit(1)
     click.echo(f"restored {count} file(s) into {into}")
+
+
+def _rebuild():  # noqa: ANN202 — returns the module
+    """The rebuild module, imported on use, as :func:`_restore`'s is; root only.
+
+    The key is root's alone, and the restore becomes ``postgres`` and the data
+    directory's owner by turns.
+    """
+    logging.getLogger("alembic").setLevel(logging.WARNING)  # it announces each plugin at INFO
+    from . import rebuild  # noqa: PLC0415 — see _restore()
+
+    if os.geteuid() != 0:
+        msg = f"run it as root: sudo --preserve-env={rebuild.OBJECTS_ENV} …"
+        raise click.ClickException(msg)
+    return rebuild
+
+
+@contextmanager
+def _reported(what: str, ours: type[Exception]) -> Iterator[None]:
+    """One sentence and exit 1 for every failure, whatever raised it."""
+    try:
+        yield
+    except Exception as exc:  # noqa: BLE001 — reported, then exit 1
+        error = str(exc) if isinstance(exc, ours) else f"{type(exc).__name__}: {exc}"
+        logger.error("%s failed: %s", what, error)  # noqa: TRY400 — one sentence, no traceback
+        click.echo(f"{what} failed: {error}", err=True)
+        sys.exit(1)
+
+
+_etc_option = click.option(
+    "--etc",
+    type=click.Path(path_type=Path),
+    default=Path("/etc/wslcb-licensing-tracker"),
+    show_default=True,
+    help="Where .env, backup.env and the bucket key are.",
+)
+_port_option = click.option(
+    "--port",
+    type=int,
+    help="A scratch cluster's port, with --data-dir. Default: the installed one.",
+)
+_data_dir_option = click.option(
+    "--data-dir",
+    type=click.Path(path_type=Path),
+    help="A scratch data directory, with --port. Default: the installed one.",
+)
+
+
+@ops.command("rebuild-restore")
+@click.option("--object", "key", metavar="KEY", help="The dump, by hand. A move names it itself.")
+@_port_option
+@_data_dir_option
+@_etc_option
+def rebuild_restore(key: str | None, port: int | None, data_dir: Path | None, etc: Path) -> None:
+    """Restore the roles, the database and the data/ files: one command, run as root (#381).
+
+    DROPS the target database first. Refuses while anything is connected to it,
+    and, on the installed target, while a unit that uses it is running. The dump
+    is the one REBUILD_OBJECTS or --object names, never the latest. Can run again.
+    """
+    rebuild = _rebuild()
+    with _reported("rebuild-restore", rebuild.RebuildError):
+        chosen = rebuild.choose_object(key, rebuild.objects_of_the_move())
+        installed = rebuild.read_installed(etc)
+        target = rebuild.resolve_target(installed, port=port, data_dir=data_dir)
+        rebuild.restore(target, key=chosen, client=installed.client(), say=click.echo)
+    click.echo("next: rebuild-check")
+
+
+@ops.command("rebuild-sync")
+@_etc_option
+def rebuild_sync(etc: Path) -> None:
+    """Ship every archived file, however fresh, and fail if one is left behind (#381).
+
+    For a move, once every writer has stopped, before the last backup. Run as root.
+    """
+    rebuild = _rebuild()
+    with _reported("rebuild-sync", rebuild.RebuildError):
+        installed = rebuild.read_installed(etc)
+        result = rebuild.sync(installed, client=installed.client(), host=socket.gethostname())
+    click.echo(f"shipped {result.uploaded} file(s); all {result.verified} are in the archive")
+    for name in result.out_of_scope:
+        click.echo(f"in no backup: {name}")
+
+
+@ops.command("rebuild-check")
+@click.option("--prefix", metavar="HOST", required=True, help="Whose archive the files came from.")
+@_port_option
+@_data_dir_option
+@_etc_option
+def rebuild_check(prefix: str, port: int | None, data_dir: Path | None, etc: Path) -> None:
+    """Exit 0 when a restored host is sound: roles, ownership, schema, tables, files (#381).
+
+    Reads only, and stays true once the host has written more. Run as root, for
+    the bucket key.
+    """
+    rebuild = _rebuild()
+    with _reported("rebuild-check", rebuild.RebuildError):
+        installed = rebuild.read_installed(etc)
+        target = rebuild.resolve_target(installed, port=port, data_dir=data_dir)
+        problems = rebuild.check(target, client=installed.client(), prefix=prefix)
+    for problem in problems:
+        click.echo(problem, err=True)
+    if problems:
+        sys.exit(1)
+    click.echo(f"sound: {target.database} on port {target.port}, files in {target.data_dir}")
 
 
 # ---------------------------------------------------------------------------

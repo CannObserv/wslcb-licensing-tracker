@@ -43,6 +43,11 @@ Set `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL` for that verify run: unset, `alemb
 deploy's `migrate` hook ([`DEPLOYMENT.md`](DEPLOYMENT.md#releases)): upgraded
 when behind, left alone when ahead, since migrations are expand-only.
 
+**Nothing newer than Postgres 16,** 17's features included, until the move to a
+new VM (#362) is done and the old VM is deleted. The new one runs 18, and going
+back means loading into 16. CI and the test database are on 16, so a newer
+feature fails there.
+
 **Not to be confused with** `data_migration.py`, the run-once *data* migration
 framework (#85). That one reshapes rows, tracks its own completion, and is
 independent of the Alembic schema chain.
