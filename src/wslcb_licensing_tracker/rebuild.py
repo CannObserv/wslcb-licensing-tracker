@@ -824,7 +824,7 @@ def _restore_held(  # noqa: PLR0913
 
     paths = _source_paths(target, **pg)
     if any(path.startswith(f"{REPLAY_SUBDIR}/") for path in missing_files(paths, target.data_dir)):
-        say("regenerating the replay extracts, which no backup holds: about 45 minutes")
+        say("regenerating the replay extracts, which no backup holds: about 35 minutes")
         regenerate_extracts(target, runner=runner)
         vacuum_analyze(target, **pg)  # it rewrote a row for each extract
         say("replay extracts regenerated")
