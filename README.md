@@ -16,7 +16,7 @@ A project of [Cannabis Observer](https://cannabis.observer/) 🌱🏛️🔍
 - **Address standardization** — raw business addresses are parsed into structured components (street, suite, city, state, ZIP) via an external validation API, fixing ~6% of records with mis-parsed cities
 - **Filterable results** by record type, application type, endorsement, state, city, and date range
 - **Record detail pages** with related records for the same license number
-- **CSV export** of any search result set
+- **CSV export** of any search result set, for admins; a setting opens it to everyone (off by default)
 - **Historical archive** — the source only shows 30 days, but the database retains all data
 - **License transfer tracking** — ASSUMPTION records capture both seller and buyer business names and applicants
 - **Location change tracking** — CHANGE OF LOCATION records capture both previous and new business addresses
@@ -518,11 +518,11 @@ Archived HTML snapshots and other persistent data are stored under `CO_WSLCB_LIC
 |---|---|
 | `GET /api/v1/cities` | JSON list of cities for a given state (query param `state`) |
 | `GET /api/v1/stats` | JSON aggregate statistics |
-| `GET /api/v1/export` | Streaming CSV export (same query params as `/search`) |
+| `GET /api/v1/export` | Streaming CSV export (same query params as `/search`). Admins only: 404 to anyone else unless `CO_WSLCB_LICENSING_TRACKER_ENABLE_PUBLIC_CSV_EXPORT` is on (#377) |
 | `GET /api/v1/health` | Liveness — 200 OK or 503 when the DB is unavailable; `data.scrape` reports scrape freshness but never fails it (#197) |
 | `GET /api/v1/health/ingest` | Data freshness — 503 when the last successful scrape is over 26 h old or there has never been one, for external uptime checks |
 
-All `/api/v1/` responses use a consistent JSON envelope: `{"ok": bool, "message": "...", "data": ...}`. The CSV export endpoint is exempt and returns a raw `StreamingResponse`.
+All `/api/v1/` responses use a consistent JSON envelope: `{"ok": bool, "message": "...", "data": ...}`. The CSV export endpoint is exempt: it returns raw CSV, or the site's HTML 404 page to a caller who may not export.
 
 ### Admin Routes (`/admin/`)
 

@@ -6,6 +6,8 @@ refuses to ship, when it checks in. Whether a real ``pg_dump`` round-trips is
 """
 
 import os
+import re
+import shutil
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -14,7 +16,9 @@ import pytest
 from gcs_fakes import FakeBucket, FakeClient, b64_md5
 
 from wslcb_licensing_tracker.config import ENV_PREFIX
+from wslcb_licensing_tracker.log_config import build_json_formatter
 
+KNOB = Path(__file__).resolve().parents[1] / ".skills" / "patching-hosts"
 BUCKET = "co-gcs-wslcb-backup"
 ARCHIVE = "co-gcs-wslcb-archive"
 HOST = "wslcb-licensing-tracker"
@@ -174,6 +178,26 @@ class TestDump:
         assert (
             summary["database"]["monthly"] == f"gs://{BUCKET}/monthly/{HOST}/20261009T151702Z.dump"
         )
+
+    def test_patching_reads_the_dumps_name_from_the_log(self, client, tmp_path, data_dir, caplog):
+        """The knob's ``object=`` finds the daily, as patching-hosts looks for it (#380).
+
+        Reworded, the message would match nothing until a patching run needed it.
+        """
+        caplog.set_level("INFO", logger="wslcb_licensing_tracker.backup")
+        _run(client, tmp_path, data_dir)
+        (record,) = [r for r in caplog.records if r.getMessage().startswith("Backup ok")]
+        line = build_json_formatter().format(record)  # as the unit writes it to the journal
+        (pattern,) = re.findall(r"^backup .* object=(\S+)$", KNOB.read_text(), re.MULTILINE)
+        bash = shutil.which("bash")
+        assert bash
+        found = subprocess.run(  # noqa: S603 - fixed argv
+            [bash, "-c", '[[ $1 =~ $2 ]] && printf %s "${BASH_REMATCH[1]}"', "_", line, pattern],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert found.stdout == f"daily/{HOST}/20261009T151702Z.dump"
 
     def test_no_second_monthly_in_a_month(self, client, buckets, tmp_path, data_dir):
         dumps, _ = buckets

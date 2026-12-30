@@ -32,7 +32,7 @@ from . import (
     admin_routes,
     api_routes,
 )
-from .admin_auth import AdminRedirectException, get_current_user
+from .admin_auth import AdminRedirectException, can_export_csv, get_current_user
 from .alias_review import links_detail
 from .classification_review import classification_detail
 from .config import get_build_id
@@ -289,18 +289,21 @@ async def search(  # noqa: PLR0913
 
     total_pages = max(1, (total + PER_PAGE - 1) // PER_PAGE)
 
-    # Build export URL with multi-value endorsement params.
-    base_params = [
-        ("q", q),
-        ("section_type", section_type),
-        ("application_type", application_type),
-        ("state", state),
-        ("city", city),
-        ("date_from", date_from),
-        ("date_to", date_to),
-        ("outcome_status", outcome_status),
-    ]
-    export_params = urlencode(base_params + [("endorsement", e) for e in endorsement])
+    # Build export URL with multi-value endorsement params; None hides the link.
+    export_url = None
+    if await can_export_csv(request):
+        base_params = [
+            ("q", q),
+            ("section_type", section_type),
+            ("application_type", application_type),
+            ("state", state),
+            ("city", city),
+            ("date_from", date_from),
+            ("date_to", date_to),
+            ("outcome_status", outcome_status),
+        ]
+        export_params = urlencode(base_params + [("endorsement", e) for e in endorsement])
+        export_url = f"/api/v1/export?{export_params}"
 
     ctx = {
         "request": request,
@@ -319,7 +322,7 @@ async def search(  # noqa: PLR0913
         "date_from": date_from,
         "date_to": date_to,
         "outcome_status": outcome_status,
-        "export_url": f"/api/v1/export?{export_params}",
+        "export_url": export_url,
     }
 
     if request.headers.get("HX-Request"):

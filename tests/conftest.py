@@ -134,6 +134,14 @@ def _no_live_jev(monkeypatch):
         monkeypatch.delenv(f"{ENV_PREFIX}{name}", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _default_csv_export(monkeypatch):
+    """Tests see the default, public export off (#377); those that need it on set it."""
+    from wslcb_licensing_tracker.config import ENABLE_PUBLIC_CSV_EXPORT_ENV
+
+    monkeypatch.delenv(ENABLE_PUBLIC_CSV_EXPORT_ENV, raising=False)
+
+
 @pytest.fixture
 def standard_new_application():
     """A plain NEW APPLICATION record (new_application section)."""

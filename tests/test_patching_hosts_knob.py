@@ -140,10 +140,21 @@ def test_cadence_is_stated_weekly(knob: dict) -> None:
     assert knob["cadence"]["line"] is not None, "cadence is the default, not stated"
 
 
-def test_datastore_names_every_cluster_database(knob: dict) -> None:
+def test_every_cluster_database_is_declared_or_excepted(knob: dict) -> None:
+    """A run dumps each declared database: pytest's scratch is excepted instead (#380).
+
+    One in neither list is a `database:` finding at the next probe.
+    """
     (store,) = knob["datastore"]
     assert store["unit"] == "postgresql@16-main"
-    assert set(store["databases"]) == {"wslcb", "wslcb_test"}
+    declared = set(store["databases"])
+    excepted = {
+        e["what"].removeprefix("database:")
+        for e in knob["exception"]
+        if e["what"].startswith("database:")
+    }
+    assert declared == {"wslcb"}
+    assert excepted == {"wslcb_test"}
 
 
 def test_inflight_counts_running_oneshot_tasks(knob: dict) -> None:
@@ -192,8 +203,7 @@ def _backup_covers() -> tuple[list[str], str]:
 def test_backup_regime_covers_what_the_unit_dumps(knob: dict) -> None:
     """#185's nightly backup stands in for the databases it dumps, no others (#220, #237).
 
-    `wslcb_test` (pytest scratch) is left to the recovery point's own dump. The
-    line must name the databases, or patching-hosts refuses it (skills#480).
+    The line must name the databases, or patching-hosts refuses it (skills#480).
     """
     (backup,) = knob["backup"]
     assert backup["unit"] == BACKUP_UNIT.name

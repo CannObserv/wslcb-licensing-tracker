@@ -12,6 +12,7 @@ Regenerate after a template change::
 
 import copy
 import json
+import os
 import sys
 from contextlib import ExitStack
 from pathlib import Path
@@ -20,6 +21,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from fastapi.testclient import TestClient
 
 from wslcb_licensing_tracker.app import app, templates
+from wslcb_licensing_tracker.config import ENABLE_PUBLIC_CSV_EXPORT_ENV
 
 from ._support import stamped_engine
 
@@ -120,7 +122,8 @@ async def _search_records(_conn, *, query, **_kwargs):
     if query == "paging":
         return [copy.deepcopy(PAGED_RECORD)], 60
     # One hit, no rows: the results partial then shows its export link, whose
-    # query string echoes every filter the server saw.
+    # query string echoes every filter the server saw. render_all() makes export
+    # public, or these signed-out pages would have no link (#377).
     return [], 1
 
 
@@ -161,6 +164,7 @@ def render_all() -> dict[str, str]:
         ]:
             stack.enter_context(patch(target, new=new))
         stack.enter_context(patch.dict(templates.env.globals, {"build_id": BUILD_ID}))
+        stack.enter_context(patch.dict(os.environ, {ENABLE_PUBLIC_CSV_EXPORT_ENV: "true"}))
         client = TestClient(app)
         for stem, url, hx in CASES:
             resp = client.get(url, headers={"HX-Request": "true"} if hx else {})

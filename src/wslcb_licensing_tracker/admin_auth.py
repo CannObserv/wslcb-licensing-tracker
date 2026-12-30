@@ -9,6 +9,7 @@ Public API
 ----------
 - :func:`require_admin` — FastAPI dependency that enforces admin access.
 - :func:`get_current_user` — non-enforcing version for conditional UI.
+- :func:`can_export_csv` — whether this caller may export CSV (#377).
 - :class:`AdminRedirectException` — raised by :func:`require_admin` when no
   credentials are present; handled by the app-level exception handler.
 """
@@ -18,7 +19,7 @@ import logging
 from fastapi import HTTPException, Request
 from sqlalchemy import text
 
-from .config import ADMIN_DEV_EMAIL_ENV, ADMIN_DEV_USERID_ENV, env
+from .config import ADMIN_DEV_EMAIL_ENV, ADMIN_DEV_USERID_ENV, env, is_csv_export_public
 from .engine import get_db
 
 logger = logging.getLogger(__name__)
@@ -95,6 +96,14 @@ async def get_current_user(request: Request) -> dict | None:
 
     request.state.current_user = admin
     return admin
+
+
+async def can_export_csv(request: Request) -> bool:
+    """Whether this caller may export CSV: an admin always, others while it is public (#377).
+
+    Decides both the endpoint and the link to it, so the two can't disagree.
+    """
+    return is_csv_export_public() or await get_current_user(request) is not None
 
 
 async def require_admin(request: Request) -> dict:
