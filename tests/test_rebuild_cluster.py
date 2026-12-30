@@ -92,13 +92,23 @@ async def _seed(url) -> None:
         await engine.dispose()
 
 
+ROLE_IDS = "SELECT oid FROM pg_roles WHERE rolname LIKE 'wslcb%' ORDER BY rolname"
+
+
 @pytest.fixture(scope="module")
-def shipped(tmp_path_factory):
+def old_role_ids():
+    """The two roles' ids on the old VM, once ``shipped`` has made them."""
+    return []
+
+
+@pytest.fixture(scope="module")
+def shipped(tmp_path_factory, old_role_ids):
     """``(client, key)``: the old VM's last backup, in a bucket."""
     root = tmp_path_factory.mktemp("old-vm")
     with cluster(root) as old:
         target = _target(root / "host", old)
         rebuild.ensure_roles(target, run_as=None, runner=subprocess.run)
+        old_role_ids += old.run(ROLE_IDS).split()
         old.run("CREATE DATABASE wslcb OWNER wslcb")
         old.run("ALTER DATABASE wslcb SET work_mem = '5MB'")
         url = target.url.render_as_string(hide_password=False)
@@ -133,6 +143,8 @@ def shipped(tmp_path_factory):
 def new_vm(tmp_path_factory):
     root = tmp_path_factory.mktemp("new-vm")
     with cluster(root) as new:
+        for other in ("other_a", "other_b"):  # so the ids differ from the old VM's
+            new.run(f"CREATE ROLE {other}")
         yield new, _target(root / "host", new)
 
 
@@ -223,6 +235,13 @@ def test_twice_in_a_row_the_database_is_the_old_vms(restored, shipped):
         )
         == "t"
     )
+
+
+def test_sound_though_the_roles_have_other_ids(restored, old_role_ids):
+    """``restored`` has run the check: it compares names, never ids."""
+    server, _ = restored
+    assert len(old_role_ids) == 2
+    assert not set(old_role_ids) & set(server.run(ROLE_IDS).split())
 
 
 @pytest.mark.parametrize(
