@@ -384,6 +384,12 @@ class TestRestoreFiles:
         with pytest.raises(RebuildError, match="doesn't exist"):
             rebuild.restore_files(client, "archive", HOST, tmp_path / "nope")
 
+    def test_the_data_directory_cant_be_roots(self, client, archive):
+        """The files would be root's too, and the app couldn't write beside them."""
+        archive.put(f"{HOST}/remediation-backups/a", b"a")
+        with pytest.raises(RebuildError, match="owned by root"):
+            rebuild.restore_files(client, "archive", HOST, Path("/usr"))
+
 
 class TestSync:
     @pytest.fixture

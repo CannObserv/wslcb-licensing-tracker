@@ -662,7 +662,11 @@ def _require_data_dir(data_dir: Path) -> os.stat_result:
     if not data_dir.is_dir():
         msg = f"{data_dir} doesn't exist; create it first, owned by the app's user (README.md)"
         raise RebuildError(msg)
-    return data_dir.stat()
+    owner = data_dir.stat()
+    if owner.st_uid == 0:
+        msg = f"{data_dir} is owned by root; it must be the app's user's (README.md)"
+        raise RebuildError(msg)
+    return owner
 
 
 def restore_files(client: storage.Client, bucket: str, prefix: str, data_dir: Path) -> FilesResult:
