@@ -315,7 +315,7 @@ def resolve_target(
             raise RebuildError(msg)
     return Target(
         url=installed.url.set(port=port) if scratch else installed.url,
-        data_dir=data_dir if scratch else installed.data_dir,
+        data_dir=data_dir.absolute() if scratch else installed.data_dir,
         installed=not scratch,
         dump_bucket=installed.dump_bucket,
         archive_bucket=installed.archive_bucket,

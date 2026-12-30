@@ -146,6 +146,12 @@ class TestTarget:
         with pytest.raises(RebuildError, match="--port"):
             rebuild.resolve_target(installed, port=None, data_dir=scratch)
 
+    def test_a_relative_data_directory_is_the_callers(self, installed, tmp_path, monkeypatch):
+        """The extracts are generated from another working directory."""
+        monkeypatch.chdir(tmp_path)
+        target = rebuild.resolve_target(installed, port=5433, data_dir=Path("scratch"))
+        assert target.data_dir == tmp_path / "scratch"
+
     def test_a_scratch_target_shares_nothing_with_the_installed_one(
         self, installed, data_dir, tmp_path
     ):
