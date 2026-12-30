@@ -274,6 +274,24 @@ def test_the_check_notices_the_wrong_password_and_doesnt_print_it(restored, ship
     assert _problems(shipped, target) == []
 
 
+def test_the_password_reaches_neither_the_servers_log_nor_ours(restored, shipped):
+    """With every statement logged, as an operator might have it."""
+    server, target = restored
+    server.run("ALTER SYSTEM SET log_statement = 'all'")
+    server.run("SELECT pg_reload_conf()")
+    try:
+        said = []
+        _restore(shipped, target, say=said.append)
+        log = server.log.read_text()
+    finally:
+        server.run("ALTER SYSTEM RESET log_statement")
+        server.run("SELECT pg_reload_conf()")
+    assert "CREATE DATABASE wslcb" in log  # it does log what the restore ran
+    for secret in (PASSWORD, "s3cr3t", "SCRAM-SHA-256"):
+        assert secret not in log
+        assert secret not in repr(said)
+
+
 def test_the_check_notices_an_empty_table_and_an_older_schema(restored, shipped):
     server, target = restored
     server.run("TRUNCATE record_sources", "wslcb")

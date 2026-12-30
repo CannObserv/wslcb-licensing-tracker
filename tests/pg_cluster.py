@@ -49,6 +49,7 @@ class Cluster:
 
     socket_dir: str
     port: int
+    log: Path
 
     def run(self, sql: str, database: str = "postgres") -> str:
         """One statement as the superuser; its stdout."""
@@ -113,6 +114,6 @@ def cluster(root: Path) -> Iterator[Cluster]:
         log = root / "postgres.log"
         subprocess.run([*pg_ctl, f"--log={log}", "start"], check=True, capture_output=True, env=env)  # noqa: S603
         try:
-            yield Cluster(socket_dir, port)
+            yield Cluster(socket_dir, port, log)
         finally:
             subprocess.run([*pg_ctl, "-m", "immediate", "stop"], check=False, capture_output=True)  # noqa: S603

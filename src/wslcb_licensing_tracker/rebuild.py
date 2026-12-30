@@ -864,7 +864,7 @@ def sync(
     """
     runner = runner if runner is not None else subprocess.run
     if units := active_units(NOT_WRITERS, runner=runner):
-        msg = f"these can still write under data/; stop them first: {', '.join(units)}"
+        msg = f"something may still be writing; stop these first: {', '.join(units)}"
         raise RebuildError(msg)
     data_dir = installed.data_dir
     if not archive_candidates(data_dir):

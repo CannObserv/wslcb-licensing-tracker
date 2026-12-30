@@ -1370,13 +1370,12 @@ def _rebuild():  # noqa: ANN202 — returns the module
 
 
 @contextmanager
-def _reported(what: str) -> Iterator[None]:
+def _reported(what: str, ours: type[Exception]) -> Iterator[None]:
     """One sentence and exit 1 for every failure, whatever raised it."""
     try:
         yield
     except Exception as exc:  # noqa: BLE001 — reported, then exit 1
-        ours = type(exc).__name__ in ("RebuildError", "RestoreError")
-        error = str(exc) if ours else f"{type(exc).__name__}: {exc}"
+        error = str(exc) if isinstance(exc, ours) else f"{type(exc).__name__}: {exc}"
         logger.error("%s failed: %s", what, error)  # noqa: TRY400 — one sentence, no traceback
         click.echo(f"{what} failed: {error}", err=True)
         sys.exit(1)
@@ -1414,7 +1413,7 @@ def rebuild_restore(key: str | None, port: int | None, data_dir: Path | None, et
     is the one REBUILD_OBJECTS or --object names, never the latest. Can run again.
     """
     rebuild = _rebuild()
-    with _reported("rebuild-restore"):
+    with _reported("rebuild-restore", rebuild.RebuildError):
         chosen = rebuild.choose_object(key, rebuild.objects_of_the_move())
         installed = rebuild.read_installed(etc)
         target = rebuild.resolve_target(installed, port=port, data_dir=data_dir)
@@ -1430,7 +1429,7 @@ def rebuild_sync(etc: Path) -> None:
     For a move, once every writer has stopped, before the last backup. Run as root.
     """
     rebuild = _rebuild()
-    with _reported("rebuild-sync"):
+    with _reported("rebuild-sync", rebuild.RebuildError):
         installed = rebuild.read_installed(etc)
         result = rebuild.sync(installed, client=installed.client(), host=socket.gethostname())
     click.echo(f"shipped {result.uploaded} file(s); all {result.verified} are in the archive")
@@ -1450,7 +1449,7 @@ def rebuild_check(prefix: str, port: int | None, data_dir: Path | None, etc: Pat
     the bucket key.
     """
     rebuild = _rebuild()
-    with _reported("rebuild-check"):
+    with _reported("rebuild-check", rebuild.RebuildError):
         installed = rebuild.read_installed(etc)
         target = rebuild.resolve_target(installed, port=port, data_dir=data_dir)
         problems = rebuild.check(target, client=installed.client(), prefix=prefix)

@@ -92,8 +92,9 @@ exception purged:nginx 2027-04-29 shipped by the exe.dev image and never used he
 
 # The timers' services run `python -m wslcb_licensing_tracker.cli <task>`,
 # which the restarter scan can't follow. None starts or restarts a service:
-# src/ calls no systemctl. Their only subprocess is pg_dump (backup). Tests
-# keep src/ free of systemctl (#238) and the straggler job free of any
+# src/ calls systemctl only to list units, in rebuild.py, which no timer runs
+# (#381). Their only subprocess is pg_dump (backup). Tests keep src/ to that
+# one call (#238) and the straggler job free of any
 # subprocess (#200). One line per instance: not-restarter takes no glob.
 exception not-restarter:wslcb-licensing-tracker-task@scrape.service 2027-04-29 the scrape (or relay import) writes the database and data/; it starts and restarts no service
 exception not-restarter:wslcb-licensing-tracker-task@renew-addresses.service 2027-04-29 address renewal calls the validator API and writes the database; it starts and restarts no service

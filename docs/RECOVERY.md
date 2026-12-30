@@ -291,11 +291,11 @@ One command, for a real recovery and for a move to a new VM (#381). It
 3. brings back every archived file missing from `data/`, as that directory's owner;
 4. regenerates `licensinginfo-replay/`, which no backup takes, if any of it is missing.
 
-It can run again, over a finished restore or a failed one. Timings from the
-trial are in [`RECOVERY-REHEARSALS.md`](RECOVERY-REHEARSALS.md): the first run on
-an empty host is about TOTAL, most of it step 4, and a second one about AGAIN.
-In a real recovery the app can serve as soon as the `files:` line prints. Only
-the source viewer needs step 4.
+It can run again, over a finished restore or a failed one. The first run on an
+empty host took 44 minutes: about 9 to the `files:` line, the rest step 4. The
+second, with the files there, took 25 seconds (2026-12-30,
+[`RECOVERY-REHEARSALS.md`](RECOVERY-REHEARSALS.md)). In a real recovery the app
+can serve once the `files:` line prints: only the source viewer needs step 4.
 
 **First:** the three files under `/etc/wslcb-licensing-tracker` (*Step 0*: `.env`,
 `backup.env`, `co-wslcb-backup.json`), the data directory (README's `install -d`)
@@ -330,9 +330,11 @@ the dump in `REBUILD_OBJECTS`, which `sudo` drops unless told otherwise:
 - the dump is of another database, or fails its sha256 or the read-through.
 
 **If it fails after that,** the database may be partly loaded (`--create` can't
-be one transaction). Fix the cause and run it again. A file that is already
-there with other bytes is reported, never replaced: see *When the archive
-reports `differs`* above.
+be one transaction). Fix the cause and run it again. After a killed run,
+`pg_restore` goes on for some seconds and holds its connection, so the next run
+refuses until it ends; the killed run's dump stays in `/tmp/wslcb-rebuild-*`,
+root's alone, to be deleted. A file that is already there with other bytes is
+reported, never replaced: see *When the archive reports `differs`* above.
 
 **`rebuild-check`** tests what stays true once the host has written more: both
 roles and their attributes, `wslcb`'s login with the password in `.env`, the
@@ -379,7 +381,8 @@ Quarterly, and after any change to `backup.py`, `restore.py`, `rebuild.py` or
 the unit. The real command, into a scratch cluster on its own port with a data
 directory of its own, never the installed ones: roles belong to a whole cluster,
 so a scratch database beside `wslcb` won't do. Outside the quiet ranges
-(`.skills/patching-hosts`), with small memory settings, as there's no swap:
+(`.skills/patching-hosts`), with small memory settings, as there's no swap. The
+first run takes about 1.2 GB of memory at its peak, and 2 GB of disk:
 
 ```bash
 sudo pg_createcluster 16 drill --port 5433 --start-conf=manual -o shared_buffers=32MB \
