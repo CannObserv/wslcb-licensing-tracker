@@ -191,7 +191,7 @@ Dated analyses go under `docs/research/`, `docs/plans/`, or `docs/specs/`, which
 - [`docs/LOGGING.md`](docs/LOGGING.md) — uvicorn log routing (#162, #163)
 - [`docs/PATCHING.md`](docs/PATCHING.md) — OS patching: knob, needrestart, Node.js
 - [`docs/RELAY.md`](docs/RELAY.md) — relayed scrape while WSLCB blocks the host (#198/#201): Mac LaunchAgent install, monitoring, retirement
-- [`docs/RECOVERY.md`](docs/RECOVERY.md) — nightly GCS backup (DB + `data/` archive), restore, drills; log in [`docs/RECOVERY-REHEARSALS.md`](docs/RECOVERY-REHEARSALS.md)
+- [`docs/RECOVERY.md`](docs/RECOVERY.md) — nightly GCS backup (DB + `data/` archive), restore; drills + log in [`docs/RECOVERY-REHEARSALS.md`](docs/RECOVERY-REHEARSALS.md)
 - [`docs/SCHEMA.md`](docs/SCHEMA.md) — table/column reference; entity tables in [`docs/SCHEMA-ENTITIES.md`](docs/SCHEMA-ENTITIES.md)
 - [`docs/ENTITY_ALIASES.md`](docs/ENTITY_ALIASES.md), [`docs/COUPLE_SPLITS.md`](docs/COUPLE_SPLITS.md), [`docs/TOMBSTONES.md`](docs/TOMBSTONES.md) — entity aliases, couple verdicts, tombstones
 - [`docs/MIGRATIONS.md`](docs/MIGRATIONS.md) — Alembic chain, revision history, adding a migration

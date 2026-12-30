@@ -382,8 +382,8 @@ wslcb-licensing-tracker/
     ├── MONITORING.md        # co-status dead-man check-ins: backup + scrape monitors, scrape drop-in install (#196)
     ├── PATCHING.md          # patching-hosts run: knob, needrestart list mode, NodeSource Node.js, GitHub CLI (#192, #239, #292)
     ├── RELAY.md             # Relayed scrape during the WSLCB block: VM + Mac install, monitoring (#201)
-    ├── RECOVERY.md          # Nightly GCS backup, restore, drills (#185)
-    ├── RECOVERY-REHEARSALS.md # Dated backup drills and what each proved (#185)
+    ├── RECOVERY.md          # Nightly GCS backup, restore, a move's last sync (#185, #381)
+    ├── RECOVERY-REHEARSALS.md # The quarterly drill, and a dated log of what each proved (#185)
     ├── SCHEMA.md            # Table/column reference; entity tables in SCHEMA-ENTITIES.md
     ├── SCHEMA-ENTITIES.md   # Entity-table columns and rules, split from SCHEMA.md (#271)
     ├── SKILLS.md            # AI agent skill inventory and trigger phrases
@@ -696,7 +696,8 @@ Safe to re-run at any time. Address validation is deferred; run `wslcb ingest ba
 
 Nightly, `wslcb-licensing-tracker-backup.timer` dumps the database and mirrors the frozen source
 files under `data/` to two GCS buckets, create-only, with a co-status dead-man
-check-in (#185). Install, restore and drills: [`docs/RECOVERY.md`](docs/RECOVERY.md).
+check-in (#185). Install and restore:
+[`docs/RECOVERY.md`](docs/RECOVERY.md); drills: [`docs/RECOVERY-REHEARSALS.md`](docs/RECOVERY-REHEARSALS.md).
 
 ```bash
 wslcb ops restore --list                                   # dumps, both tiers

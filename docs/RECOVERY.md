@@ -2,8 +2,8 @@
 
 The nightly backup and the runbook around it. The pattern is the cohort's —
 CannObserv/broker#4, watcher#296 D8/D9, watcher#297 — ported from watcher's
-code; where this repo departs, the reason is stated. Dated drill results go in
-[`RECOVERY-REHEARSALS.md`](RECOVERY-REHEARSALS.md).
+code; where this repo departs, the reason is stated. The drill, and its dated
+results, are in [`RECOVERY-REHEARSALS.md`](RECOVERY-REHEARSALS.md).
 
 ## What is backed up
 
@@ -379,38 +379,4 @@ the loose ones at the top of `data/`.
 ## Drill
 
 Quarterly, and after any change to `backup.py`, `restore.py`, `rebuild.py` or
-the unit. The real command, into a scratch cluster on its own port with a data
-directory of its own, never the installed ones: roles belong to a whole cluster,
-so a scratch database beside `wslcb` won't do. Outside the quiet ranges
-(`.skills/patching-hosts`), with small memory settings, as there's no swap. The
-first run takes about 1.2 GB of memory at its peak, and 2 GB of disk:
-
-```bash
-sudo pg_createcluster 16 drill --port 5433 --start-conf=manual -o shared_buffers=32MB \
-    -o maintenance_work_mem=32MB -o max_connections=20 -o max_wal_size=256MB
-sudo pg_ctlcluster 16 drill start
-sudo install -d -o exedev -g exedev /var/tmp/wslcb-drill
-SCRATCH="--port 5433 --data-dir /var/tmp/wslcb-drill"
-for run in 1 2; do     # the second over the first, as at a cutover
-    sudo $W ops rebuild-restore --object daily/wslcb-licensing-tracker/<stamp>.dump $SCRATCH
-    sudo $W ops rebuild-check --prefix wslcb-licensing-tracker $SCRATCH
-done
-```
-
-Then two checks `rebuild-check` leaves out, as they hold only until the next write:
-
-1. Row counts match the dump's own: `pg_restore --data-only -f - <dump> | awk
-   '/^COPY /{t=$2;n=0;next} /^\\\.$/{print t, n; next} {n++}'` against
-   `SELECT count(*)` per table.
-2. `db check` against the scratch cluster gives production's own result:
-
-```bash
-sudo bash -c 'CO_WSLCB_LICENSING_TRACKER_DATABASE_URL="$(sed -n "s|^CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=\(.*\)localhost/wslcb$|\1localhost:5433/wslcb|p" /etc/wslcb-licensing-tracker/.env)" \
-    /srv/wslcb-licensing-tracker/live/.venv/bin/wslcb db check'
-sudo pg_dropcluster --stop 16 drill; sudo rm -r /var/tmp/wslcb-drill
-```
-
-Record the date, object, timings and anything that surprised you in
-`RECOVERY-REHEARSALS.md`. Every test run also rehearses both a plain round trip
-(`tests/test_backup_restore_rehearsal.py`; needs `…_TEST_DATABASE_URL`) and
-these commands, against throwaway clusters (`tests/test_rebuild_cluster.py`).
+the unit: [`RECOVERY-REHEARSALS.md`](RECOVERY-REHEARSALS.md#drill).
