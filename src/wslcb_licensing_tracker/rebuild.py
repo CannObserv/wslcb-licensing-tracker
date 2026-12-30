@@ -149,7 +149,8 @@ _ROLE_ATTRIBUTES = (
 )
 _STAGING = ".rebuild-restore"
 _SCRAM_ITERATIONS = 4096
-_EXTRACTS_TIMEOUT_SECONDS = 3600
+#: Replaying 1,365 approvals diffs (2.8 GB unpacked) took 43 minutes in all (#154).
+_EXTRACTS_TIMEOUT_SECONDS = 3 * 3600
 #: How many files or units a message names.
 _NAMED = 5
 
@@ -647,16 +648,21 @@ def _install(blob: storage.Blob, path: Path, staging: Path, owner: os.stat_resul
     os.link(staged, path)
 
 
+def _require_data_dir(data_dir: Path) -> os.stat_result:
+    """The data directory's ``stat``: its owner is who every file is written for."""
+    if not data_dir.is_dir():
+        msg = f"{data_dir} doesn't exist; create it first, owned by the app's user (README.md)"
+        raise RebuildError(msg)
+    return data_dir.stat()
+
+
 def restore_files(client: storage.Client, bucket: str, prefix: str, data_dir: Path) -> FilesResult:
     """Bring back every archived file that isn't there, as the data directory's owner.
 
     A file that is there with other bytes is a failure, never an overwrite.
     One bad file doesn't stop the rest.
     """
-    if not data_dir.is_dir():
-        msg = f"{data_dir} doesn't exist; create it first, owned by the app's user (README.md)"
-        raise RebuildError(msg)
-    owner = data_dir.stat()
+    owner = _require_data_dir(data_dir)
     root = data_dir.resolve()
     listing = _archive_listing(client, bucket, prefix)
     if not listing:
@@ -772,9 +778,7 @@ def restore(  # noqa: PLR0913 — every collaborator is injectable for the tests
 
     refuse_running_units(target, runner=runner)
     refuse_connections(target, **pg)
-    if not target.data_dir.is_dir():
-        msg = f"{target.data_dir} doesn't exist; create it first, owned by the app's user"
-        raise RebuildError(msg)
+    _require_data_dir(target.data_dir)
     with tempfile.TemporaryDirectory(prefix="wslcb-rebuild-") as work:
         try:
             dump = fetch(client, target.dump_bucket, key, Path(work), runner=runner)
@@ -799,6 +803,7 @@ def restore(  # noqa: PLR0913 — every collaborator is injectable for the tests
 
     paths = _source_paths(target, **pg)
     if any(path.startswith(f"{REPLAY_SUBDIR}/") for path in missing_files(paths, target.data_dir)):
+        say("regenerating the replay extracts, which no backup holds: about 45 minutes")
         regenerate_extracts(target, runner=runner)
         vacuum_analyze(target, **pg)  # it rewrote a row for each extract
         say("replay extracts regenerated")

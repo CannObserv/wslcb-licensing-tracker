@@ -31,6 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 HOST = "old-vm"
 PASSWORD = "it's s3cr3t"  # noqa: S105 - a test's
 SNAPSHOT = "wslcb/licensinginfo/2025/2025_06_15/a.html.gz"
+EXTRACT = "wslcb/licensinginfo-replay/notifications/2025-06-15/tst001-new.html.gz"
 RECORD = {
     "section_type": "new_application",
     "record_date": "2025-06-15",
@@ -74,13 +75,18 @@ def _target(root: Path, server: Cluster) -> rebuild.Target:
 
 
 async def _seed(url) -> None:
-    from wslcb_licensing_tracker.db import SOURCE_TYPE_LIVE_SCRAPE, get_or_create_source
+    from wslcb_licensing_tracker.db import (
+        SOURCE_TYPE_CO_REPLAY,
+        SOURCE_TYPE_LIVE_SCRAPE,
+        get_or_create_source,
+    )
     from wslcb_licensing_tracker.pipeline import IngestOptions, ingest_record
 
     engine = create_async_engine(url)
     try:
         async with engine.begin() as conn:
             source_id = await get_or_create_source(conn, SOURCE_TYPE_LIVE_SCRAPE, SNAPSHOT)
+            await get_or_create_source(conn, SOURCE_TYPE_CO_REPLAY, EXTRACT)
             assert await ingest_record(conn, RECORD, IngestOptions(source_id=source_id))
     finally:
         await engine.dispose()
@@ -136,6 +142,21 @@ def expects_the_setting(monkeypatch):
     monkeypatch.setattr(
         rebuild, "EXPECTED_SETTINGS", frozenset({("wslcb", "(all roles)", "work_mem=5MB")})
     )
+
+
+@pytest.fixture(autouse=True)
+def generated(monkeypatch):
+    """Stand in for the replay generator, which needs years of diffs; count its runs."""
+    runs = []
+
+    def generate(target, **_kwargs):
+        runs.append(target)
+        path = target.data_dir / EXTRACT
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"extract")
+
+    monkeypatch.setattr(rebuild, "regenerate_extracts", generate)
+    return runs
 
 
 def _restore(shipped, target, **overrides):
@@ -260,6 +281,18 @@ def test_the_check_notices_an_empty_table_and_an_older_schema(restored, shipped)
     server.run("UPDATE alembic_version SET version_num = '0001'", "wslcb")
     (problem,) = _problems(shipped, target)
     assert "0001" in problem
+
+
+def test_the_extracts_no_backup_holds_are_regenerated_once(restored, shipped, generated):
+    """It takes most of an hour, so a cutover's restore can't repeat the rehearsal's."""
+    _, target = restored
+    (target.data_dir / EXTRACT).unlink()
+    assert any("source rows have no file" in problem for problem in _problems(shipped, target))
+    generated.clear()
+    _restore(shipped, target)
+    _restore(shipped, target)
+    assert len(generated) == 1
+    assert _problems(shipped, target) == []
 
 
 def test_the_check_notices_a_shipped_file_that_didnt_arrive(restored, shipped):

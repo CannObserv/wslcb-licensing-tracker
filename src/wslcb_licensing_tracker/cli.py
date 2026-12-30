@@ -1360,6 +1360,7 @@ def _rebuild():  # noqa: ANN202 — returns the module
     The key is root's alone, and the restore becomes ``postgres`` and the data
     directory's owner by turns.
     """
+    logging.getLogger("alembic").setLevel(logging.WARNING)  # it announces each plugin at INFO
     from . import rebuild  # noqa: PLC0415 — see _restore()
 
     if os.geteuid() != 0:
