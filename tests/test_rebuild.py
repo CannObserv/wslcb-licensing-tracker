@@ -129,6 +129,15 @@ class TestInstalled:
             rebuild.read_installed(etc)
         assert ":pw@" not in str(caught.value)
 
+    @pytest.mark.parametrize("password", ["p@s3cr3t", "p@ss:s3cr3t"])
+    def test_a_password_that_breaks_the_url_is_not_printed(self, etc, password):
+        """An unescaped ``@`` puts the password's tail in the host or the port."""
+        env = (etc / ".env").read_text().replace(f":{PASSWORD}@", f":{password}@")
+        (etc / ".env").write_text(env)
+        with pytest.raises(RebuildError, match="%40") as caught:
+            rebuild.read_installed(etc)
+        assert PASSWORD not in str(caught.value)
+
     @pytest.mark.parametrize("name", ["DATABASE_URL", "DATA_DIR"])
     def test_a_missing_setting_is_named(self, etc, name):
         lines = [ln for ln in (etc / ".env").read_text().splitlines() if name not in ln]

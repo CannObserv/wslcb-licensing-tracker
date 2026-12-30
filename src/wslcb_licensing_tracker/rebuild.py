@@ -214,9 +214,12 @@ class Installed:
 def _database_url(raw: str) -> URL:
     try:
         url = make_url(raw)
-    except ArgumentError:
-        msg = f"{DATABASE_URL_ENV} is not a database URL"  # never echoed: it has the password
-        raise RebuildError(msg) from None
+    except (ArgumentError, ValueError):  # ValueError: a port that isn't a number
+        url = None
+    if url is None or "@" in (url.host or ""):
+        # No part of it is echoed: the password's tail can be in any of them.
+        msg = f"{DATABASE_URL_ENV} is not a database URL; an @ in the password is written %40"
+        raise RebuildError(msg)
     if url.host not in _LOOPBACK:
         msg = (
             f"{DATABASE_URL_ENV} names host {url.host}; it must be localhost. In a move, this "
