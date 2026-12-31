@@ -41,8 +41,9 @@ sudo install -d -o exedev -g exedev -m 0755 /var/lib/wslcb-licensing-tracker/rel
 The [`DEPLOYMENT.md`](DEPLOYMENT.md) copy block installs the
 `wslcb-licensing-tracker-task@import-relayed.service.d/` drop-in. To put the inbox
 elsewhere, set `CO_WSLCB_LICENSING_TRACKER_RELAY_INBOX` both in
-`/etc/wslcb-licensing-tracker/.env` and for the Mac's script, and keep it outside
-`data/`, which the backup mirrors. A checkout has no default: its
+`/etc/wslcb-licensing-tracker/.env` and in the Mac plist's `EnvironmentVariables`,
+and keep it outside `data/`, which the backup mirrors. If the two differ, the
+import finds nothing, says `nothing to import` and exits 0. A checkout has no default: its
 `import-relayed` refuses without the variable, since an import deletes each
 capture it takes (#315).
 
