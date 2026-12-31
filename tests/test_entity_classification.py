@@ -433,6 +433,8 @@ async def test_resolve_reads_trusted_subtypes_at_call_time(pg_conn, monkeypatch)
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_clear_manual_missing_entity_raises(pg_conn):
-    missing = (await pg_conn.execute(select(func.max(entities.c.id)))).scalar_one() + 1000
+    missing = (
+        await pg_conn.execute(select(func.coalesce(func.max(entities.c.id), 0)))
+    ).scalar_one() + 1000
     with pytest.raises(LookupError):
         await clear_manual(pg_conn, missing)
