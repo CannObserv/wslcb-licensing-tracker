@@ -9,9 +9,11 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
-from wslcb_licensing_tracker import relay
-from wslcb_licensing_tracker.config import ENV_PREFIX, TEST_DATABASE_URL_ENV
+from wslcb_licensing_tracker import config, relay
+from wslcb_licensing_tracker.config import TEST_DATABASE_URL_ENV
 from wslcb_licensing_tracker.relay import (
+    DEFAULT_INBOX,
+    RELAY_INBOX_ENV,
     RelayRejectedError,
     capture_name,
     import_inbox,
@@ -54,12 +56,42 @@ class TestCaptureName:
             parse_capture_name(name)
 
 
-class TestInboxDir:
-    def test_default_is_outside_data(self):
-        assert inbox_dir({}) == Path.home() / "wslcb-relay-inbox"
+@pytest.fixture
+def checkout(monkeypatch, tmp_path):
+    """The code runs from a tree without a ``REVISION``."""
+    root = tmp_path / "code"
+    root.mkdir()
+    monkeypatch.setattr(config, "CODE_ROOT", root)
+    return root
 
-    def test_env_override(self, tmp_path):
-        assert inbox_dir({f"{ENV_PREFIX}RELAY_INBOX": str(tmp_path)}) == tmp_path
+
+@pytest.fixture
+def release(checkout):
+    """The code runs from a deploy release."""
+    (checkout / "REVISION").write_text("0123456789ab\n")
+    return checkout
+
+
+class TestInboxDir:
+    def test_the_default_is_beside_data_not_in_it(self):
+        """Out of ``/home`` (#315), and out of ``data/``, which the backup mirrors."""
+        assert str(DEFAULT_INBOX) == "/var/lib/wslcb-licensing-tracker/relay-inbox"
+        assert DEFAULT_INBOX.parent == config.RELEASE_DATA_DIR.parent
+
+    def test_a_release_has_the_default(self, release):
+        assert inbox_dir({}) == DEFAULT_INBOX
+
+    @pytest.mark.parametrize("environ", [{}, {RELAY_INBOX_ENV: ""}])
+    def test_a_checkout_refuses_without_one(self, checkout, environ):
+        """An import deletes what it takes, so a checkout must not drain production's."""
+        with pytest.raises(SystemExit) as refusal:
+            inbox_dir(environ)
+        message = refusal.value.code
+        assert RELAY_INBOX_ENV in message
+        assert "\n" not in message
+
+    def test_env_override(self, checkout, tmp_path):
+        assert inbox_dir({RELAY_INBOX_ENV: str(tmp_path)}) == tmp_path
 
 
 class TestValidateReport:
@@ -178,6 +210,24 @@ class TestImportInbox:
             (later.name, "unchanged"),
         ]
         assert list(inbox.glob("*.html.gz")) == []
+
+    async def test_the_default_inbox_takes_a_good_capture_and_a_bad_one(
+        self, pg_engine, tmp_path, monkeypatch, release
+    ):
+        """#315, with the default stood in for: the real one is production's."""
+        inbox = tmp_path / "relay-inbox"
+        monkeypatch.setattr(relay, "DEFAULT_INBOX", inbox)
+        bad = _drop(inbox, NOW - timedelta(hours=1), "<html>403 Forbidden</html>")
+        good = _drop(inbox, NOW - timedelta(minutes=5), _page("default-inbox"))
+
+        results = await import_inbox(pg_engine, inbox_dir({}), now=NOW)
+
+        assert [(r.name, r.status) for r in results] == [
+            (bad.name, "rejected"),
+            (good.name, "success"),
+        ]
+        assert [p.name for p in inbox.iterdir()] == ["rejected"]
+        assert [p.name for p in (inbox / "rejected").iterdir()] == [bad.name]
 
     async def test_block_page_is_rejected_and_logged(self, pg_engine, tmp_path, monkeypatch):
         monkeypatch.setattr(relay, "MIN_BYTES", 1_000_000)

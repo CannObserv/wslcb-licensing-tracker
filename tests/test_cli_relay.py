@@ -7,10 +7,15 @@ from cli_helpers import mock_async_engine, mock_get_db
 from click.testing import CliRunner
 
 from wslcb_licensing_tracker.cli import main
-from wslcb_licensing_tracker.config import ENV_PREFIX
-from wslcb_licensing_tracker.relay import RelayResult
+from wslcb_licensing_tracker.relay import RELAY_INBOX_ENV, RelayResult
 
 _CLI = "wslcb_licensing_tracker.cli"
+
+
+@pytest.fixture(autouse=True)
+def _inbox_named(monkeypatch, tmp_path):
+    """A checkout has no default inbox (#315), and these tests run from one."""
+    monkeypatch.setenv(RELAY_INBOX_ENV, str(tmp_path))
 
 
 @patch(f"{_CLI}.get_db", side_effect=mock_get_db)
@@ -84,10 +89,19 @@ class TestCmdImportRelayed:
     def test_inbox_comes_from_the_environment(self, imp, backfill, checkin, *_):
         imp.return_value = []
         result = CliRunner().invoke(
-            main, ["ingest", "import-relayed"], env={f"{ENV_PREFIX}RELAY_INBOX": "/srv/inbox"}
+            main, ["ingest", "import-relayed"], env={RELAY_INBOX_ENV: "/srv/inbox"}
         )
         assert result.exit_code == 0, result.output
         assert str(imp.call_args.args[1]) == "/srv/inbox"
+
+    def test_a_checkout_refuses_before_opening_the_database(
+        self, imp, backfill, checkin, engine, *_
+    ):
+        result = CliRunner().invoke(main, ["ingest", "import-relayed"], env={RELAY_INBOX_ENV: None})
+        assert result.exit_code == 1
+        assert RELAY_INBOX_ENV in result.output
+        engine.assert_not_called()
+        imp.assert_not_called()
 
 
 @patch(f"{_CLI}.get_db", side_effect=mock_get_db)

@@ -93,12 +93,12 @@ class TestScript:
         assert curl.startswith("curl ") and "--fail" in curl
         assert f"--user-agent {VM_UA}" in curl  # the VM's string, never curl's default
         assert "https://licensinginfo.lcb.wa.gov/EntireStateWeb.asp" in curl
-        upload = re.search(r"vm\.example:wslcb-relay-inbox/(\S+)\.part$", scp)
+        upload = re.search(rf"vm\.example:{re.escape(str(DEFAULT_INBOX))}/(\S+)\.part$", scp)
         assert upload, scp
         name = upload[1]
         parse_capture_name(name)  # the VM accepts the name the laptop writes
         assert ssh.startswith("ssh ") and "vm.example" in ssh
-        assert f"mv 'wslcb-relay-inbox/{name}.part' 'wslcb-relay-inbox/{name}'" in ssh
+        assert f"mv '{DEFAULT_INBOX}/{name}.part' '{DEFAULT_INBOX}/{name}'" in ssh
         assert f"sudo -n systemctl start {UNIT}" in ssh
 
     def test_fetch_failure_uploads_nothing(self, tmp_path):
@@ -153,9 +153,9 @@ class TestScript:
         assert "deprecated" not in result.stdout + result.stderr
 
     def test_default_inbox_matches_the_vm_default(self):
-        """The script's home-relative default is the importer's DEFAULT_INBOX."""
+        """The script runs without the package, so it repeats the importer's path."""
         assert re.search(r"INBOX=\$\(prefixed_env RELAY_INBOX (\S+)\)", SCRIPT.read_text())[1] == (
-            DEFAULT_INBOX.name
+            str(DEFAULT_INBOX)
         )
 
 
@@ -164,15 +164,18 @@ class TestRemoteCommand:
 
     def _remote(self, tmp_path) -> str:
         env = _stubs(tmp_path, _write_output("<html>page</html>"))
+        # _vm runs the mv for real: never against the default, production's inbox.
+        env[f"{ENV_PREFIX}RELAY_INBOX"] = str(tmp_path / "vm" / "relay-inbox")
         assert _run(env).returncode == 0
         return Path(env["STUB_LOG"] + ".remote").read_text()
 
     def _vm(self, tmp_path, remote: str, start_rc: int) -> subprocess.CompletedProcess:
         """Run *remote* as the VM would, with sudo/journalctl stubbed."""
         vm = tmp_path / "vm"
-        name = re.search(r"mv '(wslcb-relay-inbox/\S+\.part)'", remote)[1]
-        (vm / "wslcb-relay-inbox").mkdir(parents=True)
-        (vm / name).write_text("upload")
+        upload = Path(re.search(r"mv '(\S+\.part)'", remote)[1])
+        assert upload.is_relative_to(vm)
+        upload.parent.mkdir(parents=True)
+        upload.write_text("upload")
         bin_dir = vm / "bin"
         bin_dir.mkdir()
         stubs = {

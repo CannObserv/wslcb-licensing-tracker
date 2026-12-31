@@ -67,7 +67,7 @@ docs/LOGGING.md :: The rules every module follows are in
 docs/MEMORY_PRESSURE.md :: | Service reservation — `MemoryLow=256M`, `OOMScoreAdjust=-700` | `infra/wslcb-licensing-tracker-web.service`
 docs/MONITORING.md :: Jev classification ([`DEPLOYMENT.md`](DEPLOYMENT.md) § Entity classification)
 docs/PATCHING.md :: [`DEPLOYMENT.md`](DEPLOYMENT.md).
-docs/RELAY.md :: mirrors), plus the [`DEPLOYMENT.md`](DEPLOYMENT.md) copy block, which installs the
+docs/RELAY.md :: The [`DEPLOYMENT.md`](DEPLOYMENT.md) copy block installs the
 docs/SKILLS.md :: - `.skills/doc-sections` (#173), the advice printed on a hit
 docs/SOCRATICODE.md :: [`docs/DEPLOYMENT.md`](DEPLOYMENT.md),
 docs/PATCHING.md :: (`origin deb.nodesource.com follow`, [Node.js](#nodejs) below, #239).

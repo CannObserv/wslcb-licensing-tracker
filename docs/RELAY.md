@@ -1,8 +1,16 @@
 # Relayed scrape
 
-A stopgap while `licensinginfo.lcb.wa.gov` blocks this host (#198): the
+A stopgap for when `licensinginfo.lcb.wa.gov` blocks this host (#198): the
 operator's Mac fetches the page and relays it in (#201). Design:
 [`specs/2026-10-20-relayed-scrape-design.md`](specs/2026-10-20-relayed-scrape-design.md).
+
+**Not running since 2026-12-28:** the block lifted and the LaunchAgent was
+unloaded. If the block returns, work in this order:
+
+1. Check that the VM has the inbox (§ Install, **VM, once**).
+2. Reinstall the Mac's script, *before* loading the agent (§ Install, **Mac, on
+   an update**; skip its `bootout`, as nothing is loaded). One from before #315 uploads to the old inbox under `/home`,
+   which is gone, and fails with `No such file or directory`.
 
 ## Install
 
@@ -10,8 +18,7 @@ The relay runs at 00:40 and 06:40 Mac-local time (Pacific assumed), 10 min
 after the VM's own scrape. `scripts/relay/relay-capture.sh` does the following:
 
 1. Asks the VM for the User-Agent (`wslcb ops user-agent`, #243), then
-   `curl`s the page with it. No string, no fetch. A Mac script installed
-   before #243 still works, but sends curl's default User-Agent: reinstall it.
+   `curl`s the page with it. No string, no fetch.
 2. Gzips it as `<UTC fetch time>.html.gz`.
 3. `scp`s it to the inbox as `.part`.
 4. Renames it into place and runs
@@ -24,10 +31,21 @@ The import (`wslcb ingest import-relayed`) ingests through the scrape's own path
 under the `relayed_scrape` source type ("Relayed Capture" on record pages). How
 it reads in `/health` and co-status: § Monitoring below.
 
-**VM, once:** `mkdir -p ~/wslcb-relay-inbox` (or set `CO_WSLCB_LICENSING_TRACKER_RELAY_INBOX` in
-`/etc/wslcb-licensing-tracker/.env`; keep it outside `data/`, which the backup
-mirrors), plus the [`DEPLOYMENT.md`](DEPLOYMENT.md) copy block, which installs the
-`wslcb-licensing-tracker-task@import-relayed.service.d/` drop-in.
+**VM, once:** create the inbox, owned by the user the Mac logs in as. A new VM
+needs it only if the relay returns.
+
+```bash
+sudo install -d -o exedev -g exedev -m 0755 /var/lib/wslcb-licensing-tracker/relay-inbox
+```
+
+The [`DEPLOYMENT.md`](DEPLOYMENT.md) copy block installs the
+`wslcb-licensing-tracker-task@import-relayed.service.d/` drop-in. To put the inbox
+elsewhere, set `CO_WSLCB_LICENSING_TRACKER_RELAY_INBOX` both in
+`/etc/wslcb-licensing-tracker/.env` and in the Mac plist's `EnvironmentVariables`,
+and keep it outside `data/`, which the backup mirrors. If the two differ, the
+import finds nothing, says `nothing to import` and exits 0. A checkout has no default: its
+`import-relayed` refuses without the variable, since an import deletes each
+capture it takes (#315).
 
 **Mac, once,** from a checkout of this repo. Use a key of its own, so it can be
 revoked alone. A LaunchAgent (not cron) reaches the login session's ssh-agent
@@ -60,8 +78,8 @@ tail -f ~/Library/Logs/wslcb-relay.log    # ends "relay: done: <name>"
 and the `sed`, `bootstrap` and `kickstart` lines. Since #244 a pre-#204 plist
 **stops working**: the script no longer reads `WSLCB_RELAY_HOST` and exits
 asking for `CO_WSLCB_LICENSING_TRACKER_RELAY_HOST`, so reinstall the plist with
-the script. An installed pre-#244 script under a #204 plist keeps working (its
-leftover legacy branch never fires), so reinstalling it is optional.
+the script. Any script from before #315 has to be reinstalled too: it uploads to
+the old inbox.
 
 The VM's copy of each run is in `journalctl -u wslcb-licensing-tracker-task@import-relayed`. A
 run by hand (`CO_WSLCB_LICENSING_TRACKER_RELAY_HOST=wslcb-relay ~/.local/bin/wslcb-relay-capture.sh`)
@@ -90,7 +108,7 @@ source type and the script stay in the repo for the next block.
 - **A rejected capture** (over 7 h old, from the future, not gzip, under
   1 MB, no `</html>`, a section missing, or no records) gets an `error` row
   with `origin = 'relay'` and its reason, is moved to
-  `~/wslcb-relay-inbox/rejected/`, and makes the import and the Mac's script
+  `rejected/` in the inbox, and makes the import and the Mac's script
   exit non-zero. Look there, and in `~/Library/Logs/wslcb-relay.log` on the
   Mac.
 - **Any other failure** (a DB fault, say) is not the capture's. Its row is
