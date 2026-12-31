@@ -9,7 +9,7 @@ unloaded. If the block returns, work in this order:
 
 1. Check that the VM has the inbox (§ Install, **VM, once**).
 2. Reinstall the Mac's script, *before* loading the agent (§ Install, **Mac, on
-   an update**). One from before #315 uploads to the old inbox under `/home`,
+   an update**; skip its `bootout`, as nothing is loaded). One from before #315 uploads to the old inbox under `/home`,
    which is gone, and fails with `No such file or directory`.
 
 ## Install
