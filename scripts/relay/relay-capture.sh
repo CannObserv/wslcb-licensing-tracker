@@ -10,7 +10,8 @@
 #
 # Each variable is CO_WSLCB_LICENSING_TRACKER_<name> (#204):
 #   RELAY_HOST      ssh destination of the VM (required), e.g. wslcb-licensing-tracker.exe.xyz
-#   RELAY_INBOX     inbox path on the VM, relative to its home (default wslcb-relay-inbox)
+#   RELAY_INBOX     inbox path on the VM, absolute or relative to its home (default
+#                   /var/lib/wslcb-licensing-tracker/relay-inbox, the import's own, #315)
 #   RELAY_URL       page to fetch (default: the WSLCB report)
 #   RELAY_CHECKOUT  the tracker's code on the VM, absolute or relative to its
 #                   home (default /srv/wslcb-licensing-tracker/live, the live
@@ -36,7 +37,7 @@ if [ -z "$HOST" ]; then
   log "set ${PREFIX}RELAY_HOST to the ssh destination of the VM" >&2
   exit 1
 fi
-INBOX=$(prefixed_env RELAY_INBOX wslcb-relay-inbox)
+INBOX=$(prefixed_env RELAY_INBOX /var/lib/wslcb-licensing-tracker/relay-inbox)
 URL=$(prefixed_env RELAY_URL https://licensinginfo.lcb.wa.gov/EntireStateWeb.asp)
 UNIT="wslcb-licensing-tracker-task@import-relayed.service"
 CHECKOUT=$(prefixed_env RELAY_CHECKOUT /srv/wslcb-licensing-tracker/live)

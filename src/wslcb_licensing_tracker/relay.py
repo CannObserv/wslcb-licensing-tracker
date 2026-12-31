@@ -33,7 +33,7 @@ from typing import Literal
 from bs4 import BeautifulSoup
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from .config import ENV_PREFIX, env
+from .config import ENV_PREFIX, env, is_release
 from .db import SOURCE_TYPE_RELAYED_SCRAPE
 from .engine import get_db
 from .parser import SECTION_MAP, parse_records_from_table
@@ -42,9 +42,10 @@ from .scraper import fail_log, ingest_page, start_log
 logger = logging.getLogger(__name__)
 
 RELAY_INBOX_ENV = f"{ENV_PREFIX}RELAY_INBOX"
-#: Inbox location when ``RELAY_INBOX_ENV`` is unset. It sits outside
-#: ``data/``, which the nightly backup mirrors create-only (#185).
-DEFAULT_INBOX = Path.home() / "wslcb-relay-inbox"
+#: A release's inbox when ``RELAY_INBOX_ENV`` is unset (#315). It sits beside
+#: ``data/``, not in it: the nightly backup mirrors that create-only (#185).
+#: ``scripts/relay/relay-capture.sh`` repeats the path.
+DEFAULT_INBOX = Path("/var/lib/wslcb-licensing-tracker/relay-inbox")
 #: A capture older than this when imported is refused, as superseded by a
 #: newer one. It is longer than the relay's short gap (00:40 → 06:40), so a
 #: capture left queued by a failed run gets one retry, and shorter than the
@@ -77,9 +78,18 @@ class RelayResult:
 
 
 def inbox_dir(environ: Mapping[str, str]) -> Path:
-    """The inbox: ``RELAY_INBOX_ENV`` if set, else ``DEFAULT_INBOX``."""
+    """``RELAY_INBOX_ENV``; unset or empty, a release's default, and a checkout refuses.
+
+    An import deletes what it takes, so a checkout draining production's inbox
+    into a test database would lose the captures (#315).
+    """
     value = env(RELAY_INBOX_ENV, environ=environ)
-    return Path(value) if value else DEFAULT_INBOX
+    if value:
+        return Path(value)
+    if is_release():
+        return DEFAULT_INBOX
+    msg = f"{RELAY_INBOX_ENV} is not set, and a checkout has no default relay inbox: name one"
+    raise SystemExit(msg)
 
 
 def capture_name(captured_at: datetime) -> str:

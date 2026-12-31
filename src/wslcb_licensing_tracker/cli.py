@@ -246,13 +246,15 @@ async def _scrape_history(engine: AsyncEngine) -> ScrapeHealth | None:
 def import_relayed(rate_limit: float) -> None:
     """Import operator-relayed captures of the WSLCB page from the relay inbox.
 
-    The inbox is ``CO_WSLCB_LICENSING_TRACKER_RELAY_INBOX`` (default ``~/wslcb-relay-inbox``).
+    The inbox is ``CO_WSLCB_LICENSING_TRACKER_RELAY_INBOX``; unset, a release uses
+    ``/var/lib/wslcb-licensing-tracker/relay-inbox`` and a checkout refuses.
     Exits 1 if any capture was rejected or failed. Never checks in to co-status: that
     monitor reports whether the server itself can reach WSLCB (#201).
     """
+    inbox = inbox_dir(os.environ)
 
     async def _run(engine: AsyncEngine) -> list[RelayResult]:
-        results = await run_import_inbox(engine, inbox_dir(os.environ))
+        results = await run_import_inbox(engine, inbox)
         if any(r.status == "success" for r in results):
             # Same non-fatal post-ingest steps as the scrape, minus any check-in.
             await _post_ingest_classification(engine, origin="post_import", alert=False)
