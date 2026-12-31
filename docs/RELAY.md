@@ -18,8 +18,7 @@ The relay runs at 00:40 and 06:40 Mac-local time (Pacific assumed), 10 min
 after the VM's own scrape. `scripts/relay/relay-capture.sh` does the following:
 
 1. Asks the VM for the User-Agent (`wslcb ops user-agent`, #243), then
-   `curl`s the page with it. No string, no fetch. A Mac script installed
-   before #243 still works, but sends curl's default User-Agent: reinstall it.
+   `curl`s the page with it. No string, no fetch.
 2. Gzips it as `<UTC fetch time>.html.gz`.
 3. `scp`s it to the inbox as `.part`.
 4. Renames it into place and runs
@@ -78,8 +77,8 @@ tail -f ~/Library/Logs/wslcb-relay.log    # ends "relay: done: <name>"
 and the `sed`, `bootstrap` and `kickstart` lines. Since #244 a pre-#204 plist
 **stops working**: the script no longer reads `WSLCB_RELAY_HOST` and exits
 asking for `CO_WSLCB_LICENSING_TRACKER_RELAY_HOST`, so reinstall the plist with
-the script. An installed pre-#244 script under a #204 plist keeps working (its
-leftover legacy branch never fires), so reinstalling it is optional.
+the script. Any script from before #315 has to be reinstalled too: it uploads to
+the old inbox.
 
 The VM's copy of each run is in `journalctl -u wslcb-licensing-tracker-task@import-relayed`. A
 run by hand (`CO_WSLCB_LICENSING_TRACKER_RELAY_HOST=wslcb-relay ~/.local/bin/wslcb-relay-capture.sh`)
