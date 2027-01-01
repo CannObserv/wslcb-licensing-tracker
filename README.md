@@ -331,7 +331,7 @@ wslcb-licensing-tracker/
 │   ├── test_merge_mode_knob.py  # .skills/merge_mode is a tracked `pr` the vendored merge-mode.sh accepts; context-cadence.yml is the pr render, and only its start-checks job holds actions: write (#282, #307)
 │   ├── test_certifi_bundle.py   # certifi ≥ 2026.10.19 in lock + venv, no emSign ECC Root CA - G3 (#220)
 │   ├── test_dependency_floors.py # starlette, python-multipart, anyio, idna, lxml, soupsieve, mako (#221), pyasn1 (#250), opentelemetry-api (#256) + dev: virtualenv, filelock (#280), pytest, pygments (#224, #229) ≥ advisory fix in lock + venv; npm: ws, form-data (#229) in package-lock.json
-│   ├── test_pytest_basetemp.py  # pytest keeps one basetemp, only for a failed run (#200)
+│   ├── test_pytest_basetemp.py  # pytest keeps one basetemp, the last run's (#200, #395)
 │   ├── test_warning_ratchet.py  # pyproject filterwarnings fail a run on a new RuntimeWarning / PytestWarning / own DeprecationWarning; one narrow starlette ignore, live only while httpx2 is absent (#216)
 │   ├── deploy/                  # The deploy core's harness, contract, unit and hook tests, and the drift check's (#297)
 │   │   └── test_drift_runtime_paths.py # Templates, static files and migrations count as code that runs, though no unit names them
