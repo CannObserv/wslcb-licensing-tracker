@@ -100,6 +100,14 @@ class TestMain:
         assert schema_state.main([]) == EXIT_ERROR
         assert "connection refused" in capsys.readouterr().err
 
+    def test_a_url_that_doesnt_parse_is_not_printed(self, monkeypatch, capsys):
+        """An unescaped ``@`` leaves the password's tail where a port goes (#389)."""
+        monkeypatch.setenv(DATABASE_URL_ENV, "postgresql+asyncpg://u:p@ss:s3cret@localhost/wslcb")
+        assert schema_state.main([]) == EXIT_ERROR
+        out, err = capsys.readouterr()
+        assert DATABASE_URL_ENV in err
+        assert "s3cret" not in out + err
+
 
 class TestAgainstTheTestDatabase:
     """The probe on a real database: the test DB, migrated to head by pg_engine."""

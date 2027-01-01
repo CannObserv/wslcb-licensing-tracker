@@ -7,6 +7,7 @@ from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from wslcb_licensing_tracker.config import DATABASE_URL_ENV, env
+from wslcb_licensing_tracker.engine import parse_database_url
 from wslcb_licensing_tracker.models import metadata
 
 config = context.config
@@ -60,7 +61,7 @@ def do_run_migrations(connection) -> None:  # noqa: ANN001  # connection: sqlalc
 
 
 async def run_async_migrations() -> None:
-    engine = create_async_engine(get_url())
+    engine = create_async_engine(parse_database_url(get_url()))
     async with engine.connect() as connection:
         await connection.run_sync(do_run_migrations)
     await engine.dispose()

@@ -37,6 +37,8 @@ ENABLE_PUBLIC_CSV_EXPORT_ENV = f"{ENV_PREFIX}ENABLE_PUBLIC_CSV_EXPORT"
 CODE_ROOT = Path(__file__).resolve().parents[2]
 # A release's data lives outside it: releases are read-only and pruned (#297).
 RELEASE_DATA_DIR = Path("/var/lib/wslcb-licensing-tracker/data")
+# The host's settings. systemd loads them for the units; a shell doesn't.
+ETC_DIR = Path("/etc/wslcb-licensing-tracker")
 
 
 def release_revision(root: Path | None = None) -> str | None:
@@ -77,6 +79,48 @@ def env(
     pre-#204 names are no longer read (#244).
     """
     return environ.get(name, default)
+
+
+class EnvFileError(Exception):
+    """An env file can't be read, or doesn't name what was asked of it."""
+
+
+def read_env_file(path: Path) -> dict[str, str]:
+    """``KEY=VALUE`` lines, one pair of quotes stripped, as ``EnvironmentFile=`` reads them.
+
+    Raises ``EnvFileError``, which names the file and never quotes from it.
+    """
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        msg = f"cannot read {path}: {exc.strerror}"
+        raise EnvFileError(msg) from exc
+    except UnicodeDecodeError:
+        msg = f"cannot read {path}: not UTF-8 text"
+        raise EnvFileError(msg) from None
+    values = {}
+    for line in lines:
+        key, equals, value = line.strip().partition("=")
+        if not equals or key.startswith(("#", ";")):
+            continue
+        if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        values[key] = value
+    return values
+
+
+def installed_database_url() -> str:
+    """The database URL in this host's ``ETC_DIR/.env``, and nothing else from it (#389).
+
+    The file also holds service keys and check-in settings: loaded, they would
+    have a command run by hand call out. Raises ``EnvFileError``.
+    """
+    path = ETC_DIR / ".env"
+    url = env(DATABASE_URL_ENV, environ=read_env_file(path))
+    if not url:
+        msg = f"{path} doesn't name it"
+        raise EnvFileError(msg)
+    return url
 
 
 @cache

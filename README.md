@@ -85,7 +85,7 @@ wslcb-licensing-tracker/
 ├── parser.py               # Pure HTML/diff parsing (no DB, no side effects)
 ├── diff_replay.py          # Chain replay of CO diff archives (#151; no DB, no side effects)
 ├── text_utils.py           # Pure-string text normalization (clean_entity_name, strip_duplicate_marker, strip_wac_annotation, …)
-├── engine.py               # Async SQLAlchemy engine factory (…_DATABASE_URL env var)
+├── engine.py               # Async SQLAlchemy engine factory (…_DATABASE_URL env var; unset, a release reads /etc's .env, #389)
 ├── models.py               # SQLAlchemy Core Table definitions (all 20 tables)
 ├── schema.py               # Alembic-based schema init (alembic upgrade head)
 ├── db.py                   # Async location/source/provenance helpers + shared constants
@@ -257,7 +257,7 @@ wslcb-licensing-tracker/
 │   ├── test_admin_users_pg.py   # Admin user route DB logic (require the test DB)
 │   ├── test_admin_endorsements.py # Admin endorsement/substance route tests
 │   ├── test_data_migration.py   # Run-once data migration framework tests
-│   ├── test_engine.py      # Async engine factory tests; unset URL: a release defaults, a checkout refuses (#319)
+│   ├── test_engine.py      # Async engine factory tests; unset URL: a release reads /etc's .env (#389), a checkout refuses (#319)
 │   ├── test_db.py            # Location/source/provenance helper tests
 │   ├── test_schema.py        # Alembic migration tests (require the test DB)
 │   ├── test_pipeline.py      # Ingestion pipeline tests (require the test DB)

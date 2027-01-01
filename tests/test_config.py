@@ -90,6 +90,30 @@ class TestDefaultDataDir:
         assert (config.CODE_ROOT / "src" / "wslcb_licensing_tracker" / "config.py").is_file()
 
 
+class TestEnvFile:
+    """``read_env_file`` reads what systemd's ``EnvironmentFile=`` does (#381, #389)."""
+
+    def test_reads_values_and_strips_one_pair_of_quotes(self, tmp_path):
+        path = tmp_path / ".env"
+        path.write_text("# a comment\n; another\n\nA=1\nB=\"two words\"\nC='x=y'\nD=\nA=2\nnoise\n")
+        assert config.read_env_file(path) == {"A": "2", "B": "two words", "C": "x=y", "D": ""}
+
+    def test_a_missing_file_is_named(self, tmp_path):
+        with pytest.raises(config.EnvFileError, match=r"cannot read .*/absent: No such file"):
+            config.read_env_file(tmp_path / "absent")
+
+    def test_a_file_that_isnt_text_is_named_and_not_quoted(self, tmp_path):
+        path = tmp_path / ".env"
+        path.write_bytes(b"A=s3cret\xff\n")
+        with pytest.raises(config.EnvFileError, match="not UTF-8") as caught:
+            config.read_env_file(path)
+        assert "s3cret" not in str(caught.value)
+
+    def test_the_suite_never_opens_the_hosts_own(self):
+        """This host's holds production's password, and ``exedev`` can read it."""
+        assert not config.ETC_DIR.exists()
+
+
 class TestEnv:
     """``config.env()`` reads only the prefixed name; the #204 fallback is gone (#244)."""
 

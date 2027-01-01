@@ -71,7 +71,7 @@ from .admin_audit import log_action
 from .backfill_diffs import backfill_diffs as run_backfill_diffs
 from .backfill_snapshots import backfill_from_snapshots as run_backfill_snapshots
 from .checkin import CLASSIFY, SCRAPE, post_checkin
-from .config import CONTACT_EMAIL_ENV, ENV_PREFIX, ContactEmailError, env, user_agent
+from .config import CONTACT_EMAIL_ENV, ENV_PREFIX, ETC_DIR, ContactEmailError, env, user_agent
 from .couple_seed import SeedRefused, SeedResult, resolve_admin, seed_couples
 from .db import DATA_DIR, DIFF_GLOB, SNAPSHOT_GLOB
 from .disk_hygiene import CompressResult, compress_data_stragglers, compress_files
@@ -1386,7 +1386,7 @@ def _reported(what: str, ours: type[Exception]) -> Iterator[None]:
 _etc_option = click.option(
     "--etc",
     type=click.Path(path_type=Path),
-    default=Path("/etc/wslcb-licensing-tracker"),
+    default=ETC_DIR,
     show_default=True,
     help="Where .env, backup.env and the bucket key are.",
 )
