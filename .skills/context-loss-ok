@@ -23,3 +23,9 @@ retarget :: bundled npm, so [`DEPLOYMENT.md`](DEPLOYMENT.md#nodejs) checks the p
 # @run base=aa0c553e1c43 file=docs/SOCRATICODE.md
 retarget :: `deployment`, `memory-pressure`, `source-page`, `style` or `infra` — never
 # @run end
+
+# 2027-01-01, #389: SKILLS.md's paragraph on the patching knob moved to PATCHING.md
+# § The knob, so PATCHING.md's pointer to it is now in-page.
+# @run base=c041379c3774 file=docs/PATCHING.md
+retarget :: and the Postgres databases; see [`SKILLS.md`](SKILLS.md#patching-hosts). Its
+# @run end
