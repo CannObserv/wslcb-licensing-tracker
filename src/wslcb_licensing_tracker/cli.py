@@ -62,7 +62,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from . import tombstone_restore
+from . import config, tombstone_restore
 from .address_validator import DAILY_VALIDATION_LIMIT, RENEWAL_RESERVE
 from .address_validator import backfill_addresses as run_backfill_addresses
 from .address_validator import refresh_addresses as run_refresh_addresses
@@ -71,7 +71,7 @@ from .admin_audit import log_action
 from .backfill_diffs import backfill_diffs as run_backfill_diffs
 from .backfill_snapshots import backfill_from_snapshots as run_backfill_snapshots
 from .checkin import CLASSIFY, SCRAPE, post_checkin
-from .config import CONTACT_EMAIL_ENV, ENV_PREFIX, ETC_DIR, ContactEmailError, env, user_agent
+from .config import CONTACT_EMAIL_ENV, ENV_PREFIX, ContactEmailError, env, user_agent
 from .couple_seed import SeedRefused, SeedResult, resolve_admin, seed_couples
 from .db import DATA_DIR, DIFF_GLOB, SNAPSHOT_GLOB
 from .disk_hygiene import CompressResult, compress_data_stragglers, compress_files
@@ -1386,8 +1386,8 @@ def _reported(what: str, ours: type[Exception]) -> Iterator[None]:
 _etc_option = click.option(
     "--etc",
     type=click.Path(path_type=Path),
-    default=ETC_DIR,
-    show_default=True,
+    default=lambda: config.ETC_DIR,  # looked up when run, so the tests can move it (#389)
+    show_default=str(config.ETC_DIR),
     help="Where .env, backup.env and the bucket key are.",
 )
 _port_option = click.option(
