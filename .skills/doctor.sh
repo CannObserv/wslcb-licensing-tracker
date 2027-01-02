@@ -3155,10 +3155,10 @@ preflight_ssh_check() {
     # network conditions.
     out="$(ssh -T -o BatchMode=yes -o ConnectTimeout=3 \
               -o StrictHostKeyChecking=yes "git@${host}" 2>&1 || true)"
-    if printf '%s\n' "$out" | grep -qE "Permission denied \("; then
+    if grep -qE "Permission denied \(" <<<"$out"; then
       auth_failed+=("$host")
       failed=1
-    elif printf '%s\n' "$out" | grep -qi "Host key verification failed"; then
+    elif grep -qi "Host key verification failed" <<<"$out"; then
       hostkey_failed+=("$host")
       failed=1
     fi
