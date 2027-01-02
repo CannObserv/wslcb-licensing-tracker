@@ -124,11 +124,15 @@ def _break(env_file, how):
         env_file.write_bytes(f"{DATABASE_URL_ENV}={PROD}".encode() + b"\xff\n")
     elif how == "no URL":
         env_file.write_text(f"{ADDRESS_VALIDATOR_API_KEY_ENV}=a-service-key\n")
+    elif how == "bad URL":
+        env_file.write_text(f"{DATABASE_URL_ENV}={PROD.replace(':fr0m', ':p@ss:fr0m')}\n")
     else:
         env_file.write_text(f"{DATABASE_URL_ENV}=\n")
 
 
-@pytest.mark.parametrize("how", ["missing", "unreadable", "not text", "no URL", "empty URL"])
+@pytest.mark.parametrize(
+    "how", ["missing", "unreadable", "not text", "no URL", "empty URL", "bad URL"]
+)
 def test_a_release_without_a_url_refuses_in_one_line(release, how):
     env_file = release / "etc" / ".env"
     _break(env_file, how)

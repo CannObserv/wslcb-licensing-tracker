@@ -13,6 +13,7 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
+from . import config
 from .config import DATABASE_URL_ENV, EnvFileError, env, installed_database_url, is_release
 
 logger = logging.getLogger(__name__)
@@ -31,10 +32,15 @@ def get_database_url() -> str:
         return url
     if is_release():
         try:
-            return installed_database_url()
+            url = installed_database_url()
+            parse_database_url(url)
         except EnvFileError as exc:
             msg = f"{DATABASE_URL_ENV} is not set, and {exc}; set it to the database's URL"
             raise SystemExit(msg) from None
+        except ArgumentError as exc:
+            msg = f"in {config.ETC_DIR / '.env'}, {exc}"
+            raise SystemExit(msg) from None
+        return url
     msg = (
         f"{DATABASE_URL_ENV} is not set, and a checkout has no default database: name one "
         "(production's CLI is /srv/wslcb-licensing-tracker/live/.venv/bin/wslcb)"
