@@ -80,11 +80,12 @@ def test_unset_refuses_in_a_release_too(clean, tmp_path):
         _migrated_url(clean)
 
 
-def test_a_url_that_doesnt_parse_is_not_printed(clean):
+@pytest.mark.parametrize("offline", [False, True])
+def test_a_url_that_doesnt_parse_is_not_printed(clean, offline):
     """An unescaped ``@`` leaves the password's tail where a port goes (#389)."""
     clean.setenv(DATABASE_URL_ENV, "postgresql+asyncpg://u:p@ss:s3cret@localhost/wslcb_test")
     with pytest.raises(ArgumentError, match=DATABASE_URL_ENV) as caught:
-        _migrated_url(clean, offline=False)
+        _migrated_url(clean, offline=offline)
     assert "s3cret" not in "".join(traceback.format_exception(caught.value))
 
 
@@ -94,10 +95,11 @@ def test_the_ini_names_no_database():
 
 
 def test_set_but_empty_never_means_prod(clean):
-    """An empty value fails to connect; falling through to the ini would migrate prod.
+    """An empty value is refused; falling through to the ini would migrate prod.
 
     The leftover pre-#204 name must not rescue it either (#244).
     """
     clean.setenv(DATABASE_URL_ENV, "")
     clean.setenv("DATABASE_URL", TEST)
-    assert _migrated_url(clean) == ""
+    with pytest.raises(ArgumentError, match=DATABASE_URL_ENV):
+        _migrated_url(clean)
