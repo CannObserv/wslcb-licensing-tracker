@@ -246,6 +246,8 @@ BROKEN_URLS = [
     "postgresql+asyncpg://u:p@ss:s3cret@localhost/db",  # the tail is the port
     "postgresql+asyncpg://u:p@s3cret@localhost/db",  # the host
     "postgresql+asyncpg://u:p@ss/s3cret@localhost/db",  # the database
+    "postgresql+asyncpg://u:p@ss?s3cret=x@localhost/db",  # the query
+    "postgresql+asyncpg://u:p@ss?s3cret@localhost/db",  # nowhere: SQLAlchemy drops it
     "s3cret://u:p@localhost/db",  # the driver
 ]
 

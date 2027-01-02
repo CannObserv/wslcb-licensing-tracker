@@ -45,15 +45,16 @@ def get_database_url() -> str:
 def parse_database_url(raw: str) -> URL:
     """Parse a database URL, or raise an ``ArgumentError`` that holds no part of it.
 
-    SQLAlchemy's own errors can quote it: after an unescaped ``@``, the
-    password's tail is read as the host, the port or the database.
+    SQLAlchemy's own errors can quote it, and so can the driver's: after an
+    unescaped ``@``, the password's tail is read as the host, the port, the
+    database or the query. So a second ``@`` is refused wherever it falls.
     """
     try:
         url = make_url(raw)
         url.get_dialect()
     except (ArgumentError, ValueError):  # ValueError: a port that isn't a number
         url = None
-    if url is None or "@" in f"{url.host}{url.database}":
+    if url is None or raw.count("@") > 1:
         msg = f"{DATABASE_URL_ENV} is not a database URL; an @ in the password is written %40"
         raise ArgumentError(msg)
     return url
