@@ -11,7 +11,7 @@ under the vendored `patching-hosts` skill (#192; first run by hand in #184,
 gregoryfoster/skills#313). Its host knob, `.skills/patching-hosts`, declares the
 window, a UTC `quiet` range per timer firing (derived from `infra/*.timer` by
 `tests/test_patching_hosts_knob.py`, #223), the in-flight gate, the restarter
-and the Postgres databases; see [`SKILLS.md`](SKILLS.md#patching-hosts). Its
+and the Postgres databases; see [The knob](#the-knob). Its
 `backup` line makes a fresh `wslcb-licensing-tracker-backup.service` run (#185) the recovery
 point for `wslcb` (#237), in place of a second `pg_dump`. Its three third-party
 origins are followed, each scoped by pins. Two get their own held step:
@@ -49,6 +49,10 @@ sudo needrestart -m u -b -r l   # must print "Disabling Ubuntu mode, explicit re
   re-exec ([PID 1's log target](LOGGING.md#pid-1s-log-target)); `systemd`'s re-exec
   keeps it (measured on CannObserv/provisioner#67). Both are expected.
   `console` is a finding.
+
+### The knob
+
+What only this repo knows lives in `.skills/patching-hosts`: the `scheduled` posture, the window, a `quiet` range per timer firing (UTC, covering both Pacific offsets; the test derives them from `infra/*.timer`, #223), the in-flight count of `wslcb-licensing-tracker-task@*` units, the restarter, the health check, the `wslcb` database (`wslcb_test` is excepted, #380), the nightly backup that stands in for its dump (the line must name the database, #237, and how to find the dump in the log, #380), the Tailscale and NodeSource origins (`follow`, each in its own held step, scoped by `infra/preferences.d-tailscale` and `infra/preferences.d-nodesource`, #239), GitHub's `gh` origin (`follow`, in the bulk, scoped by `infra/preferences.d-github-cli`, #292), a `not-restarter:` exception per timer's service (the probe can't follow `python -m …cli`; none restarts anything, and the test fails a new timer without one, #238). The skill reads it and never writes it, and a malformed line makes the host report-only, so `tests/test_patching_hosts_knob.py` runs the vendored `read-knob.sh` against it, and the vendored `backup_covers` the probe and recovery point refuse with. Its `inflight` line counts `activating` units: `wslcb-licensing-tracker-task@` is a oneshot, and the skill's own example (`--state=active`) reads 0 mid-scrape.
 
 ### Tailscale DNS
 

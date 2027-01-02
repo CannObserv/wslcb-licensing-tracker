@@ -1,14 +1,18 @@
 """Tests for async database engine and connection management.
 
-Unset, the URL has a default only in a deploy release; a checkout refuses
-(#319). Those tests replace ``create_async_engine``, so they cannot reach a
-database whatever the code under test does.
+Unset, a deploy release reads the URL from the host's env file (#389), and a
+checkout refuses (#319). Those tests replace ``create_async_engine``, so they
+cannot reach a database whatever the code under test does. The env file is a
+temporary one: the suite never opens the real one (``conftest._no_host_env_file``).
 
 Requires ``config.TEST_DATABASE_URL_ENV`` pointing at a running PostgreSQL instance.
 Tests are skipped automatically when the env var is absent.
 """
 
 import logging
+import os
+import re
+import traceback
 
 import pytest
 from click.testing import CliRunner
@@ -20,10 +24,19 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from wslcb_licensing_tracker import config, engine
 from wslcb_licensing_tracker.app import app, lifespan
 from wslcb_licensing_tracker.cli import main
-from wslcb_licensing_tracker.config import DATABASE_URL_ENV, user_agent
-from wslcb_licensing_tracker.engine import create_engine_from_env, get_database_url, get_db
+from wslcb_licensing_tracker.config import (
+    ADDRESS_VALIDATOR_API_KEY_ENV,
+    DATABASE_URL_ENV,
+    user_agent,
+)
+from wslcb_licensing_tracker.engine import (
+    create_engine_from_env,
+    get_database_url,
+    get_db,
+    parse_database_url,
+)
 
-PROD = "postgresql+asyncpg://wslcb:wslcb@localhost/wslcb"
+PROD = "postgresql+asyncpg://wslcb:fr0m-the-file@localhost/wslcb"
 
 
 @pytest.fixture
@@ -42,7 +55,7 @@ def no_engine(clean):
     """No test using this can connect: building an engine raises instead."""
 
     def refuse(url, **_kwargs):
-        raise EngineRequestedError(url)
+        raise EngineRequestedError(url.render_as_string(hide_password=False))
 
     clean.setattr(engine, "create_async_engine", refuse)
     return clean
@@ -56,9 +69,15 @@ def checkout(no_engine, tmp_path):
 
 
 @pytest.fixture
-def release(checkout):
-    """The code runs from a deploy release, with the URL unset."""
+def release(checkout, monkeypatch):
+    """The code runs from a deploy release whose host names ``PROD``, with the URL unset."""
     (checkout / "REVISION").write_text("0123456789ab\n")
+    etc = checkout / "etc"
+    etc.mkdir()
+    (etc / ".env").write_text(
+        f"# production\n{ADDRESS_VALIDATOR_API_KEY_ENV}=a-service-key\n{DATABASE_URL_ENV}={PROD}\n"
+    )
+    monkeypatch.setattr(config, "ETC_DIR", etc)
     return checkout
 
 
@@ -70,9 +89,62 @@ def test_unset_in_a_checkout_refuses_in_one_line(checkout):
     assert "\n" not in message
 
 
-def test_unset_in_a_release_is_this_hosts_database(release):
-    """Production's CLI runs from shells that don't load ``/etc/…/.env``."""
+def test_unset_in_a_release_is_the_hosts_env_file(release):
+    """Production's CLI runs from shells that don't load ``/etc/…/.env`` (#389)."""
     assert get_database_url() == PROD
+
+
+def test_a_release_takes_only_the_url_from_the_file(release):
+    """Its keys and check-in settings would have a by-hand command call out (#389)."""
+    before = dict(os.environ)
+    get_database_url()
+    assert dict(os.environ) == before
+
+
+def test_the_environment_wins_over_the_file(release, monkeypatch):
+    monkeypatch.setenv(DATABASE_URL_ENV, "postgresql+asyncpg://user:pw@host/db")
+    assert get_database_url() == "postgresql+asyncpg://user:pw@host/db"
+
+
+@pytest.mark.parametrize("value", ["", "postgresql+asyncpg://user:pw@host/db"])
+def test_a_set_variable_never_opens_the_file(release, monkeypatch, value):
+    """The units run as users that can't read it (#317); empty still fails to connect."""
+    (release / "etc" / ".env").unlink()
+    monkeypatch.setenv(DATABASE_URL_ENV, value)
+    assert get_database_url() == value
+
+
+def _break(env_file, how):
+    if how == "missing":
+        env_file.unlink()
+    elif how == "unreadable":  # a directory: root, as CI may be, reads any file
+        env_file.unlink()
+        env_file.mkdir()
+    elif how == "not text":
+        env_file.write_bytes(f"{DATABASE_URL_ENV}={PROD}".encode() + b"\xff\n")
+    elif how == "no URL":
+        env_file.write_text(f"{ADDRESS_VALIDATOR_API_KEY_ENV}=a-service-key\n")
+    elif how == "bad URL":
+        env_file.write_text(f"{DATABASE_URL_ENV}={PROD.replace(':fr0m', ':p@ss:fr0m')}\n")
+    else:
+        env_file.write_text(f"{DATABASE_URL_ENV}=\n")
+
+
+@pytest.mark.parametrize(
+    "how", ["missing", "unreadable", "not text", "no URL", "empty URL", "bad URL"]
+)
+def test_a_release_without_a_url_refuses_in_one_line(release, how):
+    env_file = release / "etc" / ".env"
+    _break(env_file, how)
+    result = CliRunner().invoke(main, ["db", "check"])
+    assert isinstance(result.exception, SystemExit), repr(result.exception)
+    assert result.exit_code == 1
+    message = result.output.strip()
+    assert "\n" not in message
+    assert DATABASE_URL_ENV in message
+    assert str(env_file) in message
+    assert "a-service-key" not in message
+    assert "fr0m-the-file" not in message
 
 
 def test_the_cli_refuses_from_a_checkout(checkout):
@@ -82,7 +154,7 @@ def test_the_cli_refuses_from_a_checkout(checkout):
     assert DATABASE_URL_ENV in result.output
 
 
-def test_the_cli_keeps_the_default_in_a_release(release):
+def test_the_cli_reads_the_file_in_a_release(release):
     result = CliRunner().invoke(main, ["db", "check"])
     assert isinstance(result.exception, EngineRequestedError), repr(result.exception)
     assert str(result.exception) == PROD
@@ -96,7 +168,7 @@ async def test_the_web_refuses_from_a_checkout(checkout):
 
 
 @pytest.mark.asyncio
-async def test_the_web_keeps_the_default_in_a_release(release):
+async def test_the_web_reads_the_file_in_a_release(release):
     with pytest.raises(EngineRequestedError) as requested:
         async with lifespan(app):
             pass
@@ -109,7 +181,7 @@ def test_a_command_without_a_database_runs_unset(checkout):
     assert result.stdout == user_agent() + "\n"
 
 
-def test_the_sample_env_never_names_the_release_default():
+def test_the_sample_env_never_names_production():
     """A copied ``.env.example`` must not put a checkout back on production (#319)."""
     sample = (config.CODE_ROOT / ".env.example").read_text(encoding="utf-8")
     values = [
@@ -119,6 +191,18 @@ def test_the_sample_env_never_names_the_release_default():
     ]
     assert len(values) == 1
     assert make_url(values[0]).database != make_url(PROD).database
+
+
+def test_no_database_password_is_written_in_the_code():
+    """A default URL in the code outlived its password by a day (#389)."""
+    source = config.CODE_ROOT / "src"
+    hits = [
+        f"{path.relative_to(source)}:{n}"
+        for path in sorted(source.rglob("*.py"))
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if re.search(r"postgres\w*(\+\w+)?://[^\s:/@]+:[^\s@{]+@", line)
+    ]
+    assert hits == []
 
 
 def test_get_database_url_from_env(clean):
@@ -157,7 +241,34 @@ def test_engine_logs_never_carry_the_password(clean, caplog):
     ):
         create_engine_from_env()
     assert caplog.records
-    assert "s3cret" not in caplog.text
+    for part in ("s3cret", "host", "u:"):
+        assert part not in caplog.text
+
+
+BROKEN_URLS = [
+    "not a url s3cret",
+    "postgresql+asyncpg://u:p@ss:s3cret@localhost/db",  # the tail is the port
+    "postgresql+asyncpg://u:p@s3cret@localhost/db",  # the host
+    "postgresql+asyncpg://u:p@ss/s3cret@localhost/db",  # the database
+    "postgresql+asyncpg://u:p@ss?s3cret=x@localhost/db",  # the query
+    "postgresql+asyncpg://u:p@ss?s3cret@localhost/db",  # nowhere: SQLAlchemy drops it
+    "s3cret://u:p@localhost/db",  # the driver
+]
+
+
+@pytest.mark.parametrize("url", BROKEN_URLS)
+def test_a_url_that_doesnt_parse_is_never_printed(clean, caplog, url):
+    """By hand, a traceback would print it in the operator's terminal (#389)."""
+    clean.setenv(DATABASE_URL_ENV, url)
+    with pytest.raises(ArgumentError, match=DATABASE_URL_ENV) as caught:
+        create_engine_from_env()
+    printed = "".join(traceback.format_exception(caught.value))
+    assert "s3cret" not in printed + caplog.text
+
+
+def test_parse_database_url_keeps_a_good_one():
+    url = parse_database_url("postgresql+asyncpg://u:p%40ss@localhost:5433/db")
+    assert (url.password, url.host, url.port, url.database) == ("p@ss", "localhost", 5433, "db")
 
 
 def test_pg_engine_targets_the_test_database(pg_engine, pg_url):

@@ -21,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 from .config import CODE_ROOT, DATABASE_URL_ENV, env
+from .engine import parse_database_url
 
 #: The release (or checkout) root, whose ``alembic/`` holds the revisions.
 ROOT: Path = CODE_ROOT
@@ -75,7 +76,9 @@ async def probe(url: str, expect: str | None) -> tuple[SchemaState, str | None, 
     script = ScriptDirectory(str(ROOT / "alembic"))
     head = code_head(script)
     known = frozenset(rev.revision for rev in script.walk_revisions())
-    engine = create_async_engine(url, connect_args={"timeout": CONNECT_TIMEOUT_SECONDS})
+    engine = create_async_engine(
+        parse_database_url(url), connect_args={"timeout": CONNECT_TIMEOUT_SECONDS}
+    )
     try:
         async with engine.connect() as conn:
             name = (await conn.execute(text("SELECT current_database()"))).scalar()

@@ -7,6 +7,7 @@ from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from wslcb_licensing_tracker.config import DATABASE_URL_ENV, env
+from wslcb_licensing_tracker.engine import parse_database_url
 from wslcb_licensing_tracker.models import metadata
 
 config = context.config
@@ -27,7 +28,7 @@ def get_url() -> str:
     any checkout migrated prod (``tests/test_alembic_env.py``, #204, #244).
     """
     url = env(DATABASE_URL_ENV)
-    if url is None:  # set but empty fails to connect; it never means a default
+    if url is None:  # set but empty doesn't parse; it never means a default
         msg = (
             f"alembic: {DATABASE_URL_ENV} is not set; name the database to migrate "
             "(prod's is in /etc/wslcb-licensing-tracker/.env)"
@@ -37,8 +38,12 @@ def get_url() -> str:
 
 
 def _sync_url(url: str) -> str:
-    """Strip +asyncpg suffix for offline SQL generation mode."""
-    return url.replace("+asyncpg", "", 1)
+    """Strip +asyncpg suffix for offline SQL generation mode.
+
+    Parsed first: Alembic's own error for a URL it can't read quotes it (#389).
+    """
+    parsed = parse_database_url(url)
+    return parsed.set(drivername=parsed.get_backend_name()).render_as_string(hide_password=False)
 
 
 def run_migrations_offline() -> None:
@@ -60,7 +65,7 @@ def do_run_migrations(connection) -> None:  # noqa: ANN001  # connection: sqlalc
 
 
 async def run_async_migrations() -> None:
-    engine = create_async_engine(get_url())
+    engine = create_async_engine(parse_database_url(get_url()))
     async with engine.connect() as connection:
         await connection.run_sync(do_run_migrations)
     await engine.dispose()

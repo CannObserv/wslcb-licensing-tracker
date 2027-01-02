@@ -49,7 +49,7 @@ from pathlib import Path, PurePosixPath
 from alembic.script import ScriptDirectory
 from google.cloud import storage
 from sqlalchemy import text
-from sqlalchemy.engine import URL, make_url
+from sqlalchemy.engine import URL
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
@@ -69,15 +69,22 @@ from .backup import (
     mirror_archive,
     parse_toc,
 )
-from .config import CODE_ROOT, DATA_DIR_ENV, DATABASE_URL_ENV, env
+from .config import (
+    CODE_ROOT,
+    DATA_DIR_ENV,
+    DATABASE_URL_ENV,
+    EnvFileError,
+    env,
+    read_env_file,
+)
+from .engine import parse_database_url
 from .replay_extracts import REPLAY_SUBDIR
 from .restore import RestoreError, as_user, fetch
 from .schema_state import CONNECT_TIMEOUT_SECONDS, code_head, database_revision
 
 logger = logging.getLogger(__name__)
 
-#: Where the host keeps its env files and the backup's key.
-ETC_DIR = Path("/etc/wslcb-licensing-tracker")
+#: The backup's key, beside the env files (``config.ETC_DIR``).
 KEY_FILE = "co-wslcb-backup.json"
 SOCKET_DIR = "/var/run/postgresql"
 DEFAULT_PORT = 5432
@@ -172,24 +179,6 @@ def _named(items: Iterable[str]) -> str:
 # --- what is installed, and what is aimed at ---
 
 
-def read_env_file(path: Path) -> dict[str, str]:
-    """``KEY=VALUE`` lines, one pair of quotes stripped, as ``EnvironmentFile=`` reads them."""
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError as exc:
-        msg = f"cannot read {path}: {exc.strerror}"
-        raise RebuildError(msg) from exc
-    values = {}
-    for line in lines:
-        key, equals, value = line.strip().partition("=")
-        if not equals or key.startswith(("#", ";")):
-            continue
-        if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
-            value = value[1:-1]
-        values[key] = value
-    return values
-
-
 @dataclass(frozen=True)
 class Installed:
     """What the host's own env files name. ``URL`` masks its password when printed."""
@@ -215,13 +204,9 @@ class Installed:
 
 def _database_url(raw: str) -> URL:
     try:
-        url = make_url(raw)
-    except (ArgumentError, ValueError):  # ValueError: a port that isn't a number
-        url = None
-    if url is None or "@" in (url.host or ""):
-        # No part of it is echoed: the password's tail can be in any of them.
-        msg = f"{DATABASE_URL_ENV} is not a database URL; an @ in the password is written %40"
-        raise RebuildError(msg)
+        url = parse_database_url(raw)
+    except ArgumentError as exc:
+        raise RebuildError(str(exc)) from None
     if url.host not in _LOOPBACK:
         msg = (
             f"{DATABASE_URL_ENV} names host {url.host}; it must be localhost. In a move, this "
@@ -242,9 +227,12 @@ def _database_url(raw: str) -> URL:
     return url.set(host=url.host or "localhost", port=url.port or DEFAULT_PORT)
 
 
-def read_installed(etc: Path = ETC_DIR) -> Installed:
+def read_installed(etc: Path) -> Installed:
     """Read ``.env`` and ``backup.env``: this process's own environment is never used."""
-    app, backup = read_env_file(etc / ".env"), read_env_file(etc / "backup.env")
+    try:
+        app, backup = read_env_file(etc / ".env"), read_env_file(etc / "backup.env")
+    except EnvFileError as exc:
+        raise RebuildError(str(exc)) from exc
     values = {
         DATABASE_URL_ENV: env(DATABASE_URL_ENV, environ=app),
         DATA_DIR_ENV: env(DATA_DIR_ENV, environ=app),

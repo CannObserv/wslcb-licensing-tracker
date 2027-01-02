@@ -62,7 +62,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from . import tombstone_restore
+from . import config, tombstone_restore
 from .address_validator import DAILY_VALIDATION_LIMIT, RENEWAL_RESERVE
 from .address_validator import backfill_addresses as run_backfill_addresses
 from .address_validator import refresh_addresses as run_refresh_addresses
@@ -1386,8 +1386,8 @@ def _reported(what: str, ours: type[Exception]) -> Iterator[None]:
 _etc_option = click.option(
     "--etc",
     type=click.Path(path_type=Path),
-    default=Path("/etc/wslcb-licensing-tracker"),
-    show_default=True,
+    default=lambda: config.ETC_DIR,  # looked up when run, so the tests can move it (#389)
+    show_default=str(config.ETC_DIR),
     help="Where .env, backup.env and the bucket key are.",
 )
 _port_option = click.option(

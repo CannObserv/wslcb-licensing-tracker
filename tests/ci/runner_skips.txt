@@ -41,15 +41,12 @@ tests/test_journald_config.py::test_the_live_chain_resolves_to_persistent_and_th
 tests/test_needrestart_config.py::test_the_installed_copy_matches_the_tracked_one
 tests/test_needrestart_config.py::test_the_live_chain_resolves_to_list_only
 
-# SocratiCode namespace guards (#234) read /etc's app .env, the repo .env and
-# .claude/settings.local.json: none exists on a runner.
-tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_COLLECTION_PREFIX-/etc/wslcb-licensing-tracker/.env]
+# SocratiCode namespace guards (#234) read the repo .env and .claude/settings.local.json:
+# neither exists on a runner.
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_COLLECTION_PREFIX-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.claude/settings.local.json]
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_COLLECTION_PREFIX-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.env]
-tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_HOST-/etc/wslcb-licensing-tracker/.env]
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_HOST-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.claude/settings.local.json]
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[QDRANT_HOST-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.env]
-tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/etc/wslcb-licensing-tracker/.env]
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.claude/settings.local.json]
 tests/test_socraticode_config.py::test_namespace_guards_are_not_set_anywhere[SOCRATICODE_BRANCH_AWARE-/home/runner/work/wslcb-licensing-tracker/wslcb-licensing-tracker/.env]
 

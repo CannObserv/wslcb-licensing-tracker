@@ -1,10 +1,11 @@
 """Tests for ``wslcb ops rebuild-restore | rebuild-sync | rebuild-check`` (#381)."""
 
+import click
 import pytest
 from click.testing import CliRunner
 from test_rebuild import HOST, KEY, PASSWORD, UNIT, data_dir, etc  # noqa: F401 — fixtures
 
-from wslcb_licensing_tracker import rebuild
+from wslcb_licensing_tracker import config, rebuild
 from wslcb_licensing_tracker.cli import main
 
 
@@ -25,6 +26,14 @@ def restore(monkeypatch):
 
 def _invoke(etc, *argv):  # noqa: F811 — the fixture's value
     return CliRunner().invoke(main, ["ops", *argv, "--etc", str(etc)])
+
+
+@pytest.mark.parametrize("command", ["rebuild-restore", "rebuild-sync", "rebuild-check"])
+def test_without_etc_no_test_reaches_the_hosts_own(command):
+    """The default is ``config.ETC_DIR`` when run, which ``conftest`` moves (#389)."""
+    ops = main.commands["ops"].commands[command]
+    (option,) = [param for param in ops.params if param.name == "etc"]
+    assert option.get_default(click.Context(ops)) == config.ETC_DIR
 
 
 class TestRestore:

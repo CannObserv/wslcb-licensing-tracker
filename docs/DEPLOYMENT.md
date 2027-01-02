@@ -237,7 +237,7 @@ Worker count has no effect on data freshness — safe to scale workers freely.
 - `.venv/` keeps the dev group on purpose (#224): the test gate and pre-commit run from it, and `--no-dev` wouldn't stick anyway, because `uv run` reinstalls default groups. Audit it with `uv audit --frozen` (dev included), not `--no-dev`.
 - `node_modules/` holds jsdom, for `npm test` only; `wslcb-licensing-tracker-web` never loads it. After a `package-lock.json` change, run `npm ci`, then `npm audit` (#229).
 - All persistent data under `…_DATA_DIR` (Releases, above). Unset, it is `/var/lib/wslcb-licensing-tracker/data` in a release (one with a `REVISION`) and `<repo>/data` in a checkout.
-- Every env var is prefixed `CO_WSLCB_LICENSING_TRACKER_` (#204), and `.env.example` is the canonical list. `…_<name>` below abbreviates it. The pre-#204 names (`DATABASE_URL`, `WSLCB_BACKUP_BUCKET`, …) are no longer read (#244): set alone, they leave the variable unset. Unset, the database URL means this host's `wslcb` in a release; a checkout's CLI and web refuse (#319), and `alembic` refuses everywhere (#297).
+- Every env var is prefixed `CO_WSLCB_LICENSING_TRACKER_` (#204), and `.env.example` is the canonical list. `…_<name>` below abbreviates it. The pre-#204 names (`DATABASE_URL`, `WSLCB_BACKUP_BUCKET`, …) are no longer read (#244): set alone, they leave the variable unset. Unset, a release's CLI and web read the database URL from `/etc/wslcb-licensing-tracker/.env` (#389); a checkout's refuse (#319), and `alembic` refuses everywhere (#297).
 
 ### `…_BUILD_ID`
 
@@ -256,17 +256,19 @@ A release's `REVISION` (its sha12, written by the deploy) wins; else this variab
 | Drop-in or host config change | By hand: After changing service files, above. The memory-pressure configs (a slice drop-in, a sysctl conf, an earlyoom default): [`MEMORY_PRESSURE.md`](MEMORY_PRESSURE.md)'s four apply commands |
 | CSS change | `scripts/build-css.sh` (the pre-commit hook does this); the release ships the built file |
 | DB schema change, by hand | `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=… uv run alembic upgrade head`: `alembic` refuses an unset URL (#297) |
-| Test in a worktree | `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL=postgresql+asyncpg://wslcb:wslcb@localhost/wslcb_test uv run uvicorn wslcb_licensing_tracker.app:app --host 0.0.0.0 --port 8001 --log-config src/wslcb_licensing_tracker/log_config.json`. With no URL it refuses (#319). The tests truncate `wslcb_test`, so expect it nearly empty. Production's URL here would let its admin pages edit production with unmerged code |
+| Test in a worktree | `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL="$(sed -n 's/^CO_WSLCB_LICENSING_TRACKER_TEST_DATABASE_URL=//p' .env)" uv run uvicorn wslcb_licensing_tracker.app:app --host 0.0.0.0 --port 8001 --log-config src/wslcb_licensing_tracker/log_config.json`. The URL is the repo `.env`'s test one: link that file into the worktree. With no URL it refuses (#319). The tests truncate `wslcb_test`, so expect it nearly empty. Production's URL here would let its admin pages edit production with unmerged code |
 | Stale process on port 8000 | `sudo systemctl restart wslcb-licensing-tracker-web.service` — never kill manually |
 
 ### Application commands
 
-Production's CLI is the live release's: with the URL unset, it uses this host's
-`wslcb`. A checkout has no default (#319): `uv run wslcb` exits with one line
-unless `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL` is set.
+Production's CLI is the live release's: with the URL unset, it reads it from
+`/etc/wslcb-licensing-tracker/.env` (#389), which root and `exedev` can read. If
+it can't, it exits with one line. A checkout never reads that file (#319): `uv
+run wslcb` exits with one line unless `CO_WSLCB_LICENSING_TRACKER_DATABASE_URL`
+is set.
 
-A shell doesn't load `/etc/wslcb-licensing-tracker/.env`. The commands below
-need only the database and `data/`. One that calls out (`scrape`,
+Nothing else is taken from the file, and a shell doesn't load it. The commands
+below need only the database and `data/`. One that calls out (`scrape`,
 `backfill-addresses`, `refresh-addresses`, `renew-addresses`,
 `classify-entities`) also needs its keys, flags and contact: start its
 `wslcb-licensing-tracker-task@` unit, or with flags a transient one (the

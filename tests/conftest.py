@@ -19,6 +19,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from wslcb_licensing_tracker import config
 from wslcb_licensing_tracker.config import (
     DATABASE_URL_ENV,
     REQUIRE_PG_TESTS_ENV,
@@ -63,6 +64,19 @@ _PG_SESSION_TABLES = [
     "admin_users",
     "admin_audit_log",
 ]
+
+
+# ── Production's settings ────────────────────────────────────────────
+
+
+@pytest.fixture(autouse=True)
+def _no_host_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep every test off the host's ``/etc/wslcb-licensing-tracker`` (#389).
+
+    ``exedev`` can read its ``.env`` here, so a test that only fakes a release
+    would get production's database. One that needs the file writes its own.
+    """
+    monkeypatch.setattr(config, "ETC_DIR", Path("/nonexistent/wslcb-licensing-tracker"))
 
 
 # ── CI enforcement ───────────────────────────────────────────────────

@@ -105,9 +105,10 @@ CLIENT_ENV = {
 NEVER_SET = ("QDRANT_COLLECTION_PREFIX", "SOCRATICODE_BRANCH_AWARE", "QDRANT_HOST")
 
 #: Everywhere one of those could reach the MCP server's environment on this host.
-#: Two hold secrets, so a guard reduces to a bool before asserting (notifier#73).
+#: The repo's .env holds secrets, so a guard reduces to a bool before asserting
+#: (notifier#73). Not production's .env under /etc: only the units load it, and
+#: no test may open it (#389).
 NAMESPACE_GUARD_FILES = [
-    Path("/etc/wslcb-licensing-tracker/.env"),
     REPO_ROOT / ".env",
     CLAUDE_SETTINGS,
     REPO_ROOT / SETTINGS_LOCAL,
