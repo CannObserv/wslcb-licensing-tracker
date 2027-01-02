@@ -1,6 +1,7 @@
 """Tests for the click-based CLI."""
 
 import gzip
+import logging
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -10,6 +11,26 @@ from click.testing import CliRunner
 
 from wslcb_licensing_tracker.address_validator import DAILY_VALIDATION_LIMIT, RENEWAL_RESERVE
 from wslcb_licensing_tracker.cli import main
+
+
+@pytest.fixture
+def compress_log():
+    """What the compress commands log, one message each.
+
+    Its own handler, on their logger: the root one writes to the stderr of
+    whichever test set up logging first, and ``setup_logging()`` replaces
+    ``caplog``'s (#393).
+    """
+    messages: list[str] = []
+    handler = logging.Handler()
+    handler.emit = lambda record: messages.append(record.getMessage())
+    logger = logging.getLogger("wslcb_licensing_tracker.disk_hygiene")
+    level = logger.level
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    yield messages
+    logger.removeHandler(handler)
+    logger.setLevel(level)
 
 
 class TestTopLevel:
@@ -808,7 +829,7 @@ class TestCompressSnapshots:
         assert result.exit_code == 0
         assert "No uncompressed snapshots found" in result.output
 
-    def test_dry_run_lists_files_without_writing(self, tmp_path):
+    def test_dry_run_lists_files_without_writing(self, tmp_path, compress_log):
         d = self._make_snapshot_dir(tmp_path)
         html = d / "2026_01_01-test-v1.html"
         html.write_text("<html/>")
@@ -816,7 +837,7 @@ class TestCompressSnapshots:
             result = CliRunner().invoke(main, ["ingest", "compress-snapshots", "--dry-run"])
         assert result.exit_code == 0
         assert "dry-run" in result.output
-        assert html.name in result.output
+        assert compress_log == [f"[dry-run] Would compress {html.name}"]
         assert html.exists()
         assert not (d / "2026_01_01-test-v1.html.gz").exists()
 
@@ -879,7 +900,7 @@ class TestCompressDiffs:
         assert result.exit_code == 0
         assert "No uncompressed diffs found" in result.output
 
-    def test_dry_run_lists_files_without_writing(self, tmp_path):
+    def test_dry_run_lists_files_without_writing(self, tmp_path, compress_log):
         d = self._make_diffs_dir(tmp_path)
         txt = d / "2025_06_15-notifications-diff.txt"
         txt.write_text("diff content")
@@ -887,7 +908,7 @@ class TestCompressDiffs:
             result = CliRunner().invoke(main, ["ingest", "compress-diffs", "--dry-run"])
         assert result.exit_code == 0
         assert "dry-run" in result.output
-        assert txt.name in result.output
+        assert compress_log == [f"[dry-run] Would compress {txt.name}"]
         assert txt.exists()
         assert not (d / "2025_06_15-notifications-diff.txt.gz").exists()
 
